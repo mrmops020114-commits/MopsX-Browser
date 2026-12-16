@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -156,6 +157,7 @@ struct Tab {
     EventRegistrationToken download_tok{};
     EventRegistrationToken accel_tok{};
     EventRegistrationToken fullscreen_tok{};
+    EventRegistrationToken perm_tok{};
 };
 
 static std::wstring GetExeDir() {
@@ -625,6 +627,7 @@ public:
     std::atomic<bool> update_checking{ false };
     std::atomic<bool> update_downloading{ false };
     std::unordered_map<std::string, double> domain_zooms;
+    std::unordered_map<std::string, bool> session_perms;
 
     RectPx content_rect_css;
     RectPx popover_rect_css;
@@ -2021,14 +2024,38 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 ICoreWebView2Settings* settings = nullptr;
                 if (SUCCEEDED(chrome_wv->get_Settings(&settings)) && settings) {
                     settings->put_AreDefaultContextMenusEnabled(FALSE);
-                    settings->put_AreDevToolsEnabled(TRUE);
+                    settings->put_AreDevToolsEnabled(FALSE);
+                    settings->put_IsBuiltInErrorPageEnabled(FALSE);
                     settings->put_IsStatusBarEnabled(FALSE);
                     settings->put_IsZoomControlEnabled(FALSE);
                     settings->Release();
                 }
 
+                EventRegistrationToken nav_guard_tok{};
+                auto* chrome_nav_guard = MakeCallback<ICoreWebView2NavigationStartingEventHandler, ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs*>(IID_ICoreWebView2NavigationStartingEventHandler, [](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
+                        LPWSTR uri = nullptr;
+                        bool allowed = false;
+                        if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                            std::wstring u(uri);
+                            allowed = (u == L"https://aether.local/index.html" || u.starts_with(L"https://aether.local/index.html?"));
+                            CoTaskMemFree(uri);
+                        }
+                        if (!allowed) args->put_Cancel(TRUE);
+                        return S_OK;
+                    });
+                chrome_wv->add_NavigationStarting(chrome_nav_guard, &nav_guard_tok);
+                chrome_nav_guard->Release();
+
                 EventRegistrationToken tok{};
-                auto* msg_handler = MakeCallback<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(IID_ICoreWebView2WebMessageReceivedEventHandler, [this](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                auto* msg_handler = MakeCallback<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(IID_ICoreWebView2WebMessageReceivedEventHandler, [this](ICoreWebView2* wv, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+                        LPWSTR src = nullptr;
+                        bool trusted = false;
+                        if (SUCCEEDED(wv->get_Source(&src)) && src) {
+                            std::wstring s(src);
+                            trusted = s.starts_with(L"https://aether.local/index.html");
+                            CoTaskMemFree(src);
+                        }
+                        if (!trusted) return S_OK;
                         LPWSTR json_w = nullptr;
                         if (SUCCEEDED(args->get_WebMessageAsJson(&json_w)) && json_w) {
                             HandleChromeMessage(WideToUtf8(json_w));
@@ -2764,6 +2791,17 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     uri_w = uri;
                     CoTaskMemFree(uri);
                 }
+                {
+                    std::wstring low = uri_w;
+                    for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
+                    if (low.starts_with(L"ms-msdt:") || low.starts_with(L"search-ms:") ||
+                        low.starts_with(L"search:") || low.starts_with(L"shell:") ||
+                        low.starts_with(L"vbscript:") || low.starts_with(L"jscript:")) {
+                        args->put_Cancel(TRUE);
+                        EmitEvent("toast", "\"text\":\"Заблокирован опасный протокол\"");
+                        return S_OK;
+                    }
+                }
                 if (https_only && uri_w.starts_with(L"http://") &&
                     !uri_w.starts_with(L"http://localhost") &&
                     !uri_w.starts_with(L"http://127.0.0.1") &&
@@ -2964,18 +3002,80 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         t->webview->add_WebResourceRequested(res_cb, &t->web_res_tok);
         res_cb->Release();
 
-        // Open target=_blank popups in new tabs instead of spawning ugly IE-style windows.
+        // Anti-popup guard + open user-initiated target=_blank links in tabs.
         auto* newwin_cb = MakeCallback<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs*>(IID_ICoreWebView2NewWindowRequestedEventHandler, [this](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                BOOL user_init = TRUE;
+                args->get_IsUserInitiated(&user_init);
                 LPWSTR uri = nullptr;
                 if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
-                    args->put_Handled(TRUE);
-                    CreateTab(uri, true);
+                    std::wstring u(uri);
                     CoTaskMemFree(uri);
+                    std::wstring low = u;
+                    for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
+                    args->put_Handled(TRUE);
+                    if (!user_init || low.starts_with(L"javascript:") || low.starts_with(L"vbscript:") ||
+                        low.starts_with(L"ms-msdt:") || low.starts_with(L"search-ms:") || low.starts_with(L"shell:")) {
+                        EmitEvent("toast", "\"text\":\"Всплывающее окно заблокировано\"");
+                        return S_OK;
+                    }
+                    CreateTab(u, true);
                 }
                 return S_OK;
             });
         t->webview->add_NewWindowRequested(newwin_cb, &t->new_win_tok);
         newwin_cb->Release();
+
+        // Site permission guard (blocks silent clipboard/fonts/file access; prompts cleanly for HTTPS camera/mic/geo).
+        auto* perm_cb = MakeCallback<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs*>(IID_ICoreWebView2PermissionRequestedEventHandler, [this](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) -> HRESULT {
+                COREWEBVIEW2_PERMISSION_KIND kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                args->get_PermissionKind(&kind);
+                LPWSTR uri_w = nullptr;
+                std::wstring origin;
+                if (SUCCEEDED(args->get_Uri(&uri_w)) && uri_w) {
+                    origin = uri_w;
+                    CoTaskMemFree(uri_w);
+                }
+                bool is_local = origin.starts_with(L"https://aether.local/");
+                bool is_secure = origin.starts_with(L"https://") || origin.starts_with(L"http://localhost") || origin.starts_with(L"http://127.0.0.1");
+                if (is_local || kind == COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY) {
+                    args->put_State(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+                    return S_OK;
+                }
+                if (kind == COREWEBVIEW2_PERMISSION_KIND_LOCAL_NETWORK || kind == COREWEBVIEW2_PERMISSION_KIND_LOOPBACK_NETWORK) {
+                    bool allow_local = origin.starts_with(L"http://localhost") || origin.starts_with(L"http://127.0.0.1") || origin.starts_with(L"https://localhost");
+                    args->put_State(allow_local ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                    return S_OK;
+                }
+                if (!is_secure ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS ||
+                    kind == COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION) {
+                    args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
+                    return S_OK;
+                }
+                const wchar_t* what = L"специальный доступ";
+                if (kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE) what = L"микрофон";
+                else if (kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA) what = L"камера";
+                else if (kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION) what = L"геолокация";
+                else if (kind == COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS) what = L"уведомления";
+                std::string host = ExtractHostUtf8(WideToUtf8(origin));
+                std::string pkey = host + "|" + std::to_string(static_cast<int>(kind));
+                if (auto it = session_perms.find(pkey); it != session_perms.end()) {
+                    args->put_State(it->second ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                    return S_OK;
+                }
+                std::wstring prompt = L"Сайт " + Utf8ToWide(host) + L" запрашивает доступ: " + what + L".\nРазрешить на эту сессию?";
+                bool allow = (MessageBoxW(hwnd, prompt.c_str(), L"MopsX Защита разрешений", MB_YESNO | MB_ICONQUESTION) == IDYES);
+                session_perms[pkey] = allow;
+                args->put_State(allow ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                return S_OK;
+            });
+        t->webview->add_PermissionRequested(perm_cb, &t->perm_tok);
+        perm_cb->Release();
 
         // Receive messages from our local New Tab page (`https://aether.local/newtab.html`).
         auto* nt_msg = MakeCallback<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(IID_ICoreWebView2WebMessageReceivedEventHandler, [this, id](ICoreWebView2* wv, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
@@ -3219,6 +3319,26 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             auto* dl_cb = MakeCallback<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs*>(IID_ICoreWebView2DownloadStartingEventHandler, [this](ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs* args) -> HRESULT {
                     ICoreWebView2DownloadOperation* raw_op = nullptr;
                     if (FAILED(args->get_DownloadOperation(&raw_op)) || !raw_op) return S_OK;
+                    LPWSTR chk_path = nullptr;
+                    std::wstring fname;
+                    if (SUCCEEDED(args->get_ResultFilePath(&chk_path)) && chk_path) {
+                        fname = fs::path(chk_path).filename().wstring();
+                        std::wstring ext = fs::path(chk_path).extension().wstring();
+                        CoTaskMemFree(chk_path);
+                        for (auto& ch : ext) ch = static_cast<wchar_t>(std::towlower(ch));
+                        if (ext == L".exe" || ext == L".msi" || ext == L".bat" || ext == L".cmd" ||
+                            ext == L".ps1" || ext == L".vbs" || ext == L".hta" || ext == L".scr" ||
+                            ext == L".pif" || ext == L".reg" || ext == L".com" || ext == L".js") {
+                            std::wstring warn = L"Файл «" + fname + L"» является исполняемым и может нанести вред ПК.\nПродолжить скачивание?";
+                            if (MessageBoxW(hwnd, warn.c_str(), L"MopsX Защита загрузок", MB_YESNO | MB_ICONWARNING) != IDYES) {
+                                args->put_Cancel(TRUE);
+                                args->put_Handled(TRUE);
+                                raw_op->Release();
+                                EmitEvent("toast", "\"text\":\"Опасная загрузка отменена\"");
+                                return S_OK;
+                            }
+                        }
+                    }
                     args->put_Handled(TRUE); // Hide slow native Edge bubble; show our instant custom downloads panel!
 
                     auto entry = std::make_unique<DownloadEntry>();
@@ -4768,6 +4888,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 } // namespace aether
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
+    // Process & DLL hardening against planting/heap corruption.
+    SetSearchPathMode(BASE_SEARCH_PATH_ENABLE_SAFE_SEARCHMODE | BASE_SEARCH_PATH_PERMANENT);
+    HeapSetInformation(nullptr, HeapEnableTerminationOnCorruption, nullptr, 0);
+    if (HMODULE k32 = GetModuleHandleW(L"kernel32.dll")) {
+        using SetDllDirsFn = BOOL(WINAPI*)(DWORD);
+        using SetDepFn = BOOL(WINAPI*)(DWORD);
+        if (auto pDirs = reinterpret_cast<SetDllDirsFn>(GetProcAddress(k32, "SetDefaultDllDirectories"))) {
+            pDirs(LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+        if (auto pDep = reinterpret_cast<SetDepFn>(GetProcAddress(k32, "SetProcessDEPPolicy"))) {
+            pDep(PROCESS_DEP_ENABLE);
+        }
+    }
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 

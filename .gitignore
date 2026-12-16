@@ -4,6 +4,8 @@ installer/setup.res
 third_party/webview2.zip
 third_party/webview2/
 blender/
+publish_update.ps1
+Опубликовать_обновление.bat
 *.blend1
 *.log
 *.tmp

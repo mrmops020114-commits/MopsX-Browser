@@ -22,6 +22,7 @@ target_compile_options(MopsX PRIVATE
     -Wextra
     -Wno-unused-parameter
     -municode
+    -fstack-protector-strong
 )
 
 target_link_options(MopsX PRIVATE
@@ -30,6 +31,10 @@ target_link_options(MopsX PRIVATE
     -static
     -static-libgcc
     -static-libstdc++
+    -Wl,--nxcompat
+    -Wl,--dynamicbase
+    -Wl,--high-entropy-va
+    -s
 )
 
 target_link_libraries(MopsX PRIVATE
