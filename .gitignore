@@ -1,0 +1,10 @@
+build/
+installer/payload.lzms
+installer/setup.res
+third_party/webview2.zip
+third_party/webview2/
+blender/
+*.blend1
+*.log
+*.tmp
+__pycache__/

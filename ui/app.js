@@ -1,0 +1,3169 @@
+(() => {
+  const NEWTAB_URL = "https://aether.local/newtab.html";
+
+  const state = {
+    tabs: [],
+    activeId: -1,
+    totalBlocked: 0,
+    shieldEnabled: true,
+    theme: "sunset",
+    verticalTabs: false,
+    showBookmarksBar: true,
+    searchEngine: "ddg",
+    autoSleep: 5,
+    prewarm: true,
+    httpsOnly: false,
+    clearOnExit: false,
+    alwaysOnTop: false,
+    isIncognito: false,
+    openPanel: null,
+    quickView: "main",
+    bmOpen: false,
+    histOpen: false,
+    histFilter: "all",
+    dlOpen: false,
+    dlFilter: "all",
+    dlSearch: "",
+    transOpen: false,
+    plugOpen: false,
+    plugins: [],
+    updateOpen: false,
+    updateReleaseId: "",
+    findOpen: false,
+    findMatchCase: false,
+    ctxTabId: -1,
+    bookmarks: [
+      { title: "YouTube", url: "https://www.youtube.com" },
+      { title: "GitHub", url: "https://github.com" },
+      { title: "Reddit", url: "https://www.reddit.com" },
+      { title: "Wikipedia", url: "https://ru.wikipedia.org" },
+      { title: "DuckDuckGo", url: "https://duckduckgo.com" }
+    ],
+    history: [],
+    downloads: []
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const appEl = $("app");
+  const tabsH = $("tabs-horizontal");
+  const tabsV = $("tabs-vertical");
+  const sidebarTabs = $("sidebar-tabs");
+  const omnibox = $("omnibox-input");
+  const suggestEl = $("omnibox-suggest");
+  const siteLock = $("site-lock");
+  const shieldBtn = $("btn-shield");
+  const shieldCount = $("shield-count");
+  const zoomBadge = $("zoom-badge");
+  const loadingBar = $("loading-bar");
+  const bmBtn = $("btn-bookmark");
+  const findBar = $("find-bar");
+  const findInput = $("find-input");
+  const findCount = $("find-count");
+  const findCaseBtn = $("btn-find-case");
+  const sidePanel = $("side-panel");
+  const panelTitle = $("panel-title");
+  const panelBody = $("panel-body");
+  const bmPopover = $("bm-popover");
+  const bmpBody = $("bmp-body");
+  const histPopover = $("hist-popover");
+  const histpBody = $("histp-body");
+  const dlPopover = $("dl-popover");
+  const dlpBody = $("dlp-body");
+  const dlpSub = $("dlp-sub");
+  const dlpControls = $("dlp-controls");
+  const dlpSearch = $("dlp-search");
+  const transPopover = $("trans-popover");
+  const plugPopover = $("plug-popover");
+  const plugpBody = $("plugp-body");
+  const plugpSub = $("plugp-sub");
+  const plugpForm = $("plugp-form");
+  const plugDot = $("plug-dot");
+  const updateModal = $("update-modal");
+  const cpPopover = $("cp-popover");
+  const contentMount = $("content-mount");
+  const ctxMenu = $("tab-ctx");
+  const toastEl = $("toast");
+
+  function send(msg) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(msg);
+    }
+  }
+
+  function saveState() {
+    if (state.isIncognito) return;
+    const payload = {
+      theme: state.theme,
+      verticalTabs: state.verticalTabs,
+      showBookmarksBar: state.showBookmarksBar,
+      searchEngine: state.searchEngine,
+      autoSleep: state.autoSleep,
+      prewarm: state.prewarm,
+      bookmarks: state.bookmarks,
+      history: state.history.slice(0, 200)
+    };
+    send({ action: "state_save", data: JSON.stringify(payload) });
+  }
+
+  let uiRafId = 0;
+  function scheduleUIUpdate() {
+    if (uiRafId) return;
+    uiRafId = requestAnimationFrame(() => {
+      uiRafId = 0;
+      renderTabs();
+      updateToolbar();
+    });
+  }
+
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.remove("hidden");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2000);
+  }
+
+  let lastPopKey = "";
+  function reportPopover() {
+    let activePop = null;
+    let rad = 18;
+    if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
+    else if (state.bmOpen && bmPopover && !bmPopover.classList.contains("hidden")) activePop = bmPopover;
+    else if (state.histOpen && histPopover && !histPopover.classList.contains("hidden")) activePop = histPopover;
+    else if (state.dlOpen && dlPopover && !dlPopover.classList.contains("hidden")) activePop = dlPopover;
+    else if (state.transOpen && transPopover && !transPopover.classList.contains("hidden")) activePop = transPopover;
+    else if (state.plugOpen && plugPopover && !plugPopover.classList.contains("hidden")) activePop = plugPopover;
+    else if (state.findOpen && findBar && !findBar.classList.contains("hidden")) { activePop = findBar; rad = 14; }
+    else if (suggestEl && !suggestEl.classList.contains("hidden")) { activePop = suggestEl; rad = 14; }
+    if (!activePop) {
+      if (lastPopKey !== "0,0,0,0,0") {
+        lastPopKey = "0,0,0,0,0";
+        send({ action: "popover_rect", x: 0, y: 0, w: 0, h: 0, r: 18 });
+      }
+      return;
+    }
+    const r = activePop.getBoundingClientRect();
+    const x = Math.round(r.left);
+    const y = Math.round(r.top);
+    const w = Math.round(r.width);
+    const h = Math.round(r.height);
+    const key = `${x},${y},${w},${h},${rad}`;
+    if (key !== lastPopKey && w > 0 && h > 0) {
+      lastPopKey = key;
+      send({ action: "popover_rect", x, y, w, h, r: rad });
+    }
+  }
+
+  let lastRectKey = "";
+  function reportLayout() {
+    const r = contentMount.getBoundingClientRect();
+    const x = Math.round(r.left);
+    const y = Math.round(r.top);
+    const w = Math.round(r.width);
+    const h = Math.round(r.height);
+    const key = `${x},${y},${w},${h}`;
+    if (key !== lastRectKey && w > 0 && h > 0) {
+      lastRectKey = key;
+      send({ action: "layout_rect", x, y, w, h });
+    }
+  }
+
+  const NT_LAYOUT_KEY = "mopsx_newtab_layout_v1";
+  const CUSTOM_BG_KEY = "mopsx_custom_bg_v1";
+  const DEFAULT_NT_LAYOUT = {
+    preset: "center",
+    clockStyle: "clean",
+    dockStyle: "glass",
+    clockColor: "auto",
+    clockFont: "display",
+    bgBlur: 0,
+    bgDim: 0,
+    bgLight: 100,
+    iconGradMode: "auto",
+    iconColorA: "#ff7b54",
+    iconColorC: "#ffd166",
+    customAutoA: "",
+    customAutoC: "",
+    clockScale: 100,
+    mascotScale: 100,
+    showSeconds: false,
+    clock24h: true,
+    showGreeting: true,
+    showMascot: true,
+    showSearch: true,
+    showDock: true,
+    liquidGlass: false,
+    quietUi: false,
+    widgetWeather: true,
+    widgetNotes: false,
+    widgetFocus: false,
+    widgetStats: false,
+    widgetMusic: true,
+    weatherCity: "",
+    greetingPos: { x: 50, y: 17 },
+    mascotPos: { x: 38, y: 28 },
+    clockPos: { x: 54, y: 28 },
+    searchPos: { x: 50, y: 47 },
+    dockPos: { x: 50, y: 84 },
+    weatherPos: { x: 14, y: 22 },
+    notesPos: { x: 86, y: 25 },
+    focusPos: { x: 14, y: 66 },
+    statsPos: { x: 86, y: 66 },
+    musicPos: { x: 86, y: 22 }
+  };
+
+  function loadQuickNt() {
+    try {
+      const raw = localStorage.getItem(NT_LAYOUT_KEY);
+      if (raw) return { ...DEFAULT_NT_LAYOUT, ...JSON.parse(raw) };
+    } catch {}
+    return { ...DEFAULT_NT_LAYOUT };
+  }
+
+  function applyCustomVisuals() {
+    const nt = loadQuickNt();
+    const st = document.documentElement.style;
+    let customBg = "";
+    try { customBg = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
+    if (customBg) st.setProperty("--wallpaper", `url("${customBg}")`);
+    else st.removeProperty("--wallpaper");
+
+    const lightPct = typeof nt.bgLight === "number"
+      ? Math.max(45, Math.min(145, nt.bgLight))
+      : Math.max(30, 100 - Number(nt.bgDim ?? 0));
+    st.setProperty("--bg-bright", String(lightPct / 100));
+
+    if (nt.iconGradMode === "custom" && nt.iconColorA && nt.iconColorC) {
+      st.setProperty("--icon-a", nt.iconColorA);
+      st.setProperty("--icon-b", nt.iconColorA);
+      st.setProperty("--icon-c", nt.iconColorC);
+      st.setProperty("--icon-glow", nt.iconColorA + "99");
+    } else if (customBg && nt.customAutoA && nt.customAutoC) {
+      st.setProperty("--icon-a", nt.customAutoA);
+      st.setProperty("--icon-b", nt.customAutoA);
+      st.setProperty("--icon-c", nt.customAutoC);
+      st.setProperty("--icon-glow", nt.customAutoA + "99");
+    } else {
+      st.removeProperty("--icon-a");
+      st.removeProperty("--icon-b");
+      st.removeProperty("--icon-c");
+      st.removeProperty("--icon-glow");
+    }
+    document.documentElement.classList.toggle("liquid-glass", !!nt.liquidGlass);
+    document.documentElement.classList.toggle("quiet-ui", !!nt.quietUi);
+  }
+
+  function applyTheme(theme, silent = false) {
+    state.theme = theme;
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem("mopsx_theme_cache", theme); } catch {}
+    applyCustomVisuals();
+    if (!silent) send({ action: "set_theme", theme });
+  }
+
+  function applyLayoutMode() {
+    if (state.verticalTabs) {
+      appEl.classList.remove("layout-horizontal");
+      appEl.classList.add("layout-vertical");
+      sidebarTabs.classList.remove("hidden");
+    } else {
+      appEl.classList.remove("layout-vertical");
+      appEl.classList.add("layout-horizontal");
+      sidebarTabs.classList.add("hidden");
+    }
+    renderTabs();
+    requestAnimationFrame(reportLayout);
+  }
+
+  function getActiveTab() {
+    return state.tabs.find((t) => t.id === state.activeId) || null;
+  }
+
+  const tabNodeCache = new Map();
+
+  function buildAudioBadge(t) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tab-audio-btn" + (t.muted ? " muted" : "");
+    b.title = t.muted ? "Включить звук" : "Выключить звук";
+    b.innerHTML = t.muted
+      ? '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>'
+      : '<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path class="wave-1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wave-2" d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>';
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      send({ action: "tab_mute", id: t.id });
+    });
+    return b;
+  }
+
+  function makeTabEl(t) {
+    const el = document.createElement("div");
+    el.className = "tab is-new";
+    el.dataset.id = String(t.id);
+    setTimeout(() => el.classList.remove("is-new"), 240);
+
+    const favSlot = document.createElement("span");
+    favSlot.className = "tab-fav-slot";
+    favSlot.style.cssText = "display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;";
+    el.appendChild(favSlot);
+
+    const title = document.createElement("span");
+    title.className = "tab-title";
+    el.appendChild(title);
+
+    const badgeSlot = document.createElement("span");
+    badgeSlot.className = "tab-badge-slot";
+    badgeSlot.style.cssText = "display:inline-flex;align-items:center;flex-shrink:0;";
+    el.appendChild(badgeSlot);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "tab-close";
+    closeBtn.innerHTML = '<svg viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>';
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      send({ action: "tab_close", id: t.id });
+    });
+    el.appendChild(closeBtn);
+
+    let suppressTabClick = false;
+    el.addEventListener("mousedown", (e) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        return;
+      }
+      if (e.button !== 0 || e.target.closest(".tab-close, .tab-audio-btn")) return;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let dragging = false;
+      const onMove = (ev) => {
+        const dist = state.verticalTabs ? Math.abs(ev.clientY - startY) : Math.abs(ev.clientX - startX);
+        if (!dragging && dist > 6) {
+          dragging = true;
+          suppressTabClick = true;
+          el.classList.add("is-reordering");
+        }
+        if (!dragging) return;
+        const container = state.verticalTabs ? tabsV : tabsH;
+        const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".tab");
+        if (target && target !== el && target.parentElement === container) {
+          const r = target.getBoundingClientRect();
+          const after = state.verticalTabs
+            ? ev.clientY > r.top + r.height / 2
+            : ev.clientX > r.left + r.width / 2;
+          container.insertBefore(el, after ? target.nextSibling : target);
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        if (!dragging) return;
+        el.classList.remove("is-reordering");
+        const container = state.verticalTabs ? tabsV : tabsH;
+        const order = [...container.querySelectorAll(".tab")].map((n) => Number(n.dataset.id)).filter((n) => n > 0);
+        if (order.length > 0) {
+          const byId = new Map(state.tabs.map((tb) => [tb.id, tb]));
+          state.tabs = order.map((id) => byId.get(id)).filter(Boolean);
+          send({ action: "tab_reorder", order: order.join(",") });
+        }
+        setTimeout(() => { suppressTabClick = false; }, 30);
+      };
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+    el.addEventListener("click", () => {
+      if (suppressTabClick) return;
+      if (state.activeId !== t.id) {
+        state.activeId = t.id;
+        for (const [tid, node] of tabNodeCache.entries()) {
+          node.classList.toggle("active", tid === t.id);
+        }
+        updateToolbar();
+      }
+      send({ action: "tab_switch", id: t.id });
+    });
+    el.addEventListener("auxclick", (e) => {
+      if (e.button === 1) send({ action: "tab_close", id: t.id });
+    });
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      state.ctxTabId = t.id;
+      ctxMenu.style.left = Math.min(e.clientX, window.innerWidth - 200) + "px";
+      ctxMenu.style.top = Math.min(e.clientY, window.innerHeight - 180) + "px";
+      ctxMenu.classList.remove("hidden");
+    });
+
+    patchTabEl(el, t);
+    return el;
+  }
+
+  function patchTabEl(el, t) {
+    el.classList.toggle("active", t.id === state.activeId);
+    el.classList.toggle("pinned", !!t.pinned);
+    el.classList.toggle("suspended", !!t.suspended);
+
+    const tip = t.title || t.url || "New Tab";
+    if (el.title !== tip) el.title = tip;
+
+    const titleText = (t.url === NEWTAB_URL || !t.title) ? "Новая вкладка" : t.title;
+    const titleEl = el.querySelector(".tab-title");
+    if (titleEl && titleEl.textContent !== titleText) titleEl.textContent = titleText;
+
+    const favSrc = t.favicon || deriveTabFavicon(t.url);
+    const favKey = t.loading ? "L" : (favSrc ? `F:${favSrc}` : "D");
+    if (el.dataset.favKey !== favKey) {
+      el.dataset.favKey = favKey;
+      const favSlot = el.querySelector(".tab-fav-slot");
+      favSlot.innerHTML = "";
+      if (t.loading) {
+        const sp = document.createElement("span");
+        sp.className = "tab-spinner";
+        favSlot.appendChild(sp);
+      } else if (favSrc) {
+        const img = document.createElement("img");
+        img.className = "tab-fav";
+        img.src = favSrc;
+        img.onerror = () => {
+          const ico = deriveTabFaviconIco(t.url);
+          if (ico && img.src !== ico && !img.dataset.triedIco) {
+            img.dataset.triedIco = "1";
+            img.src = ico;
+          } else {
+            img.replaceWith(makeFallbackFav());
+          }
+        };
+        favSlot.appendChild(img);
+      } else {
+        favSlot.appendChild(makeFallbackFav());
+      }
+    }
+
+    const badgeKey = t.suspended ? "S" : ((t.audioPlaying || t.muted) ? (t.muted ? "M" : "A") : "");
+    if (el.dataset.badgeKey !== badgeKey) {
+      el.dataset.badgeKey = badgeKey;
+      const badgeSlot = el.querySelector(".tab-badge-slot");
+      badgeSlot.innerHTML = "";
+      if (t.suspended) {
+        const b = document.createElement("span");
+        b.className = "tab-sleep-badge";
+        b.title = "Вкладка спит (экономия ОЗУ)";
+        b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/><path d="M17 4v3"/><path d="M15.5 5.5h3"/></svg>';
+        badgeSlot.appendChild(b);
+      } else if (t.audioPlaying || t.muted) {
+        badgeSlot.appendChild(buildAudioBadge(t));
+      }
+    }
+  }
+
+  function deriveTabFavicon(rawUrl) {
+    if (!rawUrl || (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) || rawUrl.startsWith("https://aether.local")) {
+      return "";
+    }
+    try {
+      const u = new URL(rawUrl);
+      return `https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`;
+    } catch {
+      return "";
+    }
+  }
+
+  function deriveTabFaviconIco(rawUrl) {
+    if (!rawUrl || (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) || rawUrl.startsWith("https://aether.local")) {
+      return "";
+    }
+    try {
+      return `${new URL(rawUrl).origin}/favicon.ico`;
+    } catch {
+      return "";
+    }
+  }
+
+  function makeFallbackFav() {
+    const f = document.createElement("span");
+    f.className = "tab-fav-fallback";
+    return f;
+  }
+
+  function renderTabs() {
+    const target = state.verticalTabs ? tabsV : tabsH;
+    const other = state.verticalTabs ? tabsH : tabsV;
+    if (other.childElementCount > 0) other.innerHTML = "";
+
+    const aliveIds = new Set(state.tabs.map((t) => t.id));
+    for (const [id, node] of tabNodeCache.entries()) {
+      if (!aliveIds.has(id)) {
+        node.remove();
+        tabNodeCache.delete(id);
+      }
+    }
+
+    const sorted = [...state.tabs].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    sorted.forEach((t, idx) => {
+      let el = tabNodeCache.get(t.id);
+      if (!el) {
+        el = makeTabEl(t);
+        tabNodeCache.set(t.id, el);
+      } else {
+        patchTabEl(el, t);
+      }
+      const currentAtIdx = target.children[idx];
+      if (currentAtIdx !== el) {
+        target.insertBefore(el, currentAtIdx || null);
+      }
+    });
+  }
+
+  function updateToolbar() {
+    const t = getActiveTab();
+    if (!t) return;
+    $("btn-back").disabled = !t.canBack;
+    $("btn-forward").disabled = !t.canForward;
+    $("icon-reload").classList.toggle("hidden", !!t.loading);
+    $("icon-stop").classList.toggle("hidden", !t.loading);
+    loadingBar.classList.toggle("active", !!t.loading);
+
+    if (document.activeElement !== omnibox) {
+      omnibox.value = (t.url === NEWTAB_URL) ? "" : (t.url || "");
+    }
+
+    const isSecure = (t.url || "").startsWith("https://");
+    siteLock.classList.toggle("insecure", !isSecure);
+
+    shieldCount.textContent = String(t.blocked || 0);
+    shieldBtn.classList.toggle("off", !state.shieldEnabled);
+
+    const z = Math.round((t.zoom || 1) * 100);
+    zoomBadge.textContent = `${z}%`;
+    zoomBadge.classList.toggle("hidden", z === 100);
+
+    const isBookmarked = state.bookmarks.some((b) => b.url === t.url);
+    bmBtn.classList.toggle("saved", isBookmarked);
+  }
+
+  function renderBookmarksBar() {
+    // Bookmarks bar removed; bookmarks remain accessible from the panel.
+  }
+
+  function updatePanelButtons() {
+    $("btn-panel-settings")?.classList.toggle("active", state.openPanel === "settings");
+    $("btn-panel-bookmarks")?.classList.toggle("active", state.bmOpen);
+    $("btn-panel-history")?.classList.toggle("active", state.histOpen);
+    $("btn-panel-downloads")?.classList.toggle("active", state.dlOpen);
+    $("btn-panel-plugins")?.classList.toggle("active", state.plugOpen);
+    $("btn-translate")?.classList.toggle("active", state.transOpen);
+    $("btn-find-page")?.classList.toggle("active", state.findOpen);
+  }
+
+  function closeAllPopovers(except) {
+    if (except !== "bm" && state.bmOpen) {
+      state.bmOpen = false;
+      bmPopover?.classList.add("hidden");
+    }
+    if (except !== "hist" && state.histOpen) {
+      state.histOpen = false;
+      histPopover?.classList.add("hidden");
+    }
+    if (except !== "dl" && state.dlOpen) {
+      state.dlOpen = false;
+      dlPopover?.classList.add("hidden");
+    }
+    if (except !== "trans" && state.transOpen) {
+      state.transOpen = false;
+      transPopover?.classList.add("hidden");
+    }
+    if (except !== "plug" && state.plugOpen) {
+      state.plugOpen = false;
+      plugPopover?.classList.add("hidden");
+    }
+    if (except !== "find" && state.findOpen) {
+      state.findOpen = false;
+      findBar?.classList.add("hidden");
+      send({ action: "find_clear" });
+    }
+    if (except && except !== "side" && state.openPanel) {
+      state.openPanel = null;
+      sidePanel?.classList.add("hidden");
+      requestAnimationFrame(reportLayout);
+    }
+  }
+
+  function savePluginsList(list, toastMsg) {
+    state.plugins = list;
+    updatePlugBadge();
+    send({ action: "plugins_save", pluginsJson: JSON.stringify(list) });
+    if (toastMsg) showToast(toastMsg);
+    if (state.plugOpen) renderPlugPopover();
+    if (state.openPanel === "settings") renderPanel();
+  }
+
+  function updatePlugBadge() {
+    const active = state.plugins.filter((p) => p && p.enabled).length;
+    if (plugDot) {
+      plugDot.textContent = String(active);
+      plugDot.classList.toggle("hidden", active === 0);
+    }
+  }
+
+  function renderPlugPopover() {
+    if (!plugpBody) return;
+    plugpBody.innerHTML = "";
+    const active = state.plugins.filter((p) => p && p.enabled).length;
+    if (plugpSub) {
+      plugpSub.textContent = `Активно: ${active} из ${state.plugins.length}`;
+    }
+    if (!state.plugins.length) {
+      plugpBody.innerHTML = `<div class="bh-empty"><div>Плагинов пока нет</div><span>Нажмите + чтобы создать свой мод или скрипт</span></div>`;
+      requestAnimationFrame(reportPopover);
+      return;
+    }
+    state.plugins.forEach((pl, idx) => {
+      const card = document.createElement("div");
+      card.className = "plug-card";
+      const meta = document.createElement("div");
+      meta.className = "plug-meta";
+      const trow = document.createElement("div");
+      trow.className = "plug-title-row";
+      const nm = document.createElement("span");
+      nm.className = "plug-name";
+      nm.textContent = pl.name || "Без названия";
+      const sc = document.createElement("span");
+      sc.className = "plug-scope";
+      sc.textContent = (!pl.matches || pl.matches === "*") ? "Все сайты" : pl.matches;
+      sc.title = sc.textContent;
+      trow.appendChild(nm);
+      trow.appendChild(sc);
+      const desc = document.createElement("div");
+      desc.className = "plug-desc";
+      desc.textContent = pl.desc || (pl.js && pl.css ? "JS + CSS мод" : pl.css ? "CSS-тема" : "JS-скрипт");
+      meta.appendChild(trow);
+      meta.appendChild(desc);
+
+      const acts = document.createElement("div");
+      acts.className = "plug-actions";
+      if (!pl.builtin) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "icon-btn mini";
+        delBtn.title = "Удалить плагин";
+        delBtn.innerHTML = `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const next = state.plugins.filter((_, i) => i !== idx);
+          savePluginsList(next, `Удалён: ${pl.name}`);
+        });
+        acts.appendChild(delBtn);
+      }
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "switch" + (pl.enabled ? " on" : "");
+      sw.title = pl.enabled ? "Выключить" : "Включить";
+      sw.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const next = state.plugins.map((item, i) => i === idx ? { ...item, enabled: !item.enabled } : item);
+        savePluginsList(next, `${pl.name}: ${!pl.enabled ? "включён" : "выключен"}`);
+      });
+      acts.appendChild(sw);
+      card.appendChild(meta);
+      card.appendChild(acts);
+      plugpBody.appendChild(card);
+    });
+    requestAnimationFrame(reportPopover);
+  }
+
+  function togglePlugPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.plugOpen;
+    state.plugOpen = next;
+    if (plugPopover) {
+      plugPopover.classList.toggle("hidden", !next);
+      if (next) {
+        const anchor = $("btn-panel-plugins");
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          const rightPx = Math.max(14, Math.min(window.innerWidth - 386, Math.round(window.innerWidth - r.right - 20)));
+          plugPopover.style.right = `${Math.max(14, rightPx)}px`;
+        }
+        closeAllPopovers("plug");
+        renderPlugPopover();
+        send({ action: "plugins_get" });
+      }
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+
+  function toggleTranslatePopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.transOpen;
+    state.transOpen = next;
+    if (transPopover) {
+      transPopover.classList.toggle("hidden", !next);
+      if (next) {
+        const anchor = $("btn-translate");
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          const rightPx = Math.max(14, Math.round(window.innerWidth - r.right - 12));
+          transPopover.style.right = `${rightPx}px`;
+        }
+      }
+    }
+    if (next) {
+      closeAllPopovers("trans");
+      syncTransUi();
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+
+  function renderDownloadsPopover() {
+    if (!dlpBody) return;
+    dlpBody.innerHTML = "";
+    const liveCount = state.downloads.filter((d) => d.state === "in_progress").length;
+    if (dlpSub) {
+      dlpSub.textContent = liveCount > 0
+        ? `Активных: ${liveCount} • Всего: ${state.downloads.length}`
+        : (state.downloads.length > 0 ? `Файлов в списке: ${state.downloads.length}` : "Быстрая передача файлов");
+    }
+    if (dlpControls) {
+      dlpControls.classList.toggle("hidden", state.downloads.length === 0);
+      dlpControls.querySelectorAll(".dlp-chip").forEach((ch) => {
+        ch.classList.toggle("active", ch.dataset.filter === state.dlFilter);
+      });
+    }
+    if (state.downloads.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "dlp-empty";
+      empty.innerHTML = `
+        <div class="dlp-empty-ring">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>
+        </div>
+        <h4>Загрузок пока нет</h4>
+        <p>Скачанные файлы, картинки и архивы появятся здесь с прогрессом, типом файла и скоростью</p>
+        <button type="button" class="panel-btn" id="dlp-open-empty">Открыть папку Загрузки</button>
+      `;
+      empty.querySelector("#dlp-open-empty").addEventListener("click", () => send({ action: "open_downloads_folder" }));
+      dlpBody.appendChild(empty);
+    } else {
+      const q = (state.dlSearch || "").trim().toLowerCase();
+      const filtered = state.downloads.filter((d) => {
+        if (state.dlFilter === "live" && d.state !== "in_progress" && d.state !== "paused") return false;
+        if (state.dlFilter === "done" && d.state !== "completed") return false;
+        if (q && !(d.name || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (filtered.length === 0) {
+        dlpBody.innerHTML = `<div class="bh-empty"><div class="bh-empty-ic"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg></div><div>Ничего не найдено</div><span>Поменяйте фильтр или запрос</span></div>`;
+      } else {
+        for (const d of filtered) dlpBody.appendChild(createDownloadCard(d));
+      }
+    }
+    requestAnimationFrame(reportPopover);
+  }
+
+  function toggleDownloadsPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.dlOpen;
+    state.dlOpen = next;
+    if (dlPopover) dlPopover.classList.toggle("hidden", !next);
+    if (next) {
+      closeAllPopovers("dl");
+      renderDownloadsPopover();
+    } else {
+      requestAnimationFrame(reportPopover);
+    }
+    updatePanelButtons();
+  }
+
+  function toggleBmPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.bmOpen;
+    state.bmOpen = next;
+    if (bmPopover) {
+      bmPopover.classList.toggle("hidden", !next);
+      if (next) {
+        const anchor = $("btn-panel-bookmarks");
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          const rightPx = Math.max(14, Math.min(window.innerWidth - 416, Math.round(window.innerWidth - r.right - 20)));
+          bmPopover.style.right = `${Math.max(14, rightPx)}px`;
+        }
+        closeAllPopovers("bm");
+        renderBmPopover();
+      }
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+
+  function toggleHistPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.histOpen;
+    state.histOpen = next;
+    if (histPopover) {
+      histPopover.classList.toggle("hidden", !next);
+      if (next) {
+        const anchor = $("btn-panel-history");
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          const rightPx = Math.max(14, Math.min(window.innerWidth - 416, Math.round(window.innerWidth - r.right - 20)));
+          histPopover.style.right = `${Math.max(14, rightPx)}px`;
+        }
+        closeAllPopovers("hist");
+        renderHistPopover();
+      }
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+
+  function togglePanel(name) {
+    if (name === "downloads") {
+      toggleDownloadsPopover(true);
+      return;
+    }
+    if (name === "bookmarks") {
+      toggleBmPopover(true);
+      return;
+    }
+    if (name === "history") {
+      toggleHistPopover(true);
+      return;
+    }
+    closeAllPopovers("side");
+    if (state.openPanel === name) {
+      state.openPanel = null;
+      sidePanel.classList.add("hidden");
+    } else {
+      state.openPanel = name;
+      state.panelFilter = "";
+      if (name === "settings") state.quickView = "main";
+      sidePanel.classList.remove("hidden");
+      renderPanel();
+    }
+    updatePanelButtons();
+    requestAnimationFrame(reportLayout);
+  }
+
+  function makeFaviconEl(rawUrl, title) {
+    const wrap = document.createElement("span");
+    wrap.className = "bh-fav";
+    const ch = String(title || rawUrl || "?").replace(/^https?:\/\/(www\.)?/i, "").trim().charAt(0).toUpperCase() || "•";
+    const span = document.createElement("span");
+    span.className = "bh-fav-letter";
+    span.textContent = ch;
+    wrap.appendChild(span);
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        if (u.hostname !== "aether.local") {
+          const img = document.createElement("img");
+          img.alt = "";
+          img.loading = "lazy";
+          img.src = `https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`;
+          img.addEventListener("load", () => { span.style.display = "none"; img.style.display = "block"; });
+          img.addEventListener("error", () => { img.remove(); });
+          wrap.appendChild(img);
+        }
+      }
+    } catch {}
+    return wrap;
+  }
+
+  function shortUrlLabel(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.hostname === "aether.local") return u.pathname.replace(/^\//, "") || "mopsx";
+      const host = u.hostname.replace(/^www\./i, "");
+      const path = u.pathname === "/" ? "" : u.pathname;
+      return (host + path).slice(0, 64);
+    } catch {
+      return String(rawUrl || "");
+    }
+  }
+
+  function formatHistoryMeta(ts) {
+    if (!ts) return { group: "Ранее", time: "" };
+    const d = new Date(ts);
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startItem = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((startToday - startItem) / 86400000);
+    let group = "Ранее";
+    if (diffDays <= 0) group = "Сегодня";
+    else if (diffDays === 1) group = "Вчера";
+    else group = d.toLocaleDateString("ru-RU", { day: "2-digit", month: "short" });
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return { group, time: `${hh}:${mm}` };
+  }
+
+  function renderBmPopover() {
+    if (!bmpBody) return;
+    const sub = $("bmp-sub");
+    if (sub) sub.textContent = `Сохранено: ${state.bookmarks.length}`;
+    bmpBody.innerHTML = "";
+
+    const top = document.createElement("div");
+    top.className = "bh-sticky";
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "bh-search-wrap";
+    searchWrap.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg><input type="search" class="bh-search" placeholder="Поиск по закладкам..." />`;
+    const searchIn = searchWrap.querySelector("input");
+    searchIn.value = state.panelFilter || "";
+    top.appendChild(searchWrap);
+
+    if (true) {
+      const t = getActiveTab();
+      const canAddCur = !!(t && t.url && !t.url.startsWith("https://aether.local/"));
+      const curExists = canAddCur && state.bookmarks.some((b) => b.url === t.url);
+      const bar = document.createElement("div");
+      bar.className = "bh-toolbar";
+      const curBtn = document.createElement("button");
+      curBtn.type = "button";
+      curBtn.className = "panel-btn bh-btn-accent";
+      curBtn.textContent = !canAddCur ? "Откройте сайт для +1" : (curExists ? "Текущая сохранена" : "+ Текущую страницу");
+      curBtn.disabled = !canAddCur || curExists;
+      curBtn.addEventListener("click", () => {
+        if (!canAddCur || state.bookmarks.some((b) => b.url === t.url)) return;
+        state.bookmarks.unshift({ title: t.title || t.url, url: t.url });
+        saveState();
+        updateToolbar();
+        renderBmPopover();
+        showToast("Добавлено в закладки");
+      });
+      const addToggle = document.createElement("button");
+      addToggle.type = "button";
+      addToggle.className = "panel-btn";
+      addToggle.textContent = "+ Вручную";
+      const impFf = document.createElement("button");
+      impFf.type = "button";
+      impFf.className = "panel-btn";
+      impFf.textContent = "Из Firefox";
+      impFf.title = "Импортировать закладки и историю из Firefox";
+      impFf.addEventListener("click", () => send({ action: "import_browser", source: "firefox" }));
+      bar.appendChild(curBtn);
+      bar.appendChild(addToggle);
+      bar.appendChild(impFf);
+      top.appendChild(bar);
+
+      const addForm = document.createElement("div");
+      addForm.className = "bh-form hidden";
+      addForm.innerHTML = `
+        <input type="text" class="bh-input" id="bh-new-title" placeholder="Название" />
+        <input type="text" class="bh-input" id="bh-new-url" placeholder="https://example.com" />
+        <div class="bh-form-actions">
+          <button type="button" class="panel-btn bh-btn-accent" id="bh-new-save">Сохранить</button>
+          <button type="button" class="panel-btn" id="bh-new-cancel">Отмена</button>
+        </div>
+      `;
+      top.appendChild(addForm);
+      addToggle.addEventListener("click", () => {
+        addForm.classList.toggle("hidden");
+        if (!addForm.classList.contains("hidden")) addForm.querySelector("#bh-new-title").focus();
+        requestAnimationFrame(reportPopover);
+      });
+      addForm.querySelector("#bh-new-cancel").addEventListener("click", () => {
+        addForm.classList.add("hidden");
+        requestAnimationFrame(reportPopover);
+      });
+      addForm.querySelector("#bh-new-save").addEventListener("click", () => {
+        const titleV = addForm.querySelector("#bh-new-title").value.trim();
+        let urlV = addForm.querySelector("#bh-new-url").value.trim();
+        if (!urlV) return;
+        if (!/^https?:\/\//i.test(urlV)) urlV = "https://" + urlV;
+        state.bookmarks.unshift({ title: titleV || shortUrlLabel(urlV), url: urlV });
+        saveState();
+        updateToolbar();
+        renderBmPopover();
+      });
+      bmpBody.appendChild(top);
+
+      const listEl = document.createElement("div");
+      listEl.className = "bh-list";
+      bmpBody.appendChild(listEl);
+
+      let editingIdx = -1;
+      const renderBmList = () => {
+        listEl.innerHTML = "";
+        const q = (searchIn.value || "").trim().toLowerCase();
+        const filtered = state.bookmarks
+          .map((bm, idx) => ({ bm, idx }))
+          .filter(({ bm }) => !q || (bm.title || "").toLowerCase().includes(q) || (bm.url || "").toLowerCase().includes(q));
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="bh-empty">
+            <div class="bh-empty-ic"><svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg></div>
+            <div>${q ? "Ничего не найдено" : "Закладок пока нет"}</div>
+            <span>${q ? "Попробуйте другой запрос" : "Нажмите Ctrl+D или + Текущую страницу"}</span>
+          </div>`;
+          requestAnimationFrame(reportPopover);
+          return;
+        }
+        for (const { bm, idx } of filtered) {
+          const row = document.createElement("div");
+          row.className = "bh-item";
+          if (editingIdx === idx) {
+            row.classList.add("editing");
+            row.innerHTML = `
+              <div class="bh-form" style="width:100%">
+                <input type="text" class="bh-input ed-t" placeholder="Название" />
+                <input type="text" class="bh-input ed-u" placeholder="URL" />
+                <div class="bh-form-actions">
+                  <button type="button" class="panel-btn bh-btn-accent ed-s">Сохранить</button>
+                  <button type="button" class="panel-btn ed-c">Отмена</button>
+                </div>
+              </div>`;
+            row.querySelector(".ed-t").value = bm.title || "";
+            row.querySelector(".ed-u").value = bm.url || "";
+            row.querySelector(".ed-s").addEventListener("click", (e) => {
+              e.stopPropagation();
+              const nt = row.querySelector(".ed-t").value.trim();
+              let nu = row.querySelector(".ed-u").value.trim();
+              if (!nu) return;
+              if (!/^https?:\/\//i.test(nu)) nu = "https://" + nu;
+              state.bookmarks[idx] = { title: nt || shortUrlLabel(nu), url: nu };
+              editingIdx = -1;
+              saveState();
+              updateToolbar();
+              renderBmList();
+            });
+            row.querySelector(".ed-c").addEventListener("click", (e) => {
+              e.stopPropagation();
+              editingIdx = -1;
+              renderBmList();
+            });
+            listEl.appendChild(row);
+            continue;
+          }
+          row.appendChild(makeFaviconEl(bm.url, bm.title));
+          const meta = document.createElement("div");
+          meta.className = "list-meta";
+          meta.innerHTML = `<div class="list-title"></div><div class="list-sub"></div>`;
+          meta.querySelector(".list-title").textContent = bm.title || shortUrlLabel(bm.url);
+          meta.querySelector(".list-sub").textContent = shortUrlLabel(bm.url);
+          meta.title = bm.url;
+          row.appendChild(meta);
+
+          const acts = document.createElement("div");
+          acts.className = "bh-actions";
+          acts.innerHTML = `
+            <button type="button" class="icon-btn mini" data-act="new" title="В новой вкладке">
+              <svg viewBox="0 0 24 24"><path d="M14 3h7v7"/><line x1="10" y1="14" x2="21" y2="3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+            </button>
+            <button type="button" class="icon-btn mini" data-act="edit" title="Изменить">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            </button>
+            <button type="button" class="icon-btn mini" data-act="del" title="Удалить">
+              <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>`;
+          acts.querySelector('[data-act="new"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            send({ action: "new_tab", url: bm.url });
+          });
+          acts.querySelector('[data-act="edit"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            editingIdx = idx;
+            renderBmList();
+          });
+          acts.querySelector('[data-act="del"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.bookmarks.splice(idx, 1);
+            saveState();
+            updateToolbar();
+            renderBmPopover();
+          });
+          row.appendChild(acts);
+          row.addEventListener("click", () => {
+            send({ action: "nav_go", url: bm.url });
+            toggleBmPopover(false);
+          });
+          listEl.appendChild(row);
+        }
+        requestAnimationFrame(reportPopover);
+      };
+      searchIn.addEventListener("input", () => { state.panelFilter = searchIn.value; renderBmList(); });
+      renderBmList();
+    }
+    requestAnimationFrame(reportPopover);
+  }
+
+  function renderHistPopover() {
+    if (!histpBody) return;
+    const sub = $("histp-sub");
+    if (sub) sub.textContent = state.history.length > 0 ? `Записей: ${state.history.length}` : "История чиста";
+    histpBody.innerHTML = "";
+
+    const top = document.createElement("div");
+    top.className = "bh-sticky";
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "bh-search-wrap";
+    searchWrap.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg><input type="search" class="bh-search" placeholder="Поиск по истории..." />`;
+    const searchIn = searchWrap.querySelector("input");
+    searchIn.value = state.panelFilter || "";
+    top.appendChild(searchWrap);
+
+    {
+      const chipRow = document.createElement("div");
+      chipRow.className = "bh-toolbar bh-toolbar-split";
+      const chips = document.createElement("div");
+      chips.className = "bh-chips";
+      [
+        ["all", "Все"],
+        ["today", "Сегодня"],
+        ["yesterday", "Вчера"],
+        ["saved", "В закладках"]
+      ].forEach(([fid, flbl]) => {
+        const c = document.createElement("button");
+        c.type = "button";
+        c.className = "bh-chip" + ((state.histFilter || "all") === fid ? " active" : "");
+        c.textContent = flbl;
+        c.addEventListener("click", () => { state.histFilter = fid; renderHistPopover(); });
+        chips.appendChild(c);
+      });
+      chipRow.appendChild(chips);
+      top.appendChild(chipRow);
+      histpBody.appendChild(top);
+
+      const listEl = document.createElement("div");
+      listEl.className = "bh-list";
+      histpBody.appendChild(listEl);
+
+      const renderHistList = () => {
+        listEl.innerHTML = "";
+        const q = (searchIn.value || "").trim().toLowerCase();
+        const hf = state.histFilter || "all";
+        const filtered = state.history
+          .map((h, idx) => ({ h, idx, meta: formatHistoryMeta(h.ts) }))
+          .filter(({ h, meta }) => {
+            if (hf === "today" && meta.group !== "Сегодня") return false;
+            if (hf === "yesterday" && meta.group !== "Вчера") return false;
+            if (hf === "saved" && !state.bookmarks.some((b) => b.url === h.url)) return false;
+            if (q && !(h.title || "").toLowerCase().includes(q) && !(h.url || "").toLowerCase().includes(q)) return false;
+            return true;
+          })
+          .slice(0, 120);
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="bh-empty">
+            <div class="bh-empty-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></div>
+            <div>${q || hf !== "all" ? "Совпадений нет" : "История пока пуста"}</div>
+            <span>${q || hf !== "all" ? "Измените фильтр или поисковый запрос" : "Посещённые страницы появятся здесь автоматически"}</span>
+          </div>`;
+          requestAnimationFrame(reportPopover);
+          return;
+        }
+        let lastGroup = "";
+        for (const { h, idx, meta: hm } of filtered) {
+          if (hm.group !== lastGroup) {
+            lastGroup = hm.group;
+            const gl = document.createElement("div");
+            gl.className = "bh-group-label";
+            gl.textContent = hm.group;
+            listEl.appendChild(gl);
+          }
+          const row = document.createElement("div");
+          row.className = "bh-item";
+          row.appendChild(makeFaviconEl(h.url, h.title));
+          const metaEl = document.createElement("div");
+          metaEl.className = "list-meta";
+          metaEl.innerHTML = `<div class="list-title"></div><div class="list-sub"></div>`;
+          metaEl.querySelector(".list-title").textContent = h.title || shortUrlLabel(h.url);
+          metaEl.querySelector(".list-sub").textContent = hm.time ? `${shortUrlLabel(h.url)} · ${hm.time}` : shortUrlLabel(h.url);
+          metaEl.title = h.url;
+          row.appendChild(metaEl);
+
+          const isSaved = state.bookmarks.some((b) => b.url === h.url);
+          const acts = document.createElement("div");
+          acts.className = "bh-actions";
+          acts.innerHTML = `
+            <button type="button" class="icon-btn mini" data-act="new" title="В новой вкладке">
+              <svg viewBox="0 0 24 24"><path d="M14 3h7v7"/><line x1="10" y1="14" x2="21" y2="3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+            </button>
+            <button type="button" class="icon-btn mini ${isSaved ? "active" : ""}" data-act="star" title="В закладки">
+              <svg viewBox="0 0 24 24"><polygon points="12 2 15.1 8.6 22 9.3 16.8 14 18.4 21 12 17.3 5.6 21 7.2 14 2 9.3 8.9 8.6 12 2"/></svg>
+            </button>
+            <button type="button" class="icon-btn mini" data-act="del" title="Удалить запись">
+              <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>`;
+          acts.querySelector('[data-act="new"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            send({ action: "new_tab", url: h.url });
+          });
+          acts.querySelector('[data-act="star"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            const bIdx = state.bookmarks.findIndex((b) => b.url === h.url);
+            if (bIdx >= 0) state.bookmarks.splice(bIdx, 1);
+            else state.bookmarks.unshift({ title: h.title || shortUrlLabel(h.url), url: h.url });
+            saveState();
+            updateToolbar();
+            renderHistPopover();
+          });
+          acts.querySelector('[data-act="del"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.history.splice(idx, 1);
+            saveState();
+            renderHistPopover();
+          });
+          row.appendChild(acts);
+          row.addEventListener("click", () => {
+            send({ action: "nav_go", url: h.url });
+            toggleHistPopover(false);
+          });
+          listEl.appendChild(row);
+        }
+        requestAnimationFrame(reportPopover);
+      };
+      searchIn.addEventListener("input", () => { state.panelFilter = searchIn.value; renderHistList(); });
+      renderHistList();
+    }
+    requestAnimationFrame(reportPopover);
+  }
+
+  function renderPanel() {
+    if (!state.openPanel) return;
+    panelBody.innerHTML = "";
+    if (state.openPanel === "settings") {
+      let nt = loadQuickNt();
+      const saveQuickNt = (toastMsg) => {
+        try { localStorage.setItem(NT_LAYOUT_KEY, JSON.stringify(nt)); } catch {}
+        applyCustomVisuals();
+        send({ action: "nt_layout_sync" });
+        if (toastMsg) showToast(toastMsg);
+      };
+
+      const makeToggleRow = (title, desc, checked, onToggle) => {
+        const row = document.createElement("div");
+        row.className = "setting-row";
+        row.innerHTML = `<div class="setting-info"><span class="setting-title"></span><span class="setting-desc"></span></div><button type="button" class="switch${checked ? " on" : ""}"></button>`;
+        row.querySelector(".setting-title").textContent = title;
+        row.querySelector(".setting-desc").textContent = desc;
+        row.querySelector(".switch").addEventListener("click", onToggle);
+        return row;
+      };
+
+      const makeRangeRow = (label, val, min, max, unit, onInput) => {
+        const wrap = document.createElement("div");
+        wrap.className = "setting-info";
+        wrap.innerHTML = `<span class="setting-title">${label}</span><div class="mini-range-row"><input type="range" min="${min}" max="${max}" value="${val}" /><span class="mini-range-val">${val}${unit}</span></div>`;
+        const inp = wrap.querySelector("input");
+        const valSpan = wrap.querySelector(".mini-range-val");
+        inp.addEventListener("input", () => {
+          const n = Number(inp.value);
+          valSpan.textContent = `${n}${unit}`;
+          onInput(n);
+        });
+        return wrap;
+      };
+
+      const makeScaleRow = (title, val, min, max, onDelta) => {
+        const r = document.createElement("div");
+        r.className = "setting-row";
+        r.innerHTML = `<div class="setting-info"><span class="setting-title"></span></div><div class="zoom-stepper"><button type="button" data-d="-10">−</button><span>${val}%</span><button type="button" data-d="10">+</button></div>`;
+        r.querySelector(".setting-title").textContent = title;
+        r.querySelectorAll("button").forEach((b) => {
+          b.addEventListener("click", () => {
+            onDelta(Math.min(max, Math.max(min, val + Number(b.dataset.d))));
+          });
+        });
+        return r;
+      };
+
+      const themes = [
+        { id: "sunset", name: "Sunset Glow", img: "wallpapers/sunset.jpg" },
+        { id: "obsidian", name: "Obsidian Dark", img: "wallpapers/obsidian.jpg" },
+        { id: "nord", name: "Nordic Mist", img: "wallpapers/nord.jpg" },
+        { id: "emerald", name: "Emerald Glass", img: "wallpapers/emerald.jpg" },
+        { id: "snow", name: "Snow Light", img: "wallpapers/snow.jpg" },
+        { id: "cyberpunk", name: "Cyberpunk Neon", img: "wallpapers/cyberpunk.jpg" },
+        { id: "sakura", name: "Sakura Dusk", img: "wallpapers/sakura.jpg" },
+        { id: "aurora", name: "Arctic Aurora", img: "wallpapers/aurora.jpg" },
+        { id: "crimson", name: "Crimson Noir", img: "wallpapers/crimson.jpg" },
+        { id: "desert", name: "Golden Dunes", img: "wallpapers/desert.jpg" }
+      ];
+
+      if (state.quickView !== "main") {
+        const backRow = document.createElement("div");
+        backRow.className = "menu-back-row";
+        const bBtn = document.createElement("button");
+        bBtn.type = "button";
+        bBtn.className = "menu-back-btn";
+        bBtn.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg><span>Меню</span>`;
+        bBtn.addEventListener("click", () => {
+          state.quickView = "main";
+          renderPanel();
+        });
+        const subLbl = document.createElement("span");
+        subLbl.className = "menu-sub-title";
+        subLbl.textContent = state.quickView === "themes" ? "Оформление" : state.quickView === "widgets" ? "Часы и макет" : "Функции";
+        backRow.appendChild(bBtn);
+        backRow.appendChild(subLbl);
+        panelBody.appendChild(backRow);
+      }
+
+      if (state.quickView === "main") {
+        panelTitle.textContent = "Меню";
+        let customBg = "";
+        try { customBg = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
+        const curTh = themes.find((x) => x.id === state.theme) || themes[0];
+
+        // 1. Hero Theme Banner Card (like screenshot 3)
+        const hero = document.createElement("button");
+        hero.type = "button";
+        hero.className = "menu-theme-hero";
+        hero.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${curTh.img}")`;
+        hero.innerHTML = `
+          <span class="menu-hero-meta">
+            <span class="menu-hero-sub">Оформление и значок</span>
+            <span class="menu-hero-name">${customBg ? "Свои обои" : curTh.name}</span>
+          </span>
+          <span class="menu-hero-orb" title="Выбрать тему">
+            <svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5.5-4.5-9.6-10-9.6z"/></svg>
+          </span>
+        `;
+        hero.addEventListener("click", () => {
+          state.quickView = "themes";
+          renderPanel();
+        });
+        panelBody.appendChild(hero);
+
+        // 2. 3-tile quick switcher (Bookmarks / History / Downloads)
+        const qTiles = document.createElement("div");
+        qTiles.className = "menu-quick-tiles";
+        [
+          ["bookmarks", "Закладки", `<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>`],
+          ["history", "История", `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`],
+          ["downloads", "Загрузки", `<svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>`]
+        ].forEach(([pid, plbl, psvg]) => {
+          const t = document.createElement("button");
+          t.type = "button";
+          t.className = "menu-qtile";
+          t.innerHTML = `${psvg}<span>${plbl}</span>`;
+          t.addEventListener("click", (e) => { e.stopPropagation(); togglePanel(pid); });
+          qTiles.appendChild(t);
+        });
+        panelBody.appendChild(qTiles);
+
+        const makeMenuGroup = (items) => {
+          const g = document.createElement("div");
+          g.className = "menu-group-card";
+          items.forEach(({ label, icon, rightText, rightOn, isBadge, onClick }) => {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "menu-item-row";
+            const rightHtml = rightText
+              ? (isBadge
+                  ? `<span class="menu-pill${rightOn ? " on" : ""}">${rightText}</span>`
+                  : `<span class="menu-kbd">${rightText}</span>`)
+              : "";
+            row.innerHTML = `<span class="menu-item-left">${icon}<span></span></span>${rightHtml}`;
+            row.querySelector(".menu-item-left span").textContent = label;
+            row.addEventListener("click", onClick);
+            g.appendChild(row);
+          });
+          return g;
+        };
+
+        // 3. Tabs & Window actions group
+        panelBody.appendChild(makeMenuGroup([
+          {
+            label: "Новая вкладка",
+            icon: `<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+            rightText: "Ctrl+T",
+            onClick: () => { togglePanel("settings"); send({ action: "tab_new" }); }
+          },
+          {
+            label: "Вернуть вкладку",
+            icon: `<svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`,
+            rightText: "Ctrl+Shift+T",
+            onClick: () => send({ action: "tab_reopen_closed" })
+          },
+          {
+            label: "Окно Инкогнито",
+            icon: `<svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M6 12l2-6h8l2 6"/><circle cx="8.8" cy="16.8" r="2.4"/><circle cx="15.2" cy="16.8" r="2.4"/></svg>`,
+            rightText: "Ctrl+Shift+N",
+            onClick: () => { send({ action: "open_incognito" }); showToast("Запуск Инкогнито..."); }
+          },
+          {
+            label: "На весь экран",
+            icon: `<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+            rightText: "F11",
+            onClick: () => { togglePanel("settings"); send({ action: "win_fullscreen" }); }
+          }
+        ]));
+
+        // 4. Widgets, Quick Toggles & Full Settings group
+        panelBody.appendChild(makeMenuGroup([
+          {
+            label: "Жидкое стекло",
+            icon: `<svg viewBox="0 0 24 24"><path d="M12 2.5C7 8 5 11.8 5 15a7 7 0 0 0 14 0c0-3.2-2-7-7-12.5z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>`,
+            rightText: nt.liquidGlass ? "Включено" : "Выкл",
+            isBadge: true,
+            rightOn: !!nt.liquidGlass,
+            onClick: () => {
+              nt = loadQuickNt();
+              nt.liquidGlass = !nt.liquidGlass;
+              saveQuickNt(nt.liquidGlass ? "Жидкое стекло включено" : "Жидкое стекло выключено");
+              renderPanel();
+            }
+          },
+          {
+            label: "Виджеты и часы",
+            icon: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><circle cx="17" cy="17" r="4"/></svg>`,
+            rightText: "Настроить →",
+            isBadge: true,
+            rightOn: true,
+            onClick: () => { state.quickView = "widgets"; renderPanel(); }
+          },
+          {
+            label: "Плагины и моды",
+            icon: `<svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>`,
+            rightText: `${state.plugins.filter((p) => p && p.enabled).length} вкл`,
+            isBadge: true,
+            rightOn: state.plugins.some((p) => p && p.enabled),
+            onClick: () => { togglePanel("settings"); togglePlugPopover(true); }
+          },
+          {
+            label: "MopsX Shield",
+            icon: `<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z"/></svg>`,
+            rightText: state.shieldEnabled ? "Включён" : "Выкл",
+            isBadge: true,
+            rightOn: state.shieldEnabled,
+            onClick: () => send({ action: "shield_toggle" })
+          },
+          {
+            label: "Найти на странице",
+            icon: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>`,
+            rightText: "Ctrl+F",
+            onClick: () => { togglePanel("settings"); toggleFindBar(true); }
+          },
+          {
+            label: "Режим чтения / Скриншот",
+            icon: `<svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+            rightText: "Инструменты",
+            isBadge: true,
+            onClick: () => { state.quickView = "more"; renderPanel(); }
+          },
+          {
+            label: "Все настройки",
+            icon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>`,
+            rightText: "Открыть →",
+            onClick: () => { togglePanel("settings"); send({ action: "open_settings" }); }
+          }
+        ]));
+      } else if (state.quickView === "themes") {
+        panelTitle.textContent = "Оформление";
+        const themeCard = document.createElement("div");
+        themeCard.className = "setting-card";
+        themeCard.innerHTML = `<div class="setting-label">Темы и свои обои</div><div class="theme-grid"></div>`;
+        const grid = themeCard.querySelector(".theme-grid");
+        let hasCustomBg = false;
+        try { hasCustomBg = !!localStorage.getItem(CUSTOM_BG_KEY); } catch {}
+        for (const th of themes) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "theme-card" + (!hasCustomBg && state.theme === th.id ? " active" : "");
+          b.style.backgroundImage = `url('${th.img}')`;
+          b.innerHTML = `<span class="theme-card-label">${th.name}</span>`;
+          b.addEventListener("click", () => {
+            try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
+            nt = loadQuickNt();
+            nt.customAutoA = "";
+            nt.customAutoC = "";
+            saveQuickNt();
+            applyTheme(th.id);
+            saveState();
+            renderPanel();
+            showToast(`Тема: ${th.name}`);
+          });
+          grid.appendChild(b);
+        }
+
+        const bgAct = document.createElement("div");
+        bgAct.className = "action-grid";
+        const fileInp = document.createElement("input");
+        fileInp.type = "file";
+        fileInp.accept = "image/*";
+        fileInp.className = "hidden";
+        const upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "panel-btn";
+        upBtn.textContent = "Загрузить свои обои";
+        upBtn.addEventListener("click", () => fileInp.click());
+        fileInp.addEventListener("change", () => {
+          const file = fileInp.files && fileInp.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, 1920 / img.width, 1080 / img.height);
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement("canvas");
+              canvas.width = w; canvas.height = h;
+              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+              const sc = document.createElement("canvas");
+              sc.width = 16; sc.height = 16;
+              sc.getContext("2d").drawImage(img, 0, 0, 16, 16);
+              const px = sc.getContext("2d").getImageData(0, 0, 16, 16).data;
+              let bestA = [255, 123, 84], bestC = [96, 165, 250], maxSatA = -1, maxSatC = -1;
+              for (let i = 0; i < px.length; i += 4) {
+                const r = px[i], g = px[i + 1], b = px[i + 2];
+                const mx = Math.max(r, g, b), mn = Math.min(r, g, b), lum = (mx + mn) / 2, sat = mx - mn;
+                if (lum > 45 && lum < 235) {
+                  if (i < px.length / 2 && sat > maxSatA) { maxSatA = sat; bestA = [Math.min(255, r + 24), Math.min(255, g + 24), Math.min(255, b + 24)]; }
+                  if (i >= px.length / 2 && sat > maxSatC) { maxSatC = sat; bestC = [Math.min(255, r + 24), Math.min(255, g + 24), Math.min(255, b + 24)]; }
+                }
+              }
+              const toHex = ([r, g, b]) => "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+              try {
+                localStorage.setItem(CUSTOM_BG_KEY, dataUrl);
+                nt = loadQuickNt();
+                nt.customAutoA = toHex(bestA);
+                nt.customAutoC = toHex(bestC);
+                saveQuickNt("Свои обои установлены");
+                renderPanel();
+              } catch {
+                showToast("Файл слишком большой");
+              }
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+        const rstBgBtn = document.createElement("button");
+        rstBgBtn.type = "button";
+        rstBgBtn.className = "panel-btn";
+        rstBgBtn.textContent = "Сбросить обои";
+        rstBgBtn.disabled = !hasCustomBg;
+        rstBgBtn.addEventListener("click", () => {
+          try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
+          nt = loadQuickNt();
+          nt.customAutoA = "";
+          nt.customAutoC = "";
+          saveQuickNt("Возвращены обои темы");
+          renderPanel();
+        });
+        bgAct.appendChild(upBtn);
+        bgAct.appendChild(rstBgBtn);
+        themeCard.appendChild(bgAct);
+        themeCard.appendChild(fileInp);
+
+        const curLight = typeof nt.bgLight === "number" ? nt.bgLight : Math.max(30, 100 - (nt.bgDim ?? 0));
+        themeCard.appendChild(makeRangeRow("Яркость обоев (светлее / темнее)", curLight, 45, 145, "%", (v) => {
+          nt = loadQuickNt(); nt.bgLight = v; nt.bgDim = Math.max(0, 100 - v); saveQuickNt();
+        }));
+        themeCard.appendChild(makeRangeRow("Размытие обоев", nt.bgBlur ?? 0, 0, 16, " px", (v) => {
+          nt = loadQuickNt(); nt.bgBlur = v; saveQuickNt();
+        }));
+        themeCard.appendChild(makeToggleRow("Жидкое стекло", "Преломляющие 3D-линзы и блики поверх темы", !!nt.liquidGlass, () => {
+          nt = loadQuickNt(); nt.liquidGlass = !nt.liquidGlass;
+          saveQuickNt(nt.liquidGlass ? "Жидкое стекло включено" : "Жидкое стекло выключено");
+          renderPanel();
+        }));
+        panelBody.appendChild(themeCard);
+
+        const gradCard = document.createElement("div");
+        gradCard.className = "setting-card";
+        gradCard.innerHTML = `<div class="setting-label">Градиент значка MopsX</div>`;
+        const modeRow = document.createElement("div");
+        modeRow.className = "seg-row";
+        [["auto", "Авто к обоям"], ["custom", "Свой градиент"]].forEach(([gid, glbl]) => {
+          const mb = document.createElement("button");
+          mb.type = "button";
+          mb.className = "seg-btn" + ((nt.iconGradMode || "auto") === gid ? " active" : "");
+          mb.textContent = glbl;
+          mb.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.iconGradMode = gid;
+            saveQuickNt(gid === "auto" ? "Градиент подобран к обоям" : "Включён свой градиент");
+            renderPanel();
+          });
+          modeRow.appendChild(mb);
+        });
+        gradCard.appendChild(modeRow);
+
+        const gRow = document.createElement("div");
+        gRow.className = "grad-row";
+        const pugPrev = document.createElement("div");
+        pugPrev.className = "pug-mini-preview";
+        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsPugG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><mask id="qsPugM"><rect width="100" height="100" fill="#fff"/><ellipse cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/><ellipse cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/></mask></defs><path d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#qsPugG)"/><path d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#qsPugG)"/><path mask="url(#qsPugM)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#qsPugG)"/></svg>`;
+        const pair = document.createElement("div");
+        pair.className = "color-pick-pair";
+        const colA = (nt.iconColorA || "#ff7b54").toUpperCase();
+        const colC = (nt.iconColorC || "#ffd166").toUpperCase();
+        pair.innerHTML = `
+          <button type="button" class="cp-swatch-btn" id="qs-col-a"><span class="cp-dot" style="background:${colA}"></span><span>Цвет 1 • ${colA}</span></button>
+          <button type="button" class="cp-swatch-btn" id="qs-col-c"><span class="cp-dot" style="background:${colC}"></span><span>Цвет 2 • ${colC}</span></button>
+        `;
+        pair.querySelector("#qs-col-a").addEventListener("click", (e) => {
+          openCustomColorPicker(e.currentTarget, nt.iconColorA || "#ff7b54", (hex) => {
+            nt = loadQuickNt(); nt.iconGradMode = "custom"; nt.iconColorA = hex; saveQuickNt();
+            const btn = $("qs-col-a");
+            if (btn) {
+              btn.querySelector(".cp-dot").style.background = hex;
+              btn.querySelector("span:last-child").textContent = `Цвет 1 • ${hex.toUpperCase()}`;
+            }
+          });
+        });
+        pair.querySelector("#qs-col-c").addEventListener("click", (e) => {
+          openCustomColorPicker(e.currentTarget, nt.iconColorC || "#ffd166", (hex) => {
+            nt = loadQuickNt(); nt.iconGradMode = "custom"; nt.iconColorC = hex; saveQuickNt();
+            const btn = $("qs-col-c");
+            if (btn) {
+              btn.querySelector(".cp-dot").style.background = hex;
+              btn.querySelector("span:last-child").textContent = `Цвет 2 • ${hex.toUpperCase()}`;
+            }
+          });
+        });
+        gRow.appendChild(pugPrev);
+        gRow.appendChild(pair);
+        gradCard.appendChild(gRow);
+
+        const gPresets = document.createElement("div");
+        gPresets.className = "grad-presets";
+        [
+          ["#ff2e93", "#00f0ff", "Кибер-неон"],
+          ["#ff7b54", "#ffd166", "Закат"],
+          ["#60a5fa", "#c084fc", "Космос"],
+          ["#5eead4", "#818cf8", "Сияние"],
+          ["#ff4d4d", "#fb923c", "Рубин"],
+          ["#a3e635", "#06b6d4", "Лайм"]
+        ].forEach(([ca, cc, title]) => {
+          const d = document.createElement("button");
+          d.type = "button";
+          d.className = "grad-dot" + (nt.iconGradMode === "custom" && nt.iconColorA === ca && nt.iconColorC === cc ? " active" : "");
+          d.title = title;
+          d.style.background = `linear-gradient(135deg, ${ca}, ${cc})`;
+          d.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.iconGradMode = "custom"; nt.iconColorA = ca; nt.iconColorC = cc;
+            saveQuickNt(`Градиент: ${title}`); renderPanel();
+          });
+          gPresets.appendChild(d);
+        });
+        gradCard.appendChild(gPresets);
+        panelBody.appendChild(gradCard);
+      } else if (state.quickView === "widgets") {
+        panelTitle.textContent = "Часы и макет";
+
+        // 1. Clock Variations (8 refined designs)
+        const clockCard = document.createElement("div");
+        clockCard.className = "setting-card";
+        clockCard.innerHTML = `<div class="setting-label">Вариации часов</div>`;
+
+        const curStyle = nt.clockStyle === "minimal" ? "clean" : (nt.clockStyle || "clean");
+        const now = new Date();
+        const hh = String(nt.clock24h !== false ? now.getHours() : (now.getHours() % 12 || 12)).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+
+        const csGrid = document.createElement("div");
+        csGrid.className = "clock-style-grid";
+        [
+          ["glass", "Стекло", `<div class="cs-preview cs-prev-glass"><span class="cs-bar"></span><span>${hh}:${mm}</span></div>`],
+          ["board", "Табло", `<div class="cs-preview cs-prev-board"><span class="cs-tile">${hh}</span><span>:</span><span class="cs-tile accent">${mm}</span></div>`],
+          ["orbit", "Орбита", `<div class="cs-preview cs-prev-orbit"><span class="cs-dial"></span><span>${hh}:${mm}</span></div>`],
+          ["contour", "Контур", `<div class="cs-preview cs-prev-contour"><span>${hh}:${mm}</span><div class="cs-ticks"><i></i><i></i><i></i><i></i><i></i></div></div>`],
+          ["clean", "Чистый", `<div class="cs-preview cs-prev-clean">${hh}<em>:</em>${mm}</div>`],
+          ["accent", "Градиент", `<div class="cs-preview cs-prev-accent">${hh}:${mm}</div>`],
+          ["neon", "Неон", `<div class="cs-preview cs-prev-neon">${hh}:${mm}</div>`],
+          ["bold", "Жирный", `<div class="cs-preview cs-prev-bold">${hh}:${mm}</div>`]
+        ].forEach(([cid, lbl, prevHtml]) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "cs-card" + (curStyle === cid ? " active" : "");
+          card.innerHTML = `${prevHtml}<span class="cs-name">${lbl}</span>`;
+          card.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.clockStyle = cid; saveQuickNt(`Часы: ${lbl}`); renderPanel();
+          });
+          csGrid.appendChild(card);
+        });
+        clockCard.appendChild(csGrid);
+
+        const swatches = document.createElement("div");
+        swatches.className = "color-swatches";
+        [
+          ["auto", "#ffffff", "Белый"],
+          ["theme", "var(--icon-a)", "Цвет темы"],
+          ["gold", "#fbbf24", "Золотой"],
+          ["cyan", "#38bdf8", "Голубой"],
+          ["rose", "#fb7185", "Розовый"],
+          ["mint", "#34d399", "Изумрудный"]
+        ].forEach(([cId, cBg, cTitle]) => {
+          const sw = document.createElement("button");
+          sw.type = "button"; sw.title = cTitle;
+          sw.className = "swatch-btn" + ((nt.clockColor || "auto") === cId ? " active" : "");
+          sw.style.background = cBg;
+          sw.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.clockColor = cId; saveQuickNt(`Цвет часов: ${cTitle}`); renderPanel();
+          });
+          swatches.appendChild(sw);
+        });
+        clockCard.appendChild(swatches);
+
+        const fontRow = document.createElement("div");
+        fontRow.className = "seg-row";
+        [["display", "Стандарт"], ["mono", "Моно"], ["serif", "Классик"], ["rounded", "Мягкий"]].forEach(([fid, lbl]) => {
+          const fb = document.createElement("button");
+          fb.type = "button";
+          fb.className = "seg-btn" + ((nt.clockFont || "display") === fid ? " active" : "");
+          fb.textContent = lbl;
+          fb.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.clockFont = fid; saveQuickNt(`Шрифт: ${lbl}`); renderPanel();
+          });
+          fontRow.appendChild(fb);
+        });
+        clockCard.appendChild(fontRow);
+
+        clockCard.appendChild(makeScaleRow("Размер часов", nt.clockScale || 100, 65, 145, (v) => {
+          nt = loadQuickNt(); nt.clockScale = v; saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeScaleRow("Размер мопса", nt.mascotScale || 100, 60, 160, (v) => {
+          nt = loadQuickNt(); nt.mascotScale = v; saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("Секунды в часах", "Бегущие секунды", !!nt.showSeconds, () => {
+          nt = loadQuickNt(); nt.showSeconds = !nt.showSeconds; saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("24-часовой формат", "Иначе AM/PM", nt.clock24h !== false, () => {
+          nt = loadQuickNt(); nt.clock24h = !(nt.clock24h !== false); saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("Приветствие и дата", "Над часами", nt.showGreeting !== false, () => {
+          nt = loadQuickNt(); nt.showGreeting = !(nt.showGreeting !== false); saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("Персонаж MopsX", "Маскот на главной", nt.showMascot !== false, () => {
+          nt = loadQuickNt(); nt.showMascot = !(nt.showMascot !== false); saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("Поиск на новой вкладке", "Строка поиска", nt.showSearch !== false, () => {
+          nt = loadQuickNt(); nt.showSearch = !(nt.showSearch !== false); saveQuickNt(); renderPanel();
+        }));
+        clockCard.appendChild(makeToggleRow("Панель ссылок", "Док ярлыков", nt.showDock !== false, () => {
+          nt = loadQuickNt(); nt.showDock = !(nt.showDock !== false); saveQuickNt(); renderPanel();
+        }));
+        panelBody.appendChild(clockCard);
+
+        const widgetCard = document.createElement("div");
+        widgetCard.className = "setting-card";
+        widgetCard.innerHTML = `<div class="setting-label">Виджеты на новой вкладке</div>`;
+        widgetCard.appendChild(makeToggleRow("Погода", "Температура и условия для города", nt.widgetWeather !== false, () => {
+          nt = loadQuickNt(); nt.widgetWeather = !(nt.widgetWeather !== false); saveQuickNt("Виджет погоды обновлён"); renderPanel();
+        }));
+        widgetCard.appendChild(makeToggleRow("Быстрые заметки", "Стеклянный блокнот с автосохранением", !!nt.widgetNotes, () => {
+          nt = loadQuickNt(); nt.widgetNotes = !nt.widgetNotes; saveQuickNt("Виджет заметок обновлён"); renderPanel();
+        }));
+        widgetCard.appendChild(makeToggleRow("Фокус-таймер", "Pomodoro 25 / 15 / 5 мин", !!nt.widgetFocus, () => {
+          nt = loadQuickNt(); nt.widgetFocus = !nt.widgetFocus; saveQuickNt("Виджет таймера обновлён"); renderPanel();
+        }));
+        widgetCard.appendChild(makeToggleRow("Статистика MopsX", "Счётчик Shield, вкладки и плагины", !!nt.widgetStats, () => {
+          nt = loadQuickNt(); nt.widgetStats = !nt.widgetStats; saveQuickNt("Виджет статистики обновлён"); renderPanel();
+        }));
+        widgetCard.appendChild(makeToggleRow("Музыкальный плеер", "Трек, обложка, пауза и перемотка", nt.widgetMusic !== false, () => {
+          nt = loadQuickNt(); nt.widgetMusic = !(nt.widgetMusic !== false); saveQuickNt("Виджет музыки обновлён"); renderPanel();
+        }));
+        panelBody.appendChild(widgetCard);
+
+        // 2. Quick Links Dock Variations (6 designs)
+        const dockCard = document.createElement("div");
+        dockCard.className = "setting-card";
+        dockCard.innerHTML = `<div class="setting-label">Вариации панели ссылок</div>`;
+        const dockGrid = document.createElement("div");
+        dockGrid.className = "clock-style-grid";
+        const curDock = nt.dockStyle || "glass";
+        [
+          ["glass", "Стекло", `<div class="dock-prev"><div class="dk-tray"><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span></div></div>`],
+          ["bare", "Без фона", `<div class="dock-prev"><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span></div>`],
+          ["tiles", "Плитки", `<div class="dock-prev"><div class="dk-tiles"><span></span><span></span><span></span></div></div>`],
+          ["pills", "Капсулы", `<div class="dock-prev"><div class="dk-pills"><span><i></i>YT</span><span><i></i>GH</span></div></div>`],
+          ["compact", "Мини-док", `<div class="dock-prev"><div class="dk-tray compact"><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span></div></div>`],
+          ["neon", "Неон-рамка", `<div class="dock-prev"><div class="dk-tray neon"><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span><span class="dk-ic"></span></div></div>`]
+        ].forEach(([did, dlbl, dHtml]) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "cs-card" + (curDock === did ? " active" : "");
+          card.innerHTML = `${dHtml}<span class="cs-name">${dlbl}</span>`;
+          card.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.dockStyle = did; nt.showDock = true;
+            saveQuickNt(`Панель ссылок: ${dlbl}`); renderPanel();
+          });
+          dockGrid.appendChild(card);
+        });
+        dockCard.appendChild(dockGrid);
+        panelBody.appendChild(dockCard);
+
+        // 3. Suggested Layout Ideas ("Как можно сделать макет")
+        const layoutCard = document.createElement("div");
+        layoutCard.className = "setting-card";
+        layoutCard.innerHTML = `<div class="setting-label">Идеи макета — как можно сделать</div>`;
+        const ideaGrid = document.createElement("div");
+        ideaGrid.className = "layout-ideas-grid";
+        const layoutIdeas = [
+          {
+            id: "center", title: "Классика центр", sub: "Баланс по оси экрана",
+            wf: `<span class="wf-el wf-clock" style="left:50%;top:28%;transform:translateX(-50%)"></span><span class="wf-el wf-search" style="left:50%;top:50%;transform:translateX(-50%)"></span><span class="wf-el wf-dock" style="left:50%;bottom:12%;transform:translateX(-50%)"></span>`,
+            apply: (l) => ({ ...l, preset: "center", showGreeting: true, showMascot: true, showSearch: true, showDock: true })
+          },
+          {
+            id: "left", title: "Журнальный слева", sub: "Справа открыты обои",
+            wf: `<span class="wf-el wf-clock" style="left:12%;top:28%"></span><span class="wf-el wf-search" style="left:12%;top:48%;width:36px"></span><span class="wf-el wf-dock" style="left:12%;bottom:12%;width:30px"></span>`,
+            apply: (l) => ({ ...l, preset: "left", showGreeting: true, showMascot: true, showSearch: true, showDock: true })
+          },
+          {
+            id: "top", title: "Лёгкая шапка", sub: "Середина экрана чистая",
+            wf: `<span class="wf-el wf-clock" style="left:50%;top:14%;transform:translateX(-50%)"></span><span class="wf-el wf-search" style="left:50%;top:32%;transform:translateX(-50%)"></span><span class="wf-el wf-dock" style="left:50%;bottom:10%;transform:translateX(-50%)"></span>`,
+            apply: (l) => ({ ...l, preset: "top", showGreeting: false, showMascot: true, showSearch: true, showDock: true })
+          },
+          {
+            id: "bottom", title: "Киноэкран снизу", sub: "Верхние 65% под арт",
+            wf: `<span class="wf-el wf-clock" style="left:50%;bottom:44%;transform:translateX(-50%)"></span><span class="wf-el wf-search" style="left:50%;bottom:28%;transform:translateX(-50%)"></span><span class="wf-el wf-dock" style="left:50%;bottom:10%;transform:translateX(-50%)"></span>`,
+            apply: (l) => ({ ...l, preset: "bottom", showGreeting: true, showMascot: true, showSearch: true, showDock: true })
+          },
+          {
+            id: "corner", title: "Угловой дашборд", sub: "Часы в углу + поиск внизу",
+            wf: `<span class="wf-el wf-clock" style="left:10%;top:14%;width:22px"></span><span class="wf-el wf-search" style="left:50%;bottom:24%;transform:translateX(-50%)"></span><span class="wf-el wf-dock" style="left:50%;bottom:9%;transform:translateX(-50%)"></span>`,
+            apply: (l) => ({ ...l, preset: "corner", showGreeting: true, showMascot: true, showSearch: true, showDock: true })
+          },
+          {
+            id: "zen", title: "Ультра-дзен", sub: "Только часы и ссылки",
+            wf: `<span class="wf-el wf-clock" style="left:50%;top:36%;transform:translateX(-50%)"></span><span class="wf-el wf-dock" style="left:50%;bottom:14%;transform:translateX(-50%)"></span>`,
+            apply: (l) => ({ ...l, preset: "center", showGreeting: false, showMascot: true, showSearch: false, showDock: true })
+          }
+        ];
+        layoutIdeas.forEach((idea) => {
+          const ic = document.createElement("button");
+          ic.type = "button";
+          ic.className = "idea-card" + ((nt.preset === idea.id) ? " active" : "");
+          ic.innerHTML = `<div class="idea-wireframe">${idea.wf}</div><div class="idea-title">${idea.title}</div><div class="idea-sub">${idea.sub}</div>`;
+          ic.addEventListener("click", () => {
+            nt = idea.apply(loadQuickNt());
+            saveQuickNt(`Применён макет: ${idea.title}`);
+            renderPanel();
+          });
+          ideaGrid.appendChild(ic);
+        });
+        layoutCard.appendChild(ideaGrid);
+
+        const layoutActions = document.createElement("div");
+        layoutActions.className = "action-grid";
+        const dragBtn = document.createElement("button");
+        dragBtn.type = "button";
+        dragBtn.className = "panel-btn";
+        dragBtn.textContent = "Перетащить вручную";
+        dragBtn.addEventListener("click", () => {
+          try { localStorage.setItem("mopsx_open_edit_once", "1"); } catch {}
+          togglePanel("settings");
+          send({ action: "open_newtab_edit" });
+        });
+        const resetLayoutBtn = document.createElement("button");
+        resetLayoutBtn.type = "button";
+        resetLayoutBtn.className = "panel-btn";
+        resetLayoutBtn.textContent = "Сбросить макет";
+        resetLayoutBtn.addEventListener("click", () => {
+          nt = {
+            ...DEFAULT_NT_LAYOUT,
+            greetingPos: { ...DEFAULT_NT_LAYOUT.greetingPos },
+            mascotPos: { ...DEFAULT_NT_LAYOUT.mascotPos },
+            clockPos: { ...DEFAULT_NT_LAYOUT.clockPos },
+            searchPos: { ...DEFAULT_NT_LAYOUT.searchPos },
+            dockPos: { ...DEFAULT_NT_LAYOUT.dockPos }
+          };
+          saveQuickNt("Макет сброшен");
+          renderPanel();
+        });
+        layoutActions.appendChild(dragBtn);
+        layoutActions.appendChild(resetLayoutBtn);
+        layoutCard.appendChild(layoutActions);
+        panelBody.appendChild(layoutCard);
+      } else {
+        panelTitle.textContent = "Функции";
+        const uiCard = document.createElement("div");
+        uiCard.className = "setting-card";
+        uiCard.innerHTML = `<div class="setting-label">Интерфейс и защита</div>`;
+        uiCard.appendChild(makeToggleRow(
+          "Вертикальные вкладки",
+          "Боковая панель (Ctrl+Shift+S)",
+          state.verticalTabs,
+          () => { state.verticalTabs = !state.verticalTabs; saveState(); applyLayoutMode(); renderPanel(); }
+        ));
+        uiCard.appendChild(makeToggleRow(
+          "Окно поверх всех",
+          "Закрепить браузер над окнами",
+          state.alwaysOnTop,
+          () => { state.alwaysOnTop = !state.alwaysOnTop; send({ action: "set_always_on_top", enabled: state.alwaysOnTop }); renderPanel(); }
+        ));
+        uiCard.appendChild(makeToggleRow(
+          "MopsX Shield",
+          "Блокировка рекламы и трекеров",
+          state.shieldEnabled,
+          () => send({ action: "shield_toggle" })
+        ));
+        uiCard.appendChild(makeToggleRow(
+          "Тихий интерфейс",
+          "Спокойный режим без лишних свечений и анимаций",
+          !!loadQuickNt().quietUi,
+          () => {
+            const cur = loadQuickNt();
+            cur.quietUi = !cur.quietUi;
+            try { localStorage.setItem(NT_LAYOUT_KEY, JSON.stringify(cur)); } catch {}
+            applyCustomVisuals();
+            send({ action: "nt_layout_sync" });
+            renderPanel();
+          }
+        ));
+        uiCard.appendChild(makeToggleRow(
+          "Режим HTTPS-Only",
+          "Всегда шифровать http:// -> https://",
+          state.httpsOnly,
+          () => { state.httpsOnly = !state.httpsOnly; send({ action: "set_https_only", enabled: state.httpsOnly }); renderPanel(); }
+        ));
+
+        const activeTab = getActiveTab();
+        const curZoom = Math.round(((activeTab && activeTab.zoom) || 1) * 100);
+        const zoomRow = document.createElement("div");
+        zoomRow.className = "setting-row";
+        zoomRow.innerHTML = `<div class="setting-info"><span class="setting-title">Масштаб страницы</span><span class="setting-desc">Ctrl + / − / 0</span></div><div class="zoom-stepper"><button type="button" id="st-zm">−</button><span>${curZoom}%</span><button type="button" id="st-zp">+</button></div>`;
+        zoomRow.querySelector("#st-zm").addEventListener("click", () => {
+          send({ action: "zoom_set", zoom: ((activeTab && activeTab.zoom) || 1) - 0.1 });
+          setTimeout(() => { if (state.openPanel === "settings") renderPanel(); }, 40);
+        });
+        zoomRow.querySelector("#st-zp").addEventListener("click", () => {
+          send({ action: "zoom_set", zoom: ((activeTab && activeTab.zoom) || 1) + 0.1 });
+          setTimeout(() => { if (state.openPanel === "settings") renderPanel(); }, 40);
+        });
+        uiCard.appendChild(zoomRow);
+        panelBody.appendChild(uiCard);
+
+        const perfCard = document.createElement("div");
+        perfCard.className = "setting-card";
+        perfCard.innerHTML = `<div class="setting-label">Скорость и память</div>`;
+        const badge = document.createElement("div");
+        badge.className = "perf-badge";
+        badge.textContent = `GPU + QUIC • Заблокировано трекеров: ${state.totalBlocked}`;
+        perfCard.appendChild(badge);
+        perfCard.appendChild(makeToggleRow(
+          "Турбо-вкладки (Pre-warm)",
+          "Мгновенное открытие Ctrl+T (~10 ms)",
+          state.prewarm,
+          () => {
+            state.prewarm = !state.prewarm;
+            send({ action: "set_perf", autoSleep: state.autoSleep, prewarm: state.prewarm });
+            saveState(); renderPanel();
+          }
+        ));
+        const sleepTitle = document.createElement("div");
+        sleepTitle.className = "setting-info";
+        sleepTitle.innerHTML = `<span class="setting-title">Авто-сон неактивных вкладок</span><span class="setting-desc">Экономит RAM в фоне</span>`;
+        perfCard.appendChild(sleepTitle);
+        const seg = document.createElement("div");
+        seg.className = "seg-row";
+        [[0, "Выкл"], [1, "1 мин"], [5, "5 мин"], [15, "15 мин"]].forEach(([mins, lbl]) => {
+          const sb = document.createElement("button");
+          sb.type = "button";
+          sb.className = "seg-btn" + (state.autoSleep === mins ? " active" : "");
+          sb.textContent = lbl;
+          sb.addEventListener("click", () => {
+            state.autoSleep = mins;
+            send({ action: "set_perf", autoSleep: state.autoSleep, prewarm: state.prewarm });
+            saveState(); renderPanel();
+          });
+          seg.appendChild(sb);
+        });
+        perfCard.appendChild(seg);
+        panelBody.appendChild(perfCard);
+
+        const searchCard = document.createElement("div");
+        searchCard.className = "setting-card";
+        searchCard.innerHTML = `<div class="setting-label">Поиск по умолчанию</div>`;
+        const engGrid = document.createElement("div");
+        engGrid.className = "engine-chip-grid";
+        [["google", "Google"], ["yandex", "Яндекс"], ["ddg", "DuckDuckGo"], ["brave", "Brave"], ["bing", "Bing"]].forEach(([val, label]) => {
+          const eb = document.createElement("button");
+          eb.type = "button";
+          eb.className = "engine-chip-btn" + (state.searchEngine === val ? " active" : "");
+          eb.textContent = label;
+          eb.addEventListener("click", () => {
+            state.searchEngine = val;
+            send({ action: "set_search_engine", engine: val });
+            saveState();
+            renderPanel();
+            showToast(`Поисковик: ${label}`);
+          });
+          engGrid.appendChild(eb);
+        });
+        searchCard.appendChild(engGrid);
+        panelBody.appendChild(searchCard);
+
+        const toolsCard = document.createElement("div");
+        toolsCard.className = "setting-card";
+        toolsCard.innerHTML = `<div class="setting-label">Действия со страницей и вкладками</div><div class="action-grid"></div>`;
+        const ag = toolsCard.querySelector(".action-grid");
+        const addToolBtn = (label, fn) => {
+          const btn = document.createElement("button");
+          btn.type = "button"; btn.className = "panel-btn"; btn.textContent = label;
+          btn.addEventListener("click", fn); ag.appendChild(btn);
+        };
+        addToolBtn("Режим чтения", () => send({ action: "reader_mode" }));
+        addToolBtn("Перевести (RU)", () => send({ action: "translate_page", lang: "ru" }));
+        addToolBtn("Скриншот PNG", () => send({ action: "capture_screenshot" }));
+        addToolBtn("Вернуть вкладку", () => send({ action: "tab_reopen_closed" }));
+        addToolBtn("Печать / PDF", () => send({ action: "page_print" }));
+        addToolBtn("Усыпить фон", () => send({ action: "tab_suspend_others" }));
+        addToolBtn("Заглушить фон", () => send({ action: "mute_background" }));
+        addToolBtn("Обновить все", () => send({ action: "reload_all" }));
+        addToolBtn("DevTools (F12)", () => send({ action: "devtools_open" }));
+        addToolBtn("Очистить кэш", () => send({ action: "clear_cache" }));
+        addToolBtn("Очистить историю", () => {
+          state.history = []; saveState(); showToast("История очищена");
+        });
+        panelBody.appendChild(toolsCard);
+      }
+    }
+  }
+
+  let suggestSeq = 0;
+  let suggestDebounce = 0;
+  let suggestLastQuery = "";
+  let suggestWebItems = [];
+  let suggestRendered = [];
+  let suggestSelIdx = -1;
+
+  function renderSuggestions(skipNet) {
+    const rawQ = omnibox.value.trim();
+    const q = rawQ.toLowerCase();
+    if (!q) {
+      suggestWebItems = [];
+      suggestRendered = [];
+      suggestSelIdx = -1;
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+      return;
+    }
+    if (!skipNet && rawQ !== suggestLastQuery) {
+      suggestLastQuery = rawQ;
+      clearTimeout(suggestDebounce);
+      if (rawQ.length >= 2 && !rawQ.includes("://")) {
+        const curSeq = ++suggestSeq;
+        suggestDebounce = setTimeout(() => {
+          send({ action: "omnibox_suggest", seq: curSeq, q: rawQ });
+        }, 115);
+      } else {
+        suggestWebItems = [];
+      }
+    }
+    const items = [];
+    const seen = new Set();
+    for (const b of state.bookmarks) {
+      if ((b.title || "").toLowerCase().includes(q) || b.url.toLowerCase().includes(q)) {
+        if (!seen.has(b.url)) { seen.add(b.url); items.push({ kind: "site", title: b.title || b.url, url: b.url }); }
+      }
+      if (items.length >= 3) break;
+    }
+    for (const h of state.history) {
+      if ((h.title || "").toLowerCase().includes(q) || h.url.toLowerCase().includes(q)) {
+        if (!seen.has(h.url)) { seen.add(h.url); items.push({ kind: "site", title: h.title || h.url, url: h.url }); }
+      }
+      if (items.length >= 5) break;
+    }
+    for (const w of suggestWebItems) {
+      const k = "q:" + w.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); items.push({ kind: "search", title: w, url: w }); }
+      if (items.length >= 8) break;
+    }
+    suggestRendered = items;
+    if (suggestSelIdx >= suggestRendered.length) suggestSelIdx = -1;
+    if (items.length === 0) {
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+      return;
+    }
+    suggestEl.innerHTML = "";
+    items.forEach((it, idx) => {
+      const row = document.createElement("div");
+      row.className = "suggest-item" + (idx === suggestSelIdx ? " active" : "");
+      if (it.kind === "search") {
+        row.innerHTML = `<span class="suggest-ic">⌕</span><span class="suggest-title"></span><span class="suggest-url">Поиск</span>`;
+      } else {
+        row.innerHTML = `<span class="suggest-title"></span><span class="suggest-url"></span>`;
+      }
+      row.querySelector(".suggest-title").textContent = it.title;
+      if (it.kind !== "search") row.querySelector(".suggest-url").textContent = it.url;
+      row.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        omnibox.value = it.url;
+        suggestEl.classList.add("hidden");
+        requestAnimationFrame(reportPopover);
+        send({ action: "nav_go", url: it.url });
+      });
+      suggestEl.appendChild(row);
+    });
+    suggestEl.classList.remove("hidden");
+    requestAnimationFrame(reportPopover);
+  }
+
+  // Event bindings
+  $("btn-toggle-layout").addEventListener("click", () => {
+    state.verticalTabs = !state.verticalTabs;
+    saveState();
+    applyLayoutMode();
+  });
+  $("btn-new-tab-top").addEventListener("click", () => send({ action: "tab_new" }));
+  $("btn-new-tab-side").addEventListener("click", () => send({ action: "tab_new" }));
+  $("btn-back").addEventListener("click", () => send({ action: "nav_back" }));
+  $("btn-forward").addEventListener("click", () => send({ action: "nav_forward" }));
+  $("btn-reload").addEventListener("click", () => {
+    const t = getActiveTab();
+    send({ action: (t && t.loading) ? "nav_stop" : "nav_reload" });
+  });
+  $("btn-home").addEventListener("click", () => send({ action: "nav_home" }));
+  $("btn-shield").addEventListener("click", () => send({ action: "shield_toggle" }));
+  $("btn-sleep-others").addEventListener("click", () => {
+    send({ action: "tab_suspend_others" });
+  });
+  $("btn-bookmark").addEventListener("click", toggleBookmarkCurrent);
+  $("zoom-badge").addEventListener("click", () => send({ action: "zoom_set", zoom: 1.0 }));
+
+  $("btn-panel-bookmarks").addEventListener("click", (e) => { e.stopPropagation(); toggleBmPopover(); });
+  $("btn-panel-history").addEventListener("click", (e) => { e.stopPropagation(); toggleHistPopover(); });
+  function formatBytes(bytes) {
+    if (!bytes || bytes < 0) return "0 Б";
+    if (bytes < 1024) return `${bytes} Б`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} ГБ`;
+  }
+
+  function formatEta(recv, total, speed) {
+    if (!speed || speed <= 0 || !total || total <= recv) return "";
+    const sec = Math.ceil((total - recv) / speed);
+    if (sec < 60) return ` • ~${sec} с`;
+    const min = Math.ceil(sec / 60);
+    return ` • ~${min} мин`;
+  }
+
+  function updateDownloadDot() {
+    const dot = $("dl-dot");
+    if (!dot) return;
+    const active = state.downloads.some((d) => d.state === "in_progress");
+    dot.classList.toggle("hidden", !active);
+  }
+
+  function patchDownloadCard(card, d) {
+    card.querySelector(".dl-name").textContent = d.name || "Файл";
+    const badge = card.querySelector(".dl-badge");
+    const track = card.querySelector(".dl-track");
+    const fill = card.querySelector(".dl-fill");
+    const stats = card.querySelector(".dl-stats");
+    const etaEl = card.querySelector(".dl-eta");
+
+    const pct = (d.total > 0) ? Math.min(100, Math.round((d.received / d.total) * 100)) : 0;
+    badge.className = "dl-badge";
+    if (d.state === "completed") {
+      badge.classList.add("ok");
+      badge.textContent = "Готово";
+      track.classList.add("hidden");
+      stats.textContent = d.total > 0 ? formatBytes(d.total) : formatBytes(d.received);
+      etaEl.textContent = "";
+    } else if (d.state === "paused") {
+      badge.textContent = `Пауза ${d.total > 0 ? pct + "%" : ""}`;
+      track.classList.remove("hidden");
+      fill.style.width = `${pct}%`;
+      stats.textContent = d.total > 0 ? `${formatBytes(d.received)} / ${formatBytes(d.total)}` : formatBytes(d.received);
+      etaEl.textContent = "На паузе";
+    } else if (d.state === "cancelled") {
+      badge.classList.add("err");
+      badge.textContent = "Отменено";
+      track.classList.add("hidden");
+      stats.textContent = formatBytes(d.received);
+      etaEl.textContent = "";
+    } else {
+      badge.classList.add("live");
+      badge.textContent = d.total > 0 ? `${pct}%` : "Качается";
+      track.classList.remove("hidden");
+      fill.style.width = d.total > 0 ? `${pct}%` : "35%";
+      stats.textContent = d.total > 0 ? `${formatBytes(d.received)} / ${formatBytes(d.total)}` : formatBytes(d.received);
+      etaEl.textContent = (d.speed > 0 ? `${formatBytes(d.speed)}/с` : "") + formatEta(d.received, d.total, d.speed);
+    }
+
+    const actions = card.querySelector(".dl-actions");
+    const prevKey = actions.dataset.state || "";
+    if (prevKey !== d.state) {
+      actions.dataset.state = d.state;
+      actions.innerHTML = "";
+      const addBtn = (lbl, cls, fn) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dl-btn" + (cls ? " " + cls : "");
+        b.textContent = lbl;
+        b.addEventListener("click", fn);
+        actions.appendChild(b);
+      };
+      if (d.state === "in_progress") {
+        addBtn("Пауза", "", () => send({ action: "dl_pause", id: d.id }));
+        addBtn("Отмена", "danger", () => send({ action: "dl_cancel", id: d.id }));
+      } else if (d.state === "paused") {
+        addBtn("Продолжить", "primary", () => send({ action: "dl_resume", id: d.id }));
+        addBtn("Отмена", "danger", () => send({ action: "dl_cancel", id: d.id }));
+      } else if (d.state === "completed") {
+        addBtn("Открыть", "primary", () => send({ action: "dl_open", id: d.id }));
+        addBtn("В папке", "", () => send({ action: "dl_reveal", id: d.id }));
+        addBtn("Убрать", "", () => {
+          state.downloads = state.downloads.filter((x) => x.id !== d.id);
+          send({ action: "dl_remove", id: d.id });
+          renderDownloadsPopover();
+        });
+      } else {
+        addBtn("Убрать", "", () => {
+          state.downloads = state.downloads.filter((x) => x.id !== d.id);
+          send({ action: "dl_remove", id: d.id });
+          renderDownloadsPopover();
+        });
+      }
+    }
+  }
+
+  function downloadExtInfo(name) {
+    const ext = String(name || "").split(".").pop().toLowerCase();
+    if (!ext || ext.length > 5) return { label: "FILE", cls: "" };
+    if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) return { label: ext.toUpperCase(), cls: "zip" };
+    if (["exe", "msi", "bat", "cmd"].includes(ext)) return { label: ext.toUpperCase(), cls: "exe" };
+    if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) return { label: ext.toUpperCase(), cls: "img" };
+    if (["mp4", "mkv", "webm", "mov", "avi"].includes(ext)) return { label: ext.toUpperCase(), cls: "vid" };
+    if (["pdf", "doc", "docx", "txt", "xlsx"].includes(ext)) return { label: ext.toUpperCase(), cls: "doc" };
+    return { label: ext.toUpperCase(), cls: "" };
+  }
+
+  function createDownloadCard(d) {
+    const card = document.createElement("div");
+    card.className = "dl-card";
+    card.dataset.dlId = String(d.id);
+    const ex = downloadExtInfo(d.name);
+    card.innerHTML = `
+      <div class="dl-head">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+          <span class="dl-ext-badge ${ex.cls}">${ex.label}</span>
+          <span class="dl-name"></span>
+        </div>
+        <span class="dl-badge"></span>
+      </div>
+      <div class="dl-track"><div class="dl-fill"></div></div>
+      <div class="dl-meta-row"><span class="dl-stats"></span><span class="dl-eta"></span></div>
+      <div class="dl-actions"></div>
+    `;
+    patchDownloadCard(card, d);
+    return card;
+  }
+
+  // Custom Dark Glass Color Picker helper
+  const CP_PRESETS = ["#ff2e93","#ff7b54","#ffd166","#a3e635","#34d399","#06b6d4","#60a5fa","#818cf8","#c084fc","#f472b6","#ef4444","#f59e0b","#ffffff","#94a3b8"];
+  function hexToRgb(hex) {
+    const h = String(hex || "").replace("#", "");
+    const full = h.length === 3 ? h.split("").map((x) => x + x).join("") : h.padEnd(6, "0").slice(0, 6);
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return [96, 165, 250];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d !== 0) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h = Math.round(h * 60);
+      if (h < 0) h += 360;
+    }
+    return [h, max === 0 ? 0 : d / max, max];
+  }
+  function hsvToHex(h, s, v) {
+    const f = (n, k = (n + h / 60) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
+    return "#" + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+  }
+
+  let cpOnPick = null;
+  let cpState = { h: 215, s: 0.62, v: 0.98 };
+  function syncCpUi(emit) {
+    const hex = hsvToHex(cpState.h, cpState.s, cpState.v);
+    const sv = $("cp-sv");
+    const knob = $("cp-knob");
+    const hue = $("cp-hue");
+    const dot = $("cp-cur-dot");
+    const inp = $("cp-hex");
+    if (sv) sv.style.background = `hsl(${cpState.h}, 100%, 50%)`;
+    if (knob) { knob.style.left = `${cpState.s * 100}%`; knob.style.top = `${(1 - cpState.v) * 100}%`; }
+    if (hue) hue.value = String(cpState.h);
+    if (dot) dot.style.background = hex;
+    if (inp && document.activeElement !== inp) inp.value = hex.toUpperCase();
+    if (emit && cpOnPick) cpOnPick(hex);
+  }
+  (function initColorPicker() {
+    const sv = $("cp-sv");
+    const hue = $("cp-hue");
+    const hexIn = $("cp-hex");
+    const presetsEl = $("cp-presets");
+    if (presetsEl) {
+      CP_PRESETS.forEach((pHex) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "cp-preset-dot";
+        b.style.background = pHex;
+        b.addEventListener("click", () => {
+          const [r, g, bl] = hexToRgb(pHex);
+          const [h, s, v] = rgbToHsv(r, g, bl);
+          cpState = { h, s, v };
+          syncCpUi(true);
+        });
+        presetsEl.appendChild(b);
+      });
+    }
+    const moveSv = (ev) => {
+      if (!sv) return;
+      const r = sv.getBoundingClientRect();
+      cpState.s = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      cpState.v = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+      syncCpUi(true);
+    };
+    sv?.addEventListener("mousedown", (e) => {
+      moveSv(e);
+      const onMv = (ev) => moveSv(ev);
+      const onUp = () => { window.removeEventListener("mousemove", onMv); window.removeEventListener("mouseup", onUp); };
+      window.addEventListener("mousemove", onMv);
+      window.addEventListener("mouseup", onUp);
+    });
+    hue?.addEventListener("input", () => { cpState.h = Number(hue.value) || 0; syncCpUi(true); });
+    hexIn?.addEventListener("input", () => {
+      const val = hexIn.value.trim();
+      if (/^#?[0-9a-fA-F]{6}$/.test(val)) {
+        const clean = val.startsWith("#") ? val : "#" + val;
+        const [r, g, b] = hexToRgb(clean);
+        const [h, s, v] = rgbToHsv(r, g, b);
+        cpState = { h, s, v };
+        syncCpUi(true);
+      }
+    });
+    $("cp-done")?.addEventListener("click", () => cpPopover?.classList.add("hidden"));
+  })();
+
+  function openCustomColorPicker(anchor, initialHex, onPick) {
+    if (!cpPopover || !anchor) return;
+    cpOnPick = onPick;
+    const [r, g, b] = hexToRgb(initialHex);
+    const [h, s, v] = rgbToHsv(r, g, b);
+    cpState = { h, s, v };
+    cpPopover.classList.remove("hidden");
+    const rect = anchor.getBoundingClientRect();
+    const left = Math.max(12, Math.min(window.innerWidth - 248, rect.left));
+    const top = (rect.bottom + 260 < window.innerHeight) ? rect.bottom + 6 : Math.max(46, rect.top - 252);
+    cpPopover.style.left = `${Math.round(left)}px`;
+    cpPopover.style.top = `${Math.round(top)}px`;
+    syncCpUi(false);
+  }
+
+  let selectedTransLang = "ru";
+  try { selectedTransLang = localStorage.getItem("mopsx_trans_lang") || "ru"; } catch {}
+  const AUTO_TRANS_KEY = "mopsx_auto_trans_hosts";
+  function loadAutoTransHosts() {
+    try { return JSON.parse(localStorage.getItem(AUTO_TRANS_KEY) || "{}"); } catch { return {}; }
+  }
+  function currentWebHost() {
+    const t = getActiveTab();
+    if (!t || !t.url || t.url.startsWith("https://aether.local/")) return "";
+    try { return new URL(t.url).hostname; } catch { return ""; }
+  }
+  const syncTransUi = (statusText, badgeMode) => {
+    const pills = document.querySelectorAll(".trp-pill");
+    let activeName = "Русский";
+    pills.forEach((p) => {
+      const on = p.dataset.lang === selectedTransLang;
+      p.classList.toggle("active", on);
+      if (on) activeName = p.dataset.name || activeName;
+    });
+    const sub = $("trp-sub");
+    if (sub) sub.textContent = statusText || `Авто → ${activeName}`;
+    const flow = $("trp-flow-target");
+    if (flow) flow.textContent = activeName;
+    const badge = $("trp-badge");
+    if (badge) {
+      badge.className = "trp-status-pill" + (badgeMode ? " " + badgeMode : "");
+      badge.textContent = badgeMode === "ok" ? "Переведено" : (badgeMode === "live" ? "Перевод..." : "Готов");
+    }
+    const host = currentWebHost();
+    const autoHostEl = $("trp-auto-host");
+    const autoChk = $("trp-auto-site");
+    if (autoHostEl) autoHostEl.textContent = host ? `Домен: ${host}` : "Откройте веб-сайт";
+    if (autoChk) {
+      const map = loadAutoTransHosts();
+      autoChk.disabled = !host;
+      autoChk.checked = !!(host && map[host]);
+    }
+  };
+  syncTransUi();
+
+  $("trp-auto-site")?.addEventListener("change", (e) => {
+    const host = currentWebHost();
+    if (!host) return;
+    const map = loadAutoTransHosts();
+    if (e.target.checked) map[host] = selectedTransLang;
+    else delete map[host];
+    try { localStorage.setItem(AUTO_TRANS_KEY, JSON.stringify(map)); } catch {}
+    showToast(e.target.checked ? `Автоперевод для ${host} включён` : `Автоперевод для ${host} выключен`);
+  });
+
+  $("btn-translate")?.addEventListener("click", (e) => { e.stopPropagation(); toggleTranslatePopover(); });
+  $("trp-close")?.addEventListener("click", () => toggleTranslatePopover(false));
+  document.querySelectorAll(".trp-pill").forEach((b) => {
+    b.addEventListener("click", () => {
+      selectedTransLang = b.dataset.lang || "ru";
+      try { localStorage.setItem("mopsx_trans_lang", selectedTransLang); } catch {}
+      const host = currentWebHost();
+      const map = loadAutoTransHosts();
+      if (host && map[host]) {
+        map[host] = selectedTransLang;
+        try { localStorage.setItem(AUTO_TRANS_KEY, JSON.stringify(map)); } catch {}
+      }
+      syncTransUi(null, "live");
+      toggleTranslatePopover(false);
+      send({ action: "translate_page", lang: selectedTransLang });
+    });
+  });
+  $("trp-go")?.addEventListener("click", () => {
+    syncTransUi("Выполняется...", "live");
+    toggleTranslatePopover(false);
+    send({ action: "translate_page", lang: selectedTransLang });
+  });
+  $("trp-orig")?.addEventListener("click", () => {
+    toggleTranslatePopover(false);
+    send({ action: "translate_page", lang: "orig" });
+  });
+  $("trp-proxy")?.addEventListener("click", () => {
+    toggleTranslatePopover(false);
+    send({ action: "translate_web", lang: selectedTransLang });
+  });
+
+  $("bmp-close")?.addEventListener("click", () => toggleBmPopover(false));
+  $("histp-close")?.addEventListener("click", () => toggleHistPopover(false));
+  $("histp-clear-top")?.addEventListener("click", () => {
+    state.history = [];
+    saveState();
+    renderHistPopover();
+    showToast("История очищена");
+  });
+
+  $("btn-panel-downloads").addEventListener("click", (e) => { e.stopPropagation(); toggleDownloadsPopover(); });
+  $("dlp-filters")?.addEventListener("click", (e) => {
+    const b = e.target.closest(".dlp-chip");
+    if (!b) return;
+    state.dlFilter = b.dataset.filter || "all";
+    renderDownloadsPopover();
+  });
+  dlpSearch?.addEventListener("input", () => {
+    state.dlSearch = dlpSearch.value;
+    renderDownloadsPopover();
+  });
+  $("dlp-folder")?.addEventListener("click", () => send({ action: "open_downloads_folder" }));
+  $("dlp-clear")?.addEventListener("click", () => {
+    state.downloads = state.downloads.filter((d) => d.state === "in_progress" || d.state === "paused");
+    send({ action: "dl_clear_done" });
+    renderDownloadsPopover();
+  });
+  $("dlp-close")?.addEventListener("click", () => toggleDownloadsPopover(false));
+  $("btn-panel-plugins")?.addEventListener("click", () => togglePlugPopover());
+  $("plugp-close")?.addEventListener("click", () => togglePlugPopover(false));
+  $("upd-later")?.addEventListener("click", () => {
+    state.updateOpen = false;
+    updateModal?.classList.add("hidden");
+    send({ action: "update_dismiss", releaseId: state.updateReleaseId });
+    requestAnimationFrame(reportPopover);
+  });
+  $("upd-install")?.addEventListener("click", () => {
+    const btn = $("upd-install");
+    const later = $("upd-later");
+    if (btn) { btn.disabled = true; btn.textContent = "Скачивание..."; }
+    if (later) later.disabled = true;
+    $("upd-prog-wrap")?.classList.remove("hidden");
+    requestAnimationFrame(reportPopover);
+    send({ action: "update_download" });
+  });
+  $("plugp-settings")?.addEventListener("click", () => {
+    togglePlugPopover(false);
+    send({ action: "open_settings_plugins" });
+  });
+  $("plugp-add-btn")?.addEventListener("click", () => {
+    plugpForm?.classList.toggle("hidden");
+    requestAnimationFrame(reportPopover);
+  });
+  $("plugf-cancel")?.addEventListener("click", () => {
+    plugpForm?.classList.add("hidden");
+    requestAnimationFrame(reportPopover);
+  });
+  $("plugf-save")?.addEventListener("click", () => {
+    const name = ($("plugf-name")?.value || "").trim();
+    const matches = ($("plugf-matches")?.value || "*").trim() || "*";
+    const css = $("plugf-css")?.value || "";
+    const js = $("plugf-js")?.value || "";
+    if (!name) { showToast("Введите название плагина"); return; }
+    if (!css.trim() && !js.trim()) { showToast("Добавьте CSS или JS код"); return; }
+    const id = "usr-" + Date.now().toString(36);
+    const next = [...state.plugins, { id, name, desc: "Пользовательский плагин", matches, enabled: true, builtin: false, css, js }];
+    if ($("plugf-name")) $("plugf-name").value = "";
+    if ($("plugf-matches")) $("plugf-matches").value = "";
+    if ($("plugf-css")) $("plugf-css").value = "";
+    if ($("plugf-js")) $("plugf-js").value = "";
+    plugpForm?.classList.add("hidden");
+    savePluginsList(next, `Плагин «${name}» установлен`);
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target || !e.target.isConnected) return;
+    if (e.target.closest(".menu-qtile")) return;
+    if (state.bmOpen && bmPopover && !bmPopover.contains(e.target) && !e.target.closest("#btn-panel-bookmarks")) {
+      toggleBmPopover(false);
+    }
+    if (state.histOpen && histPopover && !histPopover.contains(e.target) && !e.target.closest("#btn-panel-history")) {
+      toggleHistPopover(false);
+    }
+    if (state.dlOpen && dlPopover && !dlPopover.contains(e.target) && !e.target.closest("#btn-panel-downloads")) {
+      toggleDownloadsPopover(false);
+    }
+    if (state.transOpen && transPopover && !transPopover.contains(e.target) && !e.target.closest("#btn-translate")) {
+      toggleTranslatePopover(false);
+    }
+    if (state.plugOpen && plugPopover && !plugPopover.contains(e.target) && !e.target.closest("#btn-panel-plugins")) {
+      togglePlugPopover(false);
+    }
+    if (cpPopover && !cpPopover.classList.contains("hidden") && !cpPopover.contains(e.target) && !e.target.closest(".cp-swatch-btn")) {
+      cpPopover.classList.add("hidden");
+    }
+  });
+  $("btn-incognito").addEventListener("click", () => {
+    send({ action: "open_incognito" });
+    showToast("Запуск окна Инкогнито...");
+  });
+  $("btn-panel-settings").addEventListener("click", () => togglePanel("settings"));
+
+  // Default browser offer banner handlers
+  const defBanner = $("default-banner");
+  const hideDefaultBanner = () => {
+    if (defBanner) {
+      defBanner.classList.add("hidden");
+      requestAnimationFrame(reportLayout);
+    }
+  };
+  $("btn-make-default")?.addEventListener("click", () => {
+    send({ action: "set_default_browser" });
+    showToast("Открываем настройки Windows...");
+  });
+  $("btn-default-later")?.addEventListener("click", hideDefaultBanner);
+  $("btn-default-never")?.addEventListener("click", () => {
+    send({ action: "dismiss_default_prompt" });
+    hideDefaultBanner();
+  });
+  $("btn-panel-close").addEventListener("click", () => {
+    state.openPanel = null;
+    sidePanel.classList.add("hidden");
+    updatePanelButtons();
+    requestAnimationFrame(reportLayout);
+  });
+
+  $("btn-win-min").addEventListener("click", () => send({ action: "win_min" }));
+  $("btn-win-max").addEventListener("click", () => send({ action: "win_max" }));
+  $("btn-win-close").addEventListener("click", () => send({ action: "win_close" }));
+
+  // Drag window & Mops logo 10-click easter egg
+  const dragBar = $("titlebar-drag");
+  if (dragBar) {
+    dragBar.addEventListener("mousedown", (e) => {
+      if (e.button === 0) send({ action: "win_drag" });
+    });
+    dragBar.addEventListener("dblclick", () => send({ action: "win_max" }));
+  }
+  const dragBrand = $("drag-brand");
+  if (dragBrand) {
+    let brandClicks = 0;
+    let brandTimer = 0;
+    let brandDragged = false;
+    dragBrand.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      brandDragged = false;
+      const sx = e.clientX, sy = e.clientY;
+      const onMv = (ev) => {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
+          brandDragged = true;
+          window.removeEventListener("mousemove", onMv);
+          window.removeEventListener("mouseup", onUp);
+          send({ action: "win_drag" });
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener("mousemove", onMv);
+        window.removeEventListener("mouseup", onUp);
+      };
+      window.addEventListener("mousemove", onMv);
+      window.addEventListener("mouseup", onUp);
+    });
+    dragBrand.addEventListener("click", () => {
+      if (brandDragged) return;
+      brandClicks++;
+      clearTimeout(brandTimer);
+      brandTimer = setTimeout(() => { brandClicks = 0; }, 1600);
+      if (brandClicks >= 10) {
+        brandClicks = 0;
+        clearTimeout(brandTimer);
+        send({ action: "tab_new", url: "https://www.youtube.com/watch?v=oHg5SJYRHA0", autoplay: true });
+      }
+    });
+  }
+
+  // Native frameless resize handles (all 8 edges & corners)
+  document.querySelectorAll(".resize-grip").forEach((grip) => {
+    grip.addEventListener("mousedown", (e) => {
+      if (e.button === 0) {
+        e.preventDefault();
+        send({ action: "win_resize", edge: grip.dataset.edge });
+      }
+    });
+  });
+
+  // Omnibox
+  omnibox.addEventListener("focus", () => {
+    omnibox.select();
+    renderSuggestions(false);
+  });
+  omnibox.addEventListener("input", () => renderSuggestions(false));
+  omnibox.addEventListener("blur", () => {
+    setTimeout(() => {
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+    }, 120);
+  });
+  omnibox.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" && suggestRendered.length > 0 && !suggestEl.classList.contains("hidden")) {
+      e.preventDefault();
+      suggestSelIdx = (suggestSelIdx + 1) % suggestRendered.length;
+      omnibox.value = suggestRendered[suggestSelIdx].url;
+      renderSuggestions(true);
+      return;
+    }
+    if (e.key === "ArrowUp" && suggestRendered.length > 0 && !suggestEl.classList.contains("hidden")) {
+      e.preventDefault();
+      suggestSelIdx = (suggestSelIdx - 1 + suggestRendered.length) % suggestRendered.length;
+      omnibox.value = suggestRendered[suggestSelIdx].url;
+      renderSuggestions(true);
+      return;
+    }
+    if (e.key === "Enter") {
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+      send({ action: "nav_go", url: omnibox.value });
+      omnibox.blur();
+    } else if (e.key === "Escape") {
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+      omnibox.blur();
+      updateToolbar();
+    }
+  });
+
+  // Find in page (floating capsule)
+  let findDebounce = 0;
+  function runFind(backward, resetIdx) {
+    const q = findInput.value;
+    if (!q) {
+      if (findCount) findCount.classList.add("hidden");
+      send({ action: "find_clear" });
+      return;
+    }
+    send({ action: "find_text", query: q, backward: !!backward, matchCase: !!state.findMatchCase, reset: !!resetIdx });
+  }
+  function toggleFindBar(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.findOpen;
+    state.findOpen = next;
+    findBar.classList.toggle("hidden", !next);
+    if (next) {
+      closeAllPopovers("find");
+      findInput.focus();
+      findInput.select();
+      if (findInput.value) runFind(false, true);
+    } else {
+      send({ action: "find_clear" });
+      if (findCount) findCount.classList.add("hidden");
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+  $("btn-find-page")?.addEventListener("click", () => toggleFindBar());
+  findInput.addEventListener("input", () => {
+    clearTimeout(findDebounce);
+    findDebounce = setTimeout(() => runFind(false, true), 65);
+  });
+  findInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runFind(e.shiftKey, false);
+    } else if (e.key === "Escape") {
+      toggleFindBar(false);
+    }
+  });
+  findCaseBtn?.addEventListener("click", () => {
+    state.findMatchCase = !state.findMatchCase;
+    findCaseBtn.classList.toggle("active", state.findMatchCase);
+    if (findInput.value) runFind(false, true);
+  });
+  $("btn-find-next").addEventListener("click", () => runFind(false, false));
+  $("btn-find-prev").addEventListener("click", () => runFind(true, false));
+  $("btn-find-close").addEventListener("click", () => toggleFindBar(false));
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      toggleFindBar(true);
+    }
+  });
+
+  // Tab strip wheel scroll & double-click empty space for New Tab
+  tabsH.addEventListener("wheel", (e) => {
+    if (e.deltaY !== 0) {
+      tabsH.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+  tabsH.addEventListener("dblclick", (e) => {
+    if (!e.target.closest(".tab")) send({ action: "tab_new" });
+  });
+
+  // Context menu
+  document.addEventListener("click", () => ctxMenu.classList.add("hidden"));
+  ctxMenu.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const act = btn.dataset.ctx;
+      if (state.ctxTabId >= 0) {
+        send({ action: `tab_${act}`, id: state.ctxTabId });
+      }
+      ctxMenu.classList.add("hidden");
+    });
+  });
+
+  function toggleBookmarkCurrent() {
+    const t = getActiveTab();
+    if (!t || !t.url || t.url === NEWTAB_URL) return;
+    const idx = state.bookmarks.findIndex((b) => b.url === t.url);
+    if (idx >= 0) {
+      state.bookmarks.splice(idx, 1);
+      showToast("Удалено из закладок");
+    } else {
+      state.bookmarks.push({ title: t.title || t.url, url: t.url });
+      showToast("Добавлено в закладки");
+    }
+    saveState();
+    renderBookmarksBar();
+    updateToolbar();
+    if (state.bmOpen) renderBmPopover();
+  }
+
+  // Native host events
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || !msg.type) return;
+
+      switch (msg.type) {
+        case "state_loaded":
+          if (msg.data && typeof msg.data === "object") {
+            if (msg.data.theme) applyTheme(msg.data.theme, true);
+            if (typeof msg.data.verticalTabs === "boolean") state.verticalTabs = msg.data.verticalTabs;
+            if (typeof msg.data.showBookmarksBar === "boolean") state.showBookmarksBar = msg.data.showBookmarksBar;
+            if (msg.data.searchEngine) state.searchEngine = msg.data.searchEngine;
+            if (typeof msg.data.autoSleep === "number") state.autoSleep = msg.data.autoSleep;
+            if (typeof msg.data.prewarm === "boolean") state.prewarm = msg.data.prewarm;
+            if (Array.isArray(msg.data.bookmarks) && msg.data.bookmarks.length > 0) state.bookmarks = msg.data.bookmarks;
+            if (Array.isArray(msg.data.history)) state.history = msg.data.history;
+          }
+          if (msg.hostConfig && typeof msg.hostConfig === "object") {
+            if (msg.hostConfig.theme) applyTheme(msg.hostConfig.theme, true);
+            if (msg.hostConfig.searchEngine) state.searchEngine = msg.hostConfig.searchEngine;
+            if (typeof msg.hostConfig.shield === "boolean") {
+              state.shieldEnabled = msg.hostConfig.shield;
+              shieldBtn.classList.toggle("active", state.shieldEnabled);
+            }
+            if (typeof msg.hostConfig.autoSleep === "number") state.autoSleep = msg.hostConfig.autoSleep;
+            if (typeof msg.hostConfig.prewarm === "boolean") state.prewarm = msg.hostConfig.prewarm;
+            if (typeof msg.hostConfig.httpsOnly === "boolean") state.httpsOnly = msg.hostConfig.httpsOnly;
+            if (typeof msg.hostConfig.clearOnExit === "boolean") state.clearOnExit = msg.hostConfig.clearOnExit;
+            if (typeof msg.hostConfig.alwaysOnTop === "boolean") state.alwaysOnTop = msg.hostConfig.alwaysOnTop;
+            if (msg.hostConfig.incognito === true) {
+              state.isIncognito = true;
+              document.documentElement.classList.add("incognito");
+              const pill = $("incognito-badge");
+              if (pill) pill.classList.remove("hidden");
+            }
+            if (!state.isIncognito && msg.hostConfig.isDefaultBrowser === false && !msg.hostConfig.defaultPromptDismissed && defBanner) {
+              defBanner.classList.remove("hidden");
+              requestAnimationFrame(reportLayout);
+            }
+          }
+          renderBookmarksBar();
+          applyLayoutMode();
+          break;
+        case "default_browser_status":
+          if (msg.isDefault) hideDefaultBanner();
+          break;
+        case "setting_sync":
+          if (msg.key === "searchEngine" && typeof msg.value === "string") {
+            state.searchEngine = msg.value;
+            if (state.openPanel === "settings") renderPanel();
+          }
+          if (msg.key === "verticalTabs" && typeof msg.value === "boolean") {
+            state.verticalTabs = msg.value;
+            applyLayoutMode();
+          }
+          if (msg.key === "showBookmarksBar" && typeof msg.value === "boolean") {
+            state.showBookmarksBar = msg.value;
+            applyLayoutMode();
+          }
+          if (msg.key === "autoSleep" && typeof msg.value === "number") state.autoSleep = msg.value;
+          if (msg.key === "prewarm" && typeof msg.value === "boolean") state.prewarm = msg.value;
+          if (msg.key === "httpsOnly" && typeof msg.value === "boolean") state.httpsOnly = msg.value;
+          if (msg.key === "clearOnExit" && typeof msg.value === "boolean") state.clearOnExit = msg.value;
+          if (msg.key === "alwaysOnTop" && typeof msg.value === "boolean") state.alwaysOnTop = msg.value;
+          saveState();
+          break;
+        case "clear_history_cmd":
+          state.history = [];
+          saveState();
+          if (state.histOpen) renderHistPopover();
+          break;
+        case "translate_state":
+          $("btn-translate")?.classList.toggle("translated", !!msg.translated);
+          if (msg.translated && msg.lang) {
+            selectedTransLang = msg.lang;
+            syncTransUi("Страница переведена", "ok");
+          } else {
+            syncTransUi(null, "");
+          }
+          break;
+        case "find_result":
+          if (findCount) {
+            const total = msg.total || 0;
+            const cur = msg.current || 0;
+            findCount.classList.toggle("hidden", !findInput.value);
+            findCount.className = "find-count" + (findInput.value ? (total > 0 ? " ok" : " none") : " hidden");
+            findCount.textContent = `${cur} / ${total}`;
+            requestAnimationFrame(reportPopover);
+          }
+          break;
+
+        case "tab_created":
+          if (!state.tabs.some((x) => x.id === msg.id)) {
+            state.tabs.push({
+              id: msg.id, url: msg.url, title: msg.title || "Новая вкладка", loading: true,
+              canBack: false, canForward: false, pinned: false, muted: false,
+              audioPlaying: false, suspended: false, blocked: 0, zoom: 1.0
+            });
+          }
+          if (msg.active) state.activeId = msg.id;
+          scheduleUIUpdate();
+          break;
+
+        case "tab_activated":
+          state.activeId = msg.id;
+          scheduleUIUpdate();
+          break;
+
+        case "tab_closed":
+          state.tabs = state.tabs.filter((t) => t.id !== msg.id);
+          scheduleUIUpdate();
+          break;
+
+        case "tab_update": {
+          const t = state.tabs.find((x) => x.id === msg.id);
+          const wasLoading = t ? !!t.loading : false;
+          if (t) {
+            Object.assign(t, {
+              url: msg.url, title: msg.title, favicon: msg.favicon,
+              loading: msg.loading, canBack: msg.canBack, canForward: msg.canForward,
+              pinned: msg.pinned, muted: msg.muted, audioPlaying: msg.audioPlaying,
+              suspended: msg.suspended, blocked: msg.blocked, zoom: msg.zoom
+            });
+            if (wasLoading && !msg.loading && msg.id === state.activeId && msg.url && !msg.url.startsWith("https://aether.local/")) {
+              try {
+                const h = new URL(msg.url).hostname;
+                const autoMap = loadAutoTransHosts();
+                if (autoMap[h] && t._autoTransUrl !== msg.url) {
+                  t._autoTransUrl = msg.url;
+                  send({ action: "translate_page", lang: autoMap[h] });
+                }
+              } catch {}
+            }
+          }
+          if (typeof msg.totalBlocked === "number") state.totalBlocked = msg.totalBlocked;
+          scheduleUIUpdate();
+          break;
+        }
+
+        case "history_add":
+          if (!state.isIncognito && msg.url && (!state.history[0] || state.history[0].url !== msg.url)) {
+            state.history.unshift({ url: msg.url, title: msg.title || msg.url, ts: Date.now() });
+            state.history = state.history.slice(0, 200);
+            saveState();
+            if (state.histOpen) renderHistPopover();
+          }
+          break;
+
+        case "download_update": {
+          let item = state.downloads.find((x) => x.id === msg.id);
+          if (!item) {
+            item = {
+              id: msg.id,
+              name: msg.name || "Файл",
+              path: msg.path || "",
+              received: msg.received || 0,
+              total: typeof msg.total === "number" ? msg.total : -1,
+              speed: msg.speed || 0,
+              state: msg.state || "in_progress"
+            };
+            state.downloads.unshift(item);
+          } else {
+            Object.assign(item, {
+              name: msg.name || item.name,
+              path: msg.path || item.path,
+              received: msg.received ?? item.received,
+              total: typeof msg.total === "number" ? msg.total : item.total,
+              speed: msg.speed ?? item.speed,
+              state: msg.state || item.state
+            });
+          }
+          updateDownloadDot();
+          if (msg.isNew) {
+            showToast(`Скачивание: ${item.name}`);
+            if (!state.dlOpen) toggleDownloadsPopover(true);
+            else renderDownloadsPopover();
+          } else if (state.dlOpen && dlpBody) {
+            const card = dlpBody.querySelector(`.dl-card[data-dl-id="${item.id}"]`);
+            if (card) { patchDownloadCard(card, item); requestAnimationFrame(reportPopover); }
+            else renderDownloadsPopover();
+          }
+          if (item.state === "completed") {
+            showToast(`Скачано: ${item.name}`);
+          }
+          break;
+        }
+
+        case "shield_state":
+          state.shieldEnabled = !!msg.enabled;
+          state.totalBlocked = msg.totalBlocked || state.totalBlocked;
+          updateToolbar();
+          if (state.openPanel === "settings") renderPanel();
+          showToast(state.shieldEnabled ? "MopsX Shield включён" : "MopsX Shield выключен");
+          break;
+
+        case "plugins_state":
+          if (Array.isArray(msg.plugins)) {
+            state.plugins = msg.plugins;
+            updatePlugBadge();
+            if (state.plugOpen) renderPlugPopover();
+            if (state.openPanel === "settings") renderPanel();
+          }
+          break;
+
+        case "update_available":
+          state.updateOpen = true;
+          state.updateReleaseId = msg.releaseId || msg.version || "";
+          if ($("upd-ver")) $("upd-ver").textContent = "v" + (msg.version || "new");
+          if ($("upd-title")) $("upd-title").textContent = msg.title || "Доступно обновление MopsX";
+          if ($("upd-notes")) $("upd-notes").textContent = msg.notes || "Вышла новая версия браузера MopsX.";
+          $("upd-prog-wrap")?.classList.add("hidden");
+          if ($("upd-prog-bar")) $("upd-prog-bar").style.width = "0%";
+          if ($("upd-prog-txt")) $("upd-prog-txt").textContent = "0%";
+          if ($("upd-install")) { $("upd-install").disabled = false; $("upd-install").textContent = "Обновить сейчас"; }
+          if ($("upd-later")) $("upd-later").disabled = false;
+          closeAllPopovers();
+          updateModal?.classList.remove("hidden");
+          requestAnimationFrame(reportPopover);
+          break;
+
+        case "update_progress":
+          if ($("upd-prog-wrap")) $("upd-prog-wrap").classList.remove("hidden");
+          if (typeof msg.percent === "number") {
+            if ($("upd-prog-bar")) $("upd-prog-bar").style.width = `${msg.percent}%`;
+            if ($("upd-prog-txt")) $("upd-prog-txt").textContent = `${msg.percent}%`;
+          }
+          if (msg.done) {
+            if (msg.ok) {
+              if ($("upd-install")) $("upd-install").textContent = "Перезапуск...";
+            } else {
+              if ($("upd-install")) { $("upd-install").disabled = false; $("upd-install").textContent = "Повторить"; }
+              if ($("upd-later")) $("upd-later").disabled = false;
+              showToast(msg.error || "Ошибка обновления");
+            }
+          }
+          requestAnimationFrame(reportPopover);
+          break;
+
+        case "omnibox_suggestions":
+          if (msg.seq === suggestSeq && Array.isArray(msg.items) && document.activeElement === omnibox) {
+            suggestWebItems = msg.items;
+            renderSuggestions(true);
+          }
+          break;
+
+        case "imported_data": {
+          const seenBm = new Set(state.bookmarks.map((b) => b.url));
+          let addBm = 0, addHist = 0;
+          if (Array.isArray(msg.bookmarks)) {
+            for (const b of msg.bookmarks) {
+              if (b && b.url && !seenBm.has(b.url)) {
+                seenBm.add(b.url);
+                state.bookmarks.push({ title: b.title || b.url, url: b.url });
+                addBm++;
+              }
+            }
+          }
+          const seenH = new Set(state.history.map((h) => h.url));
+          if (Array.isArray(msg.history)) {
+            for (const h of msg.history) {
+              if (h && h.url && !seenH.has(h.url)) {
+                seenH.add(h.url);
+                state.history.push({ title: h.title || h.url, url: h.url, ts: Date.now() });
+                addHist++;
+              }
+            }
+          }
+          if (state.history.length > 400) state.history = state.history.slice(0, 400);
+          saveState();
+          updateToolbar();
+          if (state.bmOpen) renderBmPopover();
+          if (state.histOpen) renderHistPopover();
+          showToast(`Импорт (${msg.source || "браузер"}): +${addBm} закладок, +${addHist} истории`);
+          break;
+        }
+
+        case "focus_omnibox":
+          omnibox.focus();
+          omnibox.select();
+          break;
+
+        case "toggle_find":
+          toggleFindBar();
+          break;
+
+        case "toggle_bookmarks_bar":
+          break;
+
+        case "toggle_vertical_tabs":
+          state.verticalTabs = !state.verticalTabs;
+          saveState();
+          applyLayoutMode();
+          break;
+
+        case "open_panel":
+          togglePanel(msg.panel);
+          break;
+
+        case "bookmark_current":
+          toggleBookmarkCurrent();
+          break;
+
+        case "toast":
+          if (msg.text) showToast(msg.text);
+          break;
+
+        case "theme_changed":
+          if (msg.theme) {
+            const labels = {
+              sunset: "Sunset", obsidian: "Obsidian", nord: "Nord Arctic", emerald: "Emerald",
+              snow: "Snow Light", cyberpunk: "Cyberpunk", sakura: "Sakura Dusk",
+              aurora: "Aurora", crimson: "Crimson Noir", desert: "Golden Dunes"
+            };
+            applyTheme(msg.theme, true);
+            saveState();
+            if (state.openPanel === "settings") renderPanel();
+            showToast(`Тема: ${labels[msg.theme] || msg.theme}`);
+          }
+          break;
+        case "nt_layout_changed":
+          applyCustomVisuals();
+          if (state.openPanel === "settings") renderPanel();
+          break;
+
+        case "win_state": {
+          const maxBtn = $("btn-win-max");
+          if (maxBtn) {
+            maxBtn.querySelector(".ic-max")?.classList.toggle("hidden", !!msg.maximized);
+            maxBtn.querySelector(".ic-restore")?.classList.toggle("hidden", !msg.maximized);
+          }
+          document.querySelectorAll(".resize-grip").forEach((g) => {
+            g.style.display = msg.maximized ? "none" : "block";
+          });
+          break;
+        }
+      }
+    });
+  }
+
+  // Keep native content & popover bounds synced on resize.
+  new ResizeObserver(reportLayout).observe(contentMount);
+  if (bmPopover) new ResizeObserver(reportPopover).observe(bmPopover);
+  if (histPopover) new ResizeObserver(reportPopover).observe(histPopover);
+  if (dlPopover) new ResizeObserver(reportPopover).observe(dlPopover);
+  if (transPopover) new ResizeObserver(reportPopover).observe(transPopover);
+  if (plugPopover) new ResizeObserver(reportPopover).observe(plugPopover);
+  if (updateModal) new ResizeObserver(reportPopover).observe(updateModal);
+  window.addEventListener("resize", () => {
+    requestAnimationFrame(reportLayout);
+    requestAnimationFrame(reportPopover);
+  });
+  function buildGlassLensMap(w, h, rad, bevel) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const hw = w * 0.5, hh = h * 0.5;
+    const bx = Math.max(1, hw - rad), by = Math.max(1, hh - rad);
+    const sdRect = (x, y) => {
+      const px = Math.abs(x - hw) - bx;
+      const py = Math.abs(y - hh) - by;
+      return Math.hypot(Math.max(px, 0), Math.max(py, 0)) + Math.min(Math.max(px, py), 0) - rad;
+    };
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const sd = sdRect(x + 0.5, y + 0.5);
+        let vx = 0, vy = 0;
+        if (sd <= 0 && -sd < bevel) {
+          const mag = Math.pow(1 - (-sd) / bevel, 2.0);
+          const gx = sdRect(x + 1.5, y + 0.5) - sdRect(x - 0.5, y + 0.5);
+          const gy = sdRect(x + 0.5, y + 1.5) - sdRect(x + 0.5, y - 0.5);
+          const len = Math.hypot(gx, gy) || 1;
+          vx = -(gx / len) * mag;
+          vy = -(gy / len) * mag;
+        }
+        const idx = (y * w + x) * 4;
+        d[idx] = Math.round(128 + vx * 127);
+        d[idx + 1] = Math.round(128 + vy * 127);
+        d[idx + 2] = 128;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL("image/png");
+  }
+  (() => {
+    const specs = [
+      ["img-lg-pill", 520, 40, 20, 12],
+      ["img-lg-tab", 200, 34, 13, 10],
+      ["img-lg-card", 340, 380, 22, 18],
+      ["img-lg-chip", 84, 84, 22, 14]
+    ];
+    for (const [id, w, h, r, b] of specs) {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute("href", buildGlassLensMap(w, h, r, b));
+    }
+  })();
+
+  window.addEventListener("mousemove", (e) => {
+    if (!document.documentElement.classList.contains("liquid-glass")) return;
+    const st = document.documentElement.style;
+    st.setProperty("--lg-mx", `${e.clientX}px`);
+    st.setProperty("--lg-my", `${e.clientY}px`);
+    const dx = (e.clientX / Math.max(1, window.innerWidth)) - 0.5;
+    const dy = (e.clientY / Math.max(1, window.innerHeight)) - 0.5;
+    st.setProperty("--lg-angle", `${(134 + dx * 28 - dy * 18).toFixed(1)}deg`);
+  }, { passive: true });
+
+  // Initial boot (apply cached theme visually without overwriting C++ saved state).
+  try {
+    const cachedTheme = localStorage.getItem("mopsx_theme_cache");
+    if (cachedTheme) state.theme = cachedTheme;
+  } catch {}
+  applyTheme(state.theme, true);
+  renderBookmarksBar();
+  applyLayoutMode();
+  requestAnimationFrame(reportLayout);
+  send({ action: "ui_ready" });
+})();
