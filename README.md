@@ -8,6 +8,10 @@
 
 Или выберите нужную версию на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases). Установка проходит в `AppData` без прав администратора, при отсутствии WebView2 Runtime установщик подтянет его автоматически.
 
+## Сообщество
+
+- **Discord-сервер**: https://discord.gg/Hw68mF63k — новости, баги и общение с автором
+
 ## Разработчики
 
 - **Hentai Studios** (`mrmops020114-commits`) — автор идеи, дизайн-директор, тестирование
