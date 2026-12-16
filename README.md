@@ -1,18 +1,30 @@
 # MopsX Browser
 
-Fast, lightweight native Windows 10/11 (x64) browser built with C++20 Win32 + Microsoft Edge WebView2.
+Быстрый, легкий браузер для Windows 10/11 (x64) на базе C++20 Win32 + Microsoft Edge WebView2.
 
-## Features
-- **Frameless Glass UI**: Obsidian, Snow, and custom themes with optional Liquid Glass refraction.
-- **Modular New Tab**: Drag-and-drop layout editor, weather, quick notes, focus timer, and live music player widget (supports browser tabs + Windows Media Session).
-- **Low-RAM Engine**: Lazy background session restore, automatic background tab memory reduction (`COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`), tab sleeping, and shared per-site renderers.
-- **Built-in Tools**: MopsX Shield content filter, page translator, reader mode, bookmarks, history, download manager, incognito window, and user CSS/JS plugins.
-- **Universal Installer**: Self-contained static `MopsX_Setup.exe` with LZMS compression and automatic WebView2 Runtime check.
+## Скачать установщик
 
-## Build (Windows x64, MinGW-w64 + CMake + Ninja)
-1. Place WebView2 NuGet package in `third_party/webview2/` (headers + `x64/WebView2Loader.dll`).
-2. Run `build.bat` to produce `build/MopsX.exe`.
-3. Pack installer:
+> **[Скачать MopsX_Setup.exe (Windows 10/11 x64)](https://github.com/mrmops020114-commits/MopsX-Browser/releases/latest/download/MopsX_Setup.exe)**
+
+Или выберите нужную версию на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases). Установка проходит в `AppData` без прав администратора, при отсутствии WebView2 Runtime установщик подтянет его автоматически.
+
+## Разработчики
+
+- **Hentai Studios** (`mrmops020114-commits`) — автор идеи, дизайн-директор, тестирование
+- **Antigravity AI** — соразработчик (C++20 Win32, WebView2, UI, оптимизация ОЗУ, установщик)
+
+## Возможности
+
+- **Стеклянный интерфейс без рамок**: темы Obsidian, Snow и пользовательские палитры, опциональный режим Liquid Glass.
+- **Модульная новая вкладка**: свободное перетаскивание блоков, погода, быстрые заметки, фокус-таймер и живой музыкальный виджет (вкладки браузера + Windows Media Session).
+- **Экономия ОЗУ**: отложенное восстановление неактивных вкладок, снижение памяти фона (`COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`), сон вкладок и общие процессы на сайт (`--process-per-site`).
+- **Встроенные инструменты**: фильтр MopsX Shield, переводчик страниц, режим чтения, закладки, история, менеджер загрузок, инкогнито и пользовательские CSS/JS-плагины.
+
+## Сборка из исходников (Windows x64, MinGW-w64 + CMake + Ninja)
+
+1. Поместите NuGet-пакет WebView2 в `third_party/webview2/` (заголовки и `x64/WebView2Loader.dll`).
+2. Запустите `build.bat` для сборки `build/MopsX.exe`.
+3. Соберите установщик:
    ```powershell
    python installer\pack_payload.py
    windres installer\setup.rc -O coff -o installer\setup.res
