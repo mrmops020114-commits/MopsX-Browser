@@ -1050,7 +1050,7 @@
             </button>`;
           acts.querySelector('[data-act="new"]').addEventListener("click", (e) => {
             e.stopPropagation();
-            send({ action: "new_tab", url: bm.url });
+            send({ action: "tab_new", url: bm.url });
           });
           acts.querySelector('[data-act="edit"]').addEventListener("click", (e) => {
             e.stopPropagation();
@@ -1113,6 +1113,16 @@
         chips.appendChild(c);
       });
       chipRow.appendChild(chips);
+      const resBtn = document.createElement("button");
+      resBtn.type = "button";
+      resBtn.className = "bh-chip";
+      resBtn.title = "Восстановить вкладки из последней резервной копии сессии";
+      resBtn.textContent = "Вернуть сессию";
+      resBtn.addEventListener("click", () => {
+        send({ action: "restore_backup_session" });
+        toggleHistPopover(false);
+      });
+      chipRow.appendChild(resBtn);
       top.appendChild(chipRow);
       histpBody.appendChild(top);
 
@@ -1178,7 +1188,7 @@
             </button>`;
           acts.querySelector('[data-act="new"]').addEventListener("click", (e) => {
             e.stopPropagation();
-            send({ action: "new_tab", url: h.url });
+            send({ action: "tab_new", url: h.url });
           });
           acts.querySelector('[data-act="star"]').addEventListener("click", (e) => {
             e.stopPropagation();

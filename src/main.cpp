@@ -55,6 +55,7 @@ static constexpr UINT WM_APP_UPDATE_CHECK_DONE = WM_APP + 12;
 static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
+static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
 static constexpr const char* kAppVersion = "1.2.0";
 
 struct SuggestResult {
@@ -643,7 +644,9 @@ public:
     std::wstring data_dir;
     std::wstring state_file;
     std::wstring session_file;
+    std::wstring session_backup_file;
     std::wstring plugins_file;
+    bool session_ready = false;
     std::string plugins_json = "[]";
     std::string pending_settings_section;
 
@@ -678,6 +681,7 @@ public:
         }
         state_file = data_dir + L"\\state.json";
         session_file = data_dir + L"\\session.json";
+        session_backup_file = data_dir + L"\\session.backup.json";
         plugins_file = data_dir + L"\\plugins.json";
         {
             std::ifstream fuf(fs::path(exe_dir + L"\\update_feed.txt"), std::ios::binary);
@@ -784,6 +788,7 @@ public:
             hwnd, nullptr, hInstance, nullptr);
 
         if (!is_incognito) {
+            SetPropW(hwnd, L"MopsX_MainWindow", reinterpret_cast<HANDLE>(1));
             RegisterDefaultBrowserHKCU();
         }
         pending_start_url_ = start_url.empty() ? kNewTabUrl : start_url;
@@ -1969,22 +1974,28 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 env->AddRef();
                 // Launch UI chrome AND initial/restored tabs in parallel!
                 CreateChromeWebView();
-                if (!pending_start_url_.empty() && pending_start_url_ != kNewTabUrl) {
-                    CreateTab(pending_start_url_, true);
-                } else if (!is_incognito && restore_session && !restored_tabs.empty()) {
+                bool has_pending = !pending_start_url_.empty() && pending_start_url_ != kNewTabUrl;
+                if (!is_incognito && restore_session && !restored_tabs.empty()) {
                     int target_active = std::clamp(restored_active_idx, 0, static_cast<int>(restored_tabs.size()) - 1);
                     for (int i = 0; i < static_cast<int>(restored_tabs.size()); ++i) {
                         std::wstring u = Utf8ToWide(restored_tabs[i].url);
                         if (u.empty()) u = kNewTabUrl;
-                        bool is_act = (i == target_active);
+                        bool is_act = !has_pending && (i == target_active);
                         CreateTab(u, is_act, restored_tabs[i].pinned, Utf8ToWide(restored_tabs[i].title), false, !is_act, Utf8ToWide(restored_tabs[i].favicon));
                     }
+                    if (has_pending) {
+                        CreateTab(ResolveInputToUrl(WideToUtf8(pending_start_url_)), true);
+                    }
+                } else if (has_pending) {
+                    CreateTab(ResolveInputToUrl(WideToUtf8(pending_start_url_)), true);
                 } else {
                     std::wstring start = is_incognito
                         ? kNewTabUrl
                         : ((home_url == "aether://newtab" || home_url.empty()) ? kNewTabUrl : ResolveInputToUrl(home_url));
                     CreateTab(start, true);
                 }
+                session_ready = true;
+                SaveSessionAndSettingsSync();
                 SetTimer(hwnd, kTimerAutoSleep, 30000, nullptr);
                 SetTimer(hwnd, kTimerUpdatePoll, 15000, nullptr);
                 return S_OK;
@@ -2301,6 +2312,59 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         EmitPluginsState();
     }
 
+    static void ParseTabsFromSessionJson(const std::string& s, std::vector<SavedTabEntry>& out) {
+        out.clear();
+        size_t tpos = s.find("\"tabs\"");
+        if (tpos == std::string::npos) return;
+        size_t arr = s.find('[', tpos);
+        if (arr == std::string::npos) return;
+        size_t cur = arr + 1;
+        while (cur < s.size()) {
+            size_t obj_start = s.find('{', cur);
+            size_t arr_end = s.find(']', cur);
+            if (obj_start == std::string::npos || (arr_end != std::string::npos && arr_end < obj_start)) break;
+            size_t p = obj_start + 1;
+            bool in_str = false;
+            while (p < s.size()) {
+                char c = s[p];
+                if (c == '"' && s[p - 1] != '\\') in_str = !in_str;
+                else if (!in_str && c == '}') break;
+                ++p;
+            }
+            if (p >= s.size()) break;
+            std::string obj_json = s.substr(obj_start, p - obj_start + 1);
+            SavedTabEntry entry;
+            entry.url = JsonGetString(obj_json, "url");
+            entry.title = JsonGetString(obj_json, "title");
+            entry.favicon = JsonGetString(obj_json, "favicon");
+            entry.pinned = JsonGetBool(obj_json, "pinned", false);
+            if (!entry.url.empty() && entry.url != "https://aether.local/settings.html") {
+                out.push_back(std::move(entry));
+            }
+            cur = p + 1;
+        }
+    }
+
+    static std::string ReadFileUtf8(const std::wstring& path) {
+        std::ifstream ifs(fs::path(path), std::ios::binary);
+        if (!ifs) return {};
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        return oss.str();
+    }
+
+    static void WriteFileAtomic(const std::wstring& path, const std::string& body) {
+        std::wstring tmp = path + L".tmp";
+        {
+            std::ofstream ofs(fs::path(tmp), std::ios::binary | std::ios::trunc);
+            if (!ofs) return;
+            ofs.write(body.data(), static_cast<std::streamsize>(body.size()));
+            ofs.flush();
+            if (!ofs) return;
+        }
+        MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    }
+
     void LoadSessionAndSettingsSync() {
         // First read state.json as fallback for user preferences (theme, searchEngine, autoSleep, prewarm).
         std::string st = LoadStateFile();
@@ -2314,12 +2378,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             prewarm_enabled = JsonGetBool(st, "prewarm", prewarm_enabled);
         }
 
-        // Read dedicated native session.json (authoritative for theme, session tabs, window bounds, privacy).
-        std::ifstream ifs(fs::path(session_file), std::ios::binary);
-        if (!ifs) return;
-        std::ostringstream oss;
-        oss << ifs.rdbuf();
-        std::string s = oss.str();
+        // Read dedicated native session.json (fall back to session.backup.json if primary missing/corrupt).
+        std::string s = ReadFileUtf8(session_file);
+        if (s.empty() && !session_backup_file.empty()) {
+            s = ReadFileUtf8(session_backup_file);
+        }
         if (s.empty()) return;
 
         std::string th = JsonGetString(s, "theme");
@@ -2373,44 +2436,18 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         saved_maximized = JsonGetBool(s, "maximized", false);
         restored_active_idx = JsonGetInt(s, "activeIdx", 0);
 
-        // Parse "tabs":[{...},{...}]
-        restored_tabs.clear();
-        size_t tpos = s.find("\"tabs\"");
-        if (tpos != std::string::npos) {
-            size_t arr = s.find('[', tpos);
-            if (arr != std::string::npos) {
-                size_t cur = arr + 1;
-                while (cur < s.size()) {
-                    size_t obj_start = s.find('{', cur);
-                    size_t arr_end = s.find(']', cur);
-                    if (obj_start == std::string::npos || (arr_end != std::string::npos && arr_end < obj_start)) break;
-                    // Find matching '}' respecting quotes
-                    size_t p = obj_start + 1;
-                    bool in_str = false;
-                    while (p < s.size()) {
-                        char c = s[p];
-                        if (c == '"' && s[p - 1] != '\\') in_str = !in_str;
-                        else if (!in_str && c == '}') break;
-                        ++p;
-                    }
-                    if (p >= s.size()) break;
-                    std::string obj_json = s.substr(obj_start, p - obj_start + 1);
-                    SavedTabEntry entry;
-                    entry.url = JsonGetString(obj_json, "url");
-                    entry.title = JsonGetString(obj_json, "title");
-                    entry.favicon = JsonGetString(obj_json, "favicon");
-                    entry.pinned = JsonGetBool(obj_json, "pinned", false);
-                    if (!entry.url.empty() && entry.url != "https://aether.local/settings.html") {
-                        restored_tabs.push_back(std::move(entry));
-                    }
-                    cur = p + 1;
-                }
+        ParseTabsFromSessionJson(s, restored_tabs);
+        if (restored_tabs.empty() && !session_backup_file.empty()) {
+            std::string bs = ReadFileUtf8(session_backup_file);
+            if (!bs.empty()) {
+                ParseTabsFromSessionJson(bs, restored_tabs);
+                restored_active_idx = JsonGetInt(bs, "activeIdx", 0);
             }
         }
     }
 
     void SaveSessionAndSettingsSync() {
-        if (is_incognito || session_file.empty()) return;
+        if (is_incognito || session_file.empty() || !session_ready) return;
         WINDOWPLACEMENT wp{ sizeof(WINDOWPLACEMENT) };
         if (hwnd && GetWindowPlacement(hwnd, &wp)) {
             saved_win_x = wp.rcNormalPosition.left;
@@ -2421,6 +2458,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
 
         int active_idx = 0;
+        int real_tabs = 0;
         std::vector<SavedTabEntry> to_save;
         for (size_t i = 0; i < tabs.size(); ++i) {
             if (tabs[i]->id == active_tab_id) {
@@ -2428,6 +2466,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             }
             std::string u = WideToUtf8(tabs[i]->url);
             if (u == "https://aether.local/settings.html") continue;
+            if (!u.empty() && u != "https://aether.local/newtab.html") real_tabs++;
             SavedTabEntry e;
             e.url = u.empty() ? WideToUtf8(kNewTabUrl) : u;
             e.title = WideToUtf8(tabs[i]->title);
@@ -2476,10 +2515,39 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         oss << "}\n}\n";
 
-        std::ofstream ofs(fs::path(session_file), std::ios::binary | std::ios::trunc);
-        if (ofs) {
-            std::string body = oss.str();
-            ofs.write(body.data(), static_cast<std::streamsize>(body.size()));
+        std::string body = oss.str();
+        WriteFileAtomic(session_file, body);
+        if (!session_backup_file.empty() && (to_save.size() >= 2 || real_tabs >= 1)) {
+            WriteFileAtomic(session_backup_file, body);
+        }
+    }
+
+    void RestoreBackupSessionTabs() {
+        if (session_backup_file.empty()) return;
+        std::string bs = ReadFileUtf8(session_backup_file);
+        if (bs.empty()) {
+            EmitEvent("toast", "\"text\":\"Резервная копия сессии не найдена\"");
+            return;
+        }
+        std::vector<SavedTabEntry> bt;
+        ParseTabsFromSessionJson(bs, bt);
+        int opened = 0;
+        for (const auto& entry : bt) {
+            std::wstring wurl = Utf8ToWide(entry.url);
+            if (wurl.empty() || wurl == kNewTabUrl) continue;
+            bool dup = false;
+            for (const auto& ex : tabs) {
+                if (ex->url == wurl) { dup = true; break; }
+            }
+            if (!dup) {
+                CreateTab(wurl, opened == 0, entry.pinned, Utf8ToWide(entry.title), false, opened > 0, Utf8ToWide(entry.favicon));
+                opened++;
+            }
+        }
+        if (opened > 0) {
+            EmitEvent("toast", "\"text\":\"Восстановлено вкладок: " + std::to_string(opened) + "\"");
+        } else {
+            EmitEvent("toast", "\"text\":\"Все вкладки сессии уже открыты\"");
         }
     }
 
@@ -4163,10 +4231,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             }
             return;
         }
-        if (action == "tab_new") {
+        if (action == "tab_new" || action == "new_tab") {
             std::string u = JsonGetString(json, "url");
             bool ap = JsonGetBool(json, "autoplay", false);
             CreateTab(u.empty() ? kNewTabUrl : ResolveInputToUrl(u), true, false, L"", ap);
+            return;
+        }
+        if (action == "restore_backup_session") {
+            RestoreBackupSessionTabs();
             return;
         }
         if (action == "tab_switch") {
@@ -4841,6 +4913,27 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 break;
 
+            case WM_COPYDATA: {
+                auto* cds = reinterpret_cast<const COPYDATASTRUCT*>(lp);
+                if (cds && cds->dwData == kCopyDataOpenUrl && cds->lpData && cds->cbData >= sizeof(wchar_t)) {
+                    size_t wlen = cds->cbData / sizeof(wchar_t);
+                    const wchar_t* wptr = static_cast<const wchar_t*>(cds->lpData);
+                    std::wstring url(wptr, wlen);
+                    while (!url.empty() && url.back() == L'\0') url.pop_back();
+                    if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+                    SetForegroundWindow(hwnd);
+                    if (!url.empty()) {
+                        if (self->env) {
+                            self->CreateTab(self->ResolveInputToUrl(WideToUtf8(url)), true);
+                        } else {
+                            self->pending_start_url_ = url;
+                        }
+                    }
+                    return TRUE;
+                }
+                return FALSE;
+            }
+
             case WM_CLOSE:
                 if (!self->is_incognito && self->clear_on_exit) {
                     self->ClearAllSiteData();
@@ -4851,6 +4944,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 return 0;
 
             case WM_DESTROY:
+                RemovePropW(hwnd, L"MopsX_MainWindow");
                 self->StopSysMediaWorker();
                 self->SaveSessionAndSettingsSync();
                 KillTimer(hwnd, kTimerAutoSleep);
@@ -4919,6 +5013,32 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int) {
         size_t b = raw.find_last_not_of(L" \t\"");
         if (a != std::wstring::npos && b != std::wstring::npos && b >= a) {
             start_url = raw.substr(a, b - a + 1);
+        }
+    }
+    if (!app->is_incognito) {
+        HWND existing = nullptr;
+        EnumWindows([](HWND w, LPARAM lp) -> BOOL {
+            wchar_t cls[64]{};
+            if (GetClassNameW(w, cls, static_cast<int>(std::size(cls))) &&
+                wcscmp(cls, aether::kWindowClassName) == 0 &&
+                GetPropW(w, L"MopsX_MainWindow") == reinterpret_cast<HANDLE>(1)) {
+                *reinterpret_cast<HWND*>(lp) = w;
+                return FALSE;
+            }
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&existing));
+        if (existing) {
+            if (IsIconic(existing)) ShowWindow(existing, SW_RESTORE);
+            SetForegroundWindow(existing);
+            if (!start_url.empty()) {
+                COPYDATASTRUCT cds{};
+                cds.dwData = aether::kCopyDataOpenUrl;
+                cds.cbData = static_cast<DWORD>((start_url.size() + 1) * sizeof(wchar_t));
+                cds.lpData = const_cast<wchar_t*>(start_url.c_str());
+                SendMessageTimeoutW(existing, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds), SMTO_ABORTIFHUNG, 3000, nullptr);
+            }
+            CoUninitialize();
+            return 0;
         }
     }
     if (!app->Init(hInstance, start_url)) {

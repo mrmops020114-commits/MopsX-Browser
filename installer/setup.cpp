@@ -13,8 +13,10 @@
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <objbase.h>
+#include <tlhelp32.h>
 
 #include <cstdint>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -70,28 +72,74 @@ static bool DecompressLzms(const uint8_t* comp_data, size_t comp_size, uint64_t 
     return true;
 }
 
-static void CloseRunningMopsX() {
-    bool sent = false;
-    for (int i = 0; i < 8; ++i) {
-        HWND w = FindWindowW(L"MopsXWindowClass", nullptr);
-        if (!w) break;
-        PostMessageW(w, WM_CLOSE, 0, 0);
-        sent = true;
-        Sleep(200);
+static std::wstring LowerStr(std::wstring s) {
+    for (auto& ch : s) ch = static_cast<wchar_t>(std::towlower(ch));
+    while (!s.empty() && (s.back() == L'\\' || s.back() == L'/')) s.pop_back();
+    return s;
+}
+
+static bool IsPidRunningInDir(DWORD pid, const std::wstring& norm_dir) {
+    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hp) return false;
+    wchar_t path[MAX_PATH * 4]{};
+    DWORD sz = static_cast<DWORD>(std::size(path));
+    bool match = false;
+    if (QueryFullProcessImageNameW(hp, 0, path, &sz) && sz > 0) {
+        std::wstring p = LowerStr(std::wstring(path, sz));
+        match = (p.size() > norm_dir.size() && p.starts_with(norm_dir) && p[norm_dir.size()] == L'\\');
     }
-    if (HWND rem = FindWindowW(L"MopsXWindowClass", nullptr)) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(rem, &pid);
-        if (pid) {
-            HANDLE hp = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
-            if (hp) {
-                TerminateProcess(hp, 0);
-                WaitForSingleObject(hp, 2000);
-                CloseHandle(hp);
+    CloseHandle(hp);
+    return match;
+}
+
+static void CloseRunningMopsX(const std::wstring& target_dir, bool only_matching_dir) {
+    std::wstring norm_dir = LowerStr(target_dir);
+    std::vector<DWORD> pids;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe{};
+        pe.dwSize = sizeof(pe);
+        if (Process32FirstW(snap, &pe)) {
+            do {
+                if (_wcsicmp(pe.szExeFile, L"MopsX.exe") == 0) {
+                    if (!only_matching_dir || IsPidRunningInDir(pe.th32ProcessID, norm_dir)) {
+                        pids.push_back(pe.th32ProcessID);
+                    }
+                }
+            } while (Process32NextW(snap, &pe));
+        }
+        CloseHandle(snap);
+    }
+    if (pids.empty()) return;
+
+    struct EnumCtx { const std::vector<DWORD>* pids; };
+    EnumCtx ctx{ &pids };
+    EnumWindows([](HWND w, LPARAM lp) -> BOOL {
+        wchar_t cls[64]{};
+        if (GetClassNameW(w, cls, static_cast<int>(std::size(cls))) && wcscmp(cls, L"MopsXWindowClass") == 0) {
+            DWORD wpid = 0;
+            GetWindowThreadProcessId(w, &wpid);
+            auto* c = reinterpret_cast<EnumCtx*>(lp);
+            for (DWORD pid : *c->pids) {
+                if (pid == wpid) {
+                    PostMessageW(w, WM_CLOSE, 0, 0);
+                    break;
+                }
             }
         }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&ctx));
+
+    for (DWORD pid : pids) {
+        HANDLE hp = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, pid);
+        if (hp) {
+            if (WaitForSingleObject(hp, 3500) == WAIT_TIMEOUT) {
+                TerminateProcess(hp, 0);
+                WaitForSingleObject(hp, 1500);
+            }
+            CloseHandle(hp);
+        }
     }
-    if (sent) Sleep(300);
 }
 
 static bool CreateShortcut(const std::wstring& lnk_path, const std::wstring& target_exe, const std::wstring& work_dir, const std::wstring& icon_path) {
@@ -162,9 +210,9 @@ static bool EnsureWebView2Runtime() {
 }
 
 static bool RunInstall(const std::wstring& target_dir, bool desktop_lnk, bool start_menu_lnk, bool register_uninstall,
-                       std::wstring& err_out, HWND notify_hwnd = nullptr) {
+                       std::wstring& err_out, HWND notify_hwnd = nullptr, bool only_matching_dir = true) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    CloseRunningMopsX();
+    CloseRunningMopsX(target_dir, only_matching_dir);
 
     HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(201), RT_RCDATA);
     if (!res) { err_out = L"Не найден ресурс установки."; CoUninitialize(); return false; }
@@ -387,7 +435,7 @@ static LRESULT CALLBACK SetupWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
                 bool launch = (SendMessageW(st->chk_launch, BM_GETCHECK, 0, 0) == BST_CHECKED);
                 std::thread([hwnd, st, desk, launch]() {
                     std::wstring err;
-                    bool ok = RunInstall(st->install_dir, desk, true, true, err, hwnd);
+                    bool ok = RunInstall(st->install_dir, desk, true, true, err, hwnd, false);
                     wchar_t* payload = ok ? nullptr : _wcsdup(err.c_str());
                     PostMessageW(hwnd, WM_APP_DONE, MAKEWPARAM(ok ? 1 : 0, launch ? 1 : 0), reinterpret_cast<LPARAM>(payload));
                 }).detach();
@@ -453,7 +501,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
 
     if (silent) {
         std::wstring err;
-        bool ok = RunInstall(custom_dir, false, false, false, err, nullptr);
+        bool ok = RunInstall(custom_dir, false, false, false, err, nullptr, true);
         if (ok && auto_launch) {
             std::wstring exe = custom_dir + L"\\MopsX.exe";
             ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, custom_dir.c_str(), SW_SHOWNORMAL);
