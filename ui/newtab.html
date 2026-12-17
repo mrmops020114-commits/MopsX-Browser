@@ -335,16 +335,18 @@
     .clyde-ear {
       transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .cear-l { transform-origin: 25px 30px; transition-delay: 80ms; }
-    .cear-r { transform-origin: 75px 30px; transition-delay: 0ms; }
-    .emblem-wrap:hover .cear-l { transform: rotate(24deg) translate(-2px, -2px); transition-delay: 0ms; }
-    .emblem-wrap:hover .cear-r { transform: rotate(-24deg) translate(2px, -2px); transition-delay: 90ms; }
+    .cear-l { transform-origin: 25px 28px; transition-delay: 80ms; }
+    .cear-r { transform-origin: 75px 28px; transition-delay: 0ms; }
+    .emblem-wrap:hover .cear-l { transform: rotate(22deg) translate(-2px, -2px); transition-delay: 0ms; }
+    .emblem-wrap:hover .cear-r { transform: rotate(-22deg) translate(2px, -2px); transition-delay: 90ms; }
 
     @keyframes clydeBlink {
       0%, 100% { transform: scaleY(1); }
       45% { transform: scaleY(0.10); }
     }
-    .clyde-eye { transform-origin: 50px 51px; }
+    .clyde-eye { transform-origin: 50px 48.2px; }
+    .ce-l { transform-origin: 35.2px 48.2px; }
+    .ce-r { transform-origin: 64.8px 48.2px; }
     .emblem-wrap:hover .ce-l { animation: clydeBlink 340ms ease 50ms; }
     .emblem-wrap:hover .ce-r { animation: clydeBlink 340ms ease 110ms; }
 
@@ -748,12 +750,14 @@
     }
     .search-shell:focus-within {
       background: rgba(18, 20, 30, 0.56);
-      border-color: var(--icon-a);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--icon-a) 22%, transparent), 0 22px 54px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.24);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
       transform: translateY(-2px);
     }
     html[data-theme="snow"] .search-shell:focus-within {
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.90);
+      border-color: rgba(15, 23, 42, 0.20);
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
 
     .search-shell svg {
@@ -764,6 +768,84 @@
       stroke-width: 1.9;
       fill: none;
       flex-shrink: 0;
+    }
+
+    .search-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      max-width: 0;
+      opacity: 0;
+      margin-left: -12px;
+      overflow: hidden;
+      pointer-events: none;
+      transform: translateX(10px) scale(0.84);
+      transform-origin: right center;
+      transition:
+        max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        margin-left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 210ms ease,
+        transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .search-shell.has-text .search-actions {
+      max-width: 82px;
+      opacity: 1;
+      margin-left: 0;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+    .search-act-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 50%;
+      border: none;
+      outline: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: inherit;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.08);
+      transition:
+        background 170ms ease,
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 170ms ease;
+    }
+    .search-act-btn svg {
+      width: 15px !important;
+      height: 15px !important;
+      stroke: currentColor;
+      stroke-width: 2.1;
+      opacity: 0.90 !important;
+      fill: none;
+    }
+    .search-act-btn:hover {
+      background: rgba(255, 255, 255, 0.17);
+      transform: scale(1.07);
+    }
+    .search-act-btn:active {
+      transform: scale(0.92);
+    }
+    .search-act-btn.go {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .search-act-btn.go:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    html[data-theme="snow"] .search-act-btn {
+      background: rgba(15, 23, 42, 0.07);
+    }
+    html[data-theme="snow"] .search-act-btn:hover {
+      background: rgba(15, 23, 42, 0.14);
+    }
+    html[data-theme="snow"] .search-act-btn.go {
+      background: rgba(15, 23, 42, 0.13);
+    }
+    html[data-theme="snow"] .search-act-btn.go:hover {
+      background: rgba(15, 23, 42, 0.22);
     }
 
     .search-shell input {
@@ -1300,8 +1382,9 @@
       transition: transform 280ms cubic-bezier(0.22, 1.48, 0.36, 1), box-shadow 220ms ease !important;
     }
     html.liquid-glass .search-shell:focus-within {
-      transform: translateY(-2px) scale(1.018) !important;
-      box-shadow: var(--lg-vol), 0 0 0 2.5px color-mix(in srgb, var(--icon-a) 30%, transparent), 0 26px 64px rgba(0, 0, 0, 0.40) !important;
+      transform: translateY(-2px) scale(1.012) !important;
+      border-color: rgba(255, 255, 255, 0.30) !important;
+      box-shadow: var(--lg-vol), 0 24px 58px rgba(0, 0, 0, 0.38) !important;
     }
 
     /* iPhone Dock Capsule */
@@ -1845,14 +1928,29 @@
                 </linearGradient>
                 <mask id="ntClydeMask">
                   <rect width="100" height="100" fill="#fff"/>
-                  <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
-                  <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                  <path d="M38 27.5C43 24.4 57 24.4 62 27.5" stroke="#000" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.48"/>
+                  <path d="M43 33.2C46.5 31.3 53.5 31.3 57 33.2" stroke="#000" stroke-width="1.9" stroke-linecap="round" fill="none" opacity="0.34"/>
+                  <ellipse cx="50" cy="63.5" rx="15.8" ry="11.2" fill="#000" opacity="0.18"/>
+                  <path d="M41.5 52.2C45.2 48.8 54.8 48.8 58.5 52.2" stroke="#000" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.62"/>
+                  <path d="M44.2 56.8C44.2 54.3 46.8 53.2 50 53.2C53.2 53.2 55.8 54.3 55.8 56.8C55.8 59.5 52.9 62.2 50 62.2C47.1 62.2 44.2 59.5 44.2 56.8Z" fill="#000"/>
+                  <circle cx="47.8" cy="55.6" r="1.15" fill="#fff" opacity="0.55"/>
+                  <path d="M50 61.8V66.4M42.6 65.2C44.8 68.8 48.2 68.8 50 66.4C51.8 68.8 55.2 68.8 57.4 65.2" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <g class="clyde-eye ce-l">
+                    <circle cx="35.2" cy="48.2" r="7.4" fill="#000"/>
+                    <circle cx="32.9" cy="45.6" r="2.3" fill="#fff"/>
+                    <circle cx="37.6" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
+                  </g>
+                  <g class="clyde-eye ce-r">
+                    <circle cx="64.8" cy="48.2" r="7.4" fill="#000"/>
+                    <circle cx="62.5" cy="45.6" r="2.3" fill="#fff"/>
+                    <circle cx="67.2" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
+                  </g>
                 </mask>
               </defs>
               <g class="clyde-body">
-                <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#ntClydeG)"/>
-                <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#ntClydeG)"/>
-                <path mask="url(#ntClydeMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#ntClydeG)"/>
+                <path class="clyde-ear cear-l" d="M27 25C19 18 10.5 22 7.5 34.5C5 44.8 7 56.5 13.5 59C18 60.8 22 54.5 23.2 44.5L27 25Z" fill="url(#ntClydeG)" fill-opacity="0.82"/>
+                <path class="clyde-ear cear-r" d="M73 25C81 18 89.5 22 92.5 34.5C95 44.8 93 56.5 86.5 59C82 60.8 78 54.5 76.8 44.5L73 25Z" fill="url(#ntClydeG)" fill-opacity="0.82"/>
+                <path mask="url(#ntClydeMask)" d="M24 33C26.5 20.5 37 15.5 50 15.5C63 15.5 73.5 20.5 76 33C81.5 43.5 83.5 58 77.5 69.5C72.5 79 62.5 83.5 50 83.5C37.5 83.5 27.5 79 22.5 69.5C16.5 58 18.5 43.5 24 33Z" fill="url(#ntClydeG)"/>
               </g>
             </svg>
           </div>
@@ -1890,6 +1988,14 @@
           </div>
         </div>
         <input id="q" type="text" autofocus placeholder="Найти в сети или открыть сайт..." autocomplete="off" />
+        <div class="search-actions" id="q-actions">
+          <button id="q-clear" type="button" class="search-act-btn clear" title="Очистить" aria-label="Очистить" tabindex="-1">
+            <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke-linecap="round"/></svg>
+          </button>
+          <button id="q-go" type="button" class="search-act-btn go" title="Перейти" aria-label="Перейти" tabindex="-1">
+            <svg viewBox="0 0 16 16"><path d="M3.5 8h9M8.8 4.2L12.5 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -2768,9 +2874,35 @@
       dateEl.textContent = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
     }
 
+    const searchShell = document.getElementById("block-search");
+    const qClearBtn = document.getElementById("q-clear");
+    const qGoBtn = document.getElementById("q-go");
+    function syncSearchTextState() {
+      if (!searchShell) return;
+      searchShell.classList.toggle("has-text", qEl.value.trim().length > 0);
+    }
+    qEl.addEventListener("input", syncSearchTextState);
     qEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") go(qEl.value);
+      if (e.key === "Enter") {
+        go(qEl.value);
+      } else if (e.key === "Escape" && qEl.value) {
+        qEl.value = "";
+        syncSearchTextState();
+      }
     });
+    if (qClearBtn) {
+      qClearBtn.addEventListener("mousedown", (e) => e.preventDefault());
+      qClearBtn.addEventListener("click", () => {
+        qEl.value = "";
+        syncSearchTextState();
+        qEl.focus();
+      });
+    }
+    if (qGoBtn) {
+      qGoBtn.addEventListener("mousedown", (e) => e.preventDefault());
+      qGoBtn.addEventListener("click", () => go(qEl.value));
+    }
+    syncSearchTextState();
 
     renderDials();
     applyLayout();

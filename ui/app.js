@@ -523,6 +523,7 @@
     if (document.activeElement !== omnibox) {
       omnibox.value = (t.url === NEWTAB_URL) ? "" : (t.url || "");
     }
+    if (typeof syncOmniboxActions === "function") syncOmniboxActions();
 
     const isSecure = (t.url || "").startsWith("https://");
     siteLock.classList.toggle("insecure", !isSecure);
@@ -2622,22 +2623,53 @@
   });
 
   // Omnibox
+  const omniboxBox = omnibox.closest(".omnibox");
+  const omniboxClearBtn = $("omnibox-clear");
+  const omniboxGoBtn = $("omnibox-go");
+  function syncOmniboxActions() {
+    if (!omniboxBox) return;
+    omniboxBox.classList.toggle("has-text", omnibox.value.trim().length > 0);
+  }
   omnibox.addEventListener("focus", () => {
     omnibox.select();
+    syncOmniboxActions();
     renderSuggestions(false);
   });
-  omnibox.addEventListener("input", () => renderSuggestions(false));
+  omnibox.addEventListener("input", () => {
+    syncOmniboxActions();
+    renderSuggestions(false);
+  });
   omnibox.addEventListener("blur", () => {
+    syncOmniboxActions();
     setTimeout(() => {
       suggestEl.classList.add("hidden");
       requestAnimationFrame(reportPopover);
     }, 120);
   });
+  if (omniboxClearBtn) {
+    omniboxClearBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    omniboxClearBtn.addEventListener("click", () => {
+      omnibox.value = "";
+      syncOmniboxActions();
+      renderSuggestions(false);
+      omnibox.focus();
+    });
+  }
+  if (omniboxGoBtn) {
+    omniboxGoBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    omniboxGoBtn.addEventListener("click", () => {
+      suggestEl.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+      send({ action: "nav_go", url: omnibox.value });
+      omnibox.blur();
+    });
+  }
   omnibox.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" && suggestRendered.length > 0 && !suggestEl.classList.contains("hidden")) {
       e.preventDefault();
       suggestSelIdx = (suggestSelIdx + 1) % suggestRendered.length;
       omnibox.value = suggestRendered[suggestSelIdx].url;
+      syncOmniboxActions();
       renderSuggestions(true);
       return;
     }
@@ -2645,6 +2677,7 @@
       e.preventDefault();
       suggestSelIdx = (suggestSelIdx - 1 + suggestRendered.length) % suggestRendered.length;
       omnibox.value = suggestRendered[suggestSelIdx].url;
+      syncOmniboxActions();
       renderSuggestions(true);
       return;
     }
@@ -2660,6 +2693,7 @@
       updateToolbar();
     }
   });
+  syncOmniboxActions();
 
   // Find in page (floating capsule)
   let findDebounce = 0;

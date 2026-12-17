@@ -467,8 +467,8 @@ svg {
 .clyde-ear {
   transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.cear-l { transform-origin: 25px 30px; transition-delay: 75ms; }
-.cear-r { transform-origin: 75px 30px; transition-delay: 0ms; }
+.cear-l { transform-origin: 25px 28px; transition-delay: 75ms; }
+.cear-r { transform-origin: 75px 28px; transition-delay: 0ms; }
 .brand-slot:hover .cear-l { transform: rotate(22deg) translate(-2px, -2px); transition-delay: 0ms; }
 .brand-slot:hover .cear-r { transform: rotate(-22deg) translate(2px, -2px); transition-delay: 85ms; }
 
@@ -476,7 +476,9 @@ svg {
   0%, 100% { transform: scaleY(1); }
   45% { transform: scaleY(0.12); }
 }
-.clyde-eye { transform-origin: 50px 51px; }
+.clyde-eye { transform-origin: 50px 48.2px; }
+.ce-l { transform-origin: 35.2px 48.2px; }
+.ce-r { transform-origin: 64.8px 48.2px; }
 .brand-slot:hover .ce-l { animation: clydeBlink 340ms ease 60ms; }
 .brand-slot:hover .ce-r { animation: clydeBlink 340ms ease 120ms; }
 
@@ -857,8 +859,8 @@ svg {
 .omnibox:focus-within {
   background: var(--bg-2);
   border-color: var(--border-strong);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 24px rgba(0, 0, 0, 0.25);
-  transform: scale(1.006);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transform: scale(1.004);
 }
 
 .omnibox-icon {
@@ -880,6 +882,66 @@ svg {
   letter-spacing: 0.01em;
 }
 #omnibox-input::placeholder { color: var(--text-2); }
+
+.omnibox-type-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  max-width: 0;
+  opacity: 0;
+  margin-left: -7px;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateX(8px) scale(0.84);
+  transform-origin: right center;
+  transition:
+    max-width 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 250ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 190ms ease,
+    transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.omnibox:focus-within.has-text .omnibox-type-actions {
+  max-width: 56px;
+  opacity: 1;
+  margin-left: 0;
+  pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+.omnibox-act-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  outline: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-1);
+  background: var(--bg-hover);
+  flex-shrink: 0;
+  transition: background 160ms ease, color 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.omnibox-act-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  fill: none;
+}
+.omnibox-act-btn:hover {
+  background: var(--bg-active);
+  color: var(--text-0);
+  transform: scale(1.08);
+}
+.omnibox-act-btn:active {
+  transform: scale(0.92);
+}
+.omnibox-act-btn.go {
+  color: var(--text-0);
+}
 
 .zoom-badge {
   font-size: 11px;
@@ -3351,8 +3413,8 @@ html.liquid-glass .omnibox {
   box-shadow: var(--lg-vol), 0 10px 28px rgba(0, 0, 0, 0.24) !important;
 }
 html.liquid-glass .omnibox:focus-within {
-  transform: scale(1.008);
-  box-shadow: var(--lg-vol), 0 0 0 2px color-mix(in srgb, var(--icon-a) 36%, transparent), 0 14px 36px rgba(0, 0, 0, 0.34) !important;
+  transform: scale(1.005);
+  box-shadow: var(--lg-vol), 0 14px 36px rgba(0, 0, 0, 0.34) !important;
 }
 
 /* Active & Hovered Tabs */
