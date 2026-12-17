@@ -3097,8 +3097,10 @@
   function pugMiniSvg(ca, cc, uid) {
     return `<svg viewBox="0 0 100 100" style="width:74%;height:74%;display:block"><defs><linearGradient id="ag${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${ca}"/><stop offset="100%" stop-color="${cc}"/></linearGradient><mask id="am${uid}"><rect width="100" height="100" fill="#fff"/><ellipse cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/><ellipse cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/></mask></defs><path d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#ag${uid})" fill-opacity="0.9"/><path d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#ag${uid})" fill-opacity="0.9"/><path mask="url(#am${uid})" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#ag${uid})"/></svg>`;
   }
+  let frTabMode = "friends";
   function renderAvatarInner(container, info, uidSeed) {
     if (!container) return;
+    Array.from(container.childNodes).forEach((n) => { if (n.nodeType === 3) n.remove(); });
     let inner = container.querySelector(".fr-ava-inner");
     if (!inner) {
       inner = document.createElement("span");
@@ -3210,30 +3212,43 @@
     const acc = st.account;
     const isLogged = Boolean(acc);
     $("fr-guest-box")?.classList.toggle("hidden", isLogged);
-    $("fr-profile-box")?.classList.toggle("hidden", !isLogged);
-    $("fr-add-bar")?.classList.toggle("hidden", !isLogged);
-    $("fr-logout-btn")?.classList.toggle("hidden", !isLogged);
-    $("fr-backup-btn")?.classList.toggle("hidden", !isLogged);
+    $("fr-tabs-wrap")?.classList.toggle("hidden", !isLogged);
+    $("fr-pane-friends")?.classList.toggle("hidden", !isLogged || frTabMode !== "friends");
+    $("fr-pane-profile")?.classList.toggle("hidden", !isLogged || frTabMode !== "profile");
+
+    document.querySelectorAll("#fr-tabs .plug-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ftab === frTabMode);
+    });
+
+    const headNm = $("fr-head-name");
+    if (headNm) headNm.textContent = acc ? (acc.nick || "Друзья MopsX") : "Друзья MopsX";
 
     const subEl = $("fr-conn-sub");
     if (subEl) {
       if (!acc) subEl.textContent = "Гость · войдите в аккаунт";
       else {
+        const privLabel = { all: "Видно: сайт и заголовок", domain: "Видно: только сайт", online: "Видно: только онлайн", hidden: "Невидимка" }[acc.privacy || "all"] || "";
         subEl.textContent = st.connState === "online"
-          ? `В сети · ${st.onlineCount} из ${st.friends.length} друзей`
-          : (st.connState === "connecting" ? "Подключение к сети друзей..." : "Оффлайн (ожидание сети)");
+          ? `В сети (${st.onlineCount}/${st.friends.length}) · ${privLabel}`
+          : (st.connState === "connecting" ? "Подключение к сети..." : "Оффлайн · ожидание сети");
       }
     }
     const av = $("fr-my-avatar");
     if (av) {
       if (acc) renderAvatarInner(av, acc, "me");
-      else { av.innerHTML = `<span class="fr-ava-inner">М</span>`; av.style.background = ""; }
+      else {
+        Array.from(av.childNodes).forEach((n) => { if (n.nodeType === 3) n.remove(); });
+        let inner = av.querySelector(".fr-ava-inner");
+        if (!inner) { inner = document.createElement("span"); inner.className = "fr-ava-inner"; av.appendChild(inner); }
+        inner.textContent = "М";
+        av.style.background = "";
+      }
     }
     if (acc) {
+      if ($("fr-prof-ava")) renderAvatarInner($("fr-prof-ava"), acc, "prof");
       const nickIn = $("fr-nick-in");
       if (nickIn && document.activeElement !== nickIn) nickIn.value = acc.nick || "";
-      const idBtn = $("fr-id-copy");
-      if (idBtn) idBtn.textContent = `${acc.id} · Копировать`;
+      if ($("fr-id-val")) $("fr-id-val").textContent = acc.id;
       const colRow = $("fr-color-row");
       if (colRow) {
         colRow.innerHTML = "";
@@ -3246,17 +3261,15 @@
           colRow.appendChild(b);
         });
       }
-      document.querySelectorAll("#fr-priv-row .fr-priv-btn").forEach((b) => {
+      document.querySelectorAll("#fr-priv-row .fr-priv-opt").forEach((b) => {
         b.classList.toggle("active", b.dataset.priv === (acc.privacy || "all"));
       });
     }
-    if (!frBody) return;
-    frBody.innerHTML = "";
-    if (!acc) {
-      frBody.innerHTML = `<div class="bh-empty"><div>Нет активного профиля</div><span>Создай аккаунт с почтой и паролем или войди в существующий</span></div>`;
+    if (!frBody || !acc || frTabMode !== "friends") {
       requestAnimationFrame(reportPopover);
       return;
     }
+    frBody.innerHTML = "";
     if (st.requests.length) {
       const rLbl = document.createElement("div");
       rLbl.className = "plug-sec-lbl";
@@ -3427,15 +3440,17 @@
   }
   $("btn-panel-friends")?.addEventListener("click", () => toggleFriendsPopover());
   $("fr-close")?.addEventListener("click", () => toggleFriendsPopover(false));
+  $("fr-tabs")?.addEventListener("click", (e) => {
+    const b = e.target.closest(".plug-tab");
+    if (!b) return;
+    frTabMode = b.dataset.ftab || "friends";
+    renderFriendsPopover();
+  });
   $("fr-open-auth-btn")?.addEventListener("click", () => openAuthModal("reg"));
   $("fr-logout-btn")?.addEventListener("click", () => {
     friendsClient?.logout();
     toggleFriendsPopover(false);
     openAuthModal("login");
-  });
-  $("fr-backup-btn")?.addEventListener("click", () => {
-    $("fr-backup-panel")?.classList.toggle("hidden");
-    requestAnimationFrame(reportPopover);
   });
   $("fr-nick-in")?.addEventListener("change", (e) => {
     friendsClient?.updateProfile({ nick: e.target.value });
@@ -3456,10 +3471,15 @@
   $("fr-id-copy")?.addEventListener("click", async () => {
     const id = friendsClient?.getState().account?.id || "";
     if (!id) return;
-    try { await navigator.clipboard.writeText(id); showToast(`ID скопирован: ${id}`); } catch {}
+    try {
+      await navigator.clipboard.writeText(id);
+      const b = $("fr-id-copy");
+      if (b) { b.textContent = "Скопировано ✓"; setTimeout(() => { if (b) b.textContent = "Скопировать"; }, 1400); }
+      showToast(`ID скопирован: ${id}`);
+    } catch {}
   });
   $("fr-priv-row")?.addEventListener("click", (e) => {
-    const b = e.target.closest(".fr-priv-btn");
+    const b = e.target.closest(".fr-priv-opt");
     if (!b) return;
     friendsClient?.updateProfile({ privacy: b.dataset.priv || "all" });
   });
@@ -3473,24 +3493,27 @@
     const res = await friendsClient?.importBackupCode(inp ? inp.value : "");
     if (res && res.ok) {
       if (inp) inp.value = "";
-      $("fr-backup-panel")?.classList.add("hidden");
+      frTabMode = "friends";
       showToast(`Вход выполнен: ${res.id}`);
     } else {
       showToast((res && res.error) || "Ошибка ключа");
     }
   });
-  $("fr-add-btn")?.addEventListener("click", async () => {
+  const submitAddFriend = async () => {
     const idIn = $("fr-add-id");
-    const nkIn = $("fr-add-nick");
-    const res = await friendsClient?.addFriend(idIn ? idIn.value : "", nkIn ? nkIn.value : "");
+    const btn = $("fr-add-btn");
+    if (btn) { btn.disabled = true; btn.textContent = "Поиск..."; }
+    const res = await friendsClient?.addFriend(idIn ? idIn.value : "");
+    if (btn) { btn.disabled = false; btn.textContent = "Добавить"; }
     if (res && res.ok) {
       if (idIn) idIn.value = "";
-      if (nkIn) nkIn.value = "";
       showToast(res.existed ? `Повторная заявка: ${res.id}` : `Заявка отправлена: ${res.id}`);
     } else {
       showToast((res && res.error) || "Проверьте почту или ID друга");
     }
-  });
+  };
+  $("fr-add-btn")?.addEventListener("click", submitAddFriend);
+  $("fr-add-id")?.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAddFriend(); });
 
   // Auth Onboarding Modal Handlers
   $("auth-tabs")?.addEventListener("click", (e) => {

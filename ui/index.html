@@ -460,19 +460,13 @@
   <section id="friends-popover" class="dl-popover friends-popover hidden" aria-label="Друзья и профиль">
     <div class="dlp-header">
       <div class="dlp-title-wrap">
-        <span class="dlp-ic fr-head-ic" id="fr-my-avatar">М</span>
+        <span class="dlp-ic fr-head-ic" id="fr-my-avatar"><span class="fr-ava-inner">М</span></span>
         <div>
-          <div class="dlp-title">Друзья MopsX</div>
+          <div class="dlp-title" id="fr-head-name">Друзья MopsX</div>
           <div class="dlp-sub" id="fr-conn-sub">Подключение к сети...</div>
         </div>
       </div>
       <div class="dlp-head-actions">
-        <button id="fr-backup-btn" class="icon-btn mini" title="Резервный ключ аккаунта">
-          <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-        </button>
-        <button id="fr-logout-btn" class="icon-btn mini hidden" title="Выйти из аккаунта">
-          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        </button>
         <button id="fr-close" class="icon-btn mini" title="Закрыть">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -484,38 +478,81 @@
       <button id="fr-open-auth-btn" type="button" class="panel-btn bh-btn-accent" style="width:100%">Войти или создать аккаунт</button>
     </div>
 
-    <div id="fr-profile-box" class="fr-profile-box">
-      <div class="fr-prof-row">
-        <label class="fr-ava-up" title="Загрузить аватарку">Ава<input id="fr-ava-file" type="file" accept="image/*" hidden /></label>
-        <input id="fr-nick-in" type="text" class="bh-input fr-nick-in" placeholder="Ваш никнейм" maxlength="24" />
-        <button id="fr-id-copy" type="button" class="fr-id-btn" title="Нажмите, чтобы скопировать свой ID друга">MOPS-...</button>
+    <div id="fr-tabs-wrap" class="fr-tabs-wrap">
+      <div class="fr-tabs" id="fr-tabs">
+        <button type="button" class="plug-tab active" data-ftab="friends">Друзья</button>
+        <button type="button" class="plug-tab" data-ftab="profile">Профиль и приватность</button>
       </div>
-      <div class="fr-prof-subrow">
-        <div class="fr-colors" id="fr-color-row"></div>
-        <div class="fr-priv-pills" id="fr-priv-row">
-          <button type="button" class="fr-priv-btn active" data-priv="all" title="Показывать сайт и заголовок">Всё</button>
-          <button type="button" class="fr-priv-btn" data-priv="domain" title="Показывать только домен">Сайт</button>
-          <button type="button" class="fr-priv-btn" data-priv="online" title="Только статус В сети">Онлайн</button>
-          <button type="button" class="fr-priv-btn" data-priv="hidden" title="Режим невидимки">Скрыт</button>
+    </div>
+
+    <!-- Tab 1: Friends -->
+    <div id="fr-pane-friends" class="fr-pane">
+      <div id="fr-id-strip" class="fr-id-strip">
+        <span class="fr-id-lbl">Твой ID:</span>
+        <span class="fr-id-val" id="fr-id-val">MOPS-....-....</span>
+        <button id="fr-id-copy" type="button" class="fr-copy-pill">Скопировать</button>
+      </div>
+
+      <div id="fr-add-bar" class="fr-add-bar">
+        <input id="fr-add-id" type="text" class="bh-input" placeholder="Почта друга или ID (MOPS-XXXX-XXXX)" maxlength="64" />
+        <button id="fr-add-btn" type="button" class="panel-btn bh-btn-accent">Добавить</button>
+      </div>
+
+      <div id="fr-body" class="dlp-body bhp-body"></div>
+    </div>
+
+    <!-- Tab 2: Profile & Privacy Settings -->
+    <div id="fr-pane-profile" class="fr-pane fr-prof-pane hidden">
+      <div class="fr-sec-block">
+        <div class="fr-sec-title">Аватарка и никнейм</div>
+        <div class="fr-prof-card">
+          <label class="fr-prof-ava" id="fr-prof-ava" title="Нажми, чтобы выбрать новое фото">
+            <span class="fr-ava-inner"></span>
+            <span class="fr-prof-cam"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+            <input id="fr-ava-file" type="file" accept="image/*" hidden />
+          </label>
+          <div class="fr-prof-inputs">
+            <input id="fr-nick-in" type="text" class="bh-input fr-nick-in" placeholder="Твой никнейм" maxlength="24" />
+            <div class="fr-color-wrap">
+              <span class="fr-color-lbl">Цвет:</span>
+              <div class="fr-colors" id="fr-color-row"></div>
+            </div>
+          </div>
         </div>
       </div>
-      <div id="fr-backup-panel" class="fr-backup-panel hidden">
-        <div class="fr-backup-hint">Сохрани этот ключ — по нему можно зайти в свой аккаунт на любом другом ПК даже после переустановки Windows:</div>
+
+      <div class="fr-sec-block">
+        <div class="fr-sec-title">Что видят друзья, когда ты в браузере</div>
+        <div class="fr-priv-list" id="fr-priv-row">
+          <button type="button" class="fr-priv-opt active" data-priv="all">
+            <span class="fr-priv-name">Сайт и название страницы</span>
+            <span class="fr-priv-desc">Друзья видят домен и заголовок открытой вкладки (почта/банки скрыты всегда)</span>
+          </button>
+          <button type="button" class="fr-priv-opt" data-priv="domain">
+            <span class="fr-priv-name">Только адрес сайта</span>
+            <span class="fr-priv-desc">Например, youtube.com или github.com — без названия страницы</span>
+          </button>
+          <button type="button" class="fr-priv-opt" data-priv="online">
+            <span class="fr-priv-name">Только статус «В сети»</span>
+            <span class="fr-priv-desc">Скрывает все сайты — видно только, что ты онлайн</span>
+          </button>
+          <button type="button" class="fr-priv-opt" data-priv="hidden">
+            <span class="fr-priv-name">Невидимка</span>
+            <span class="fr-priv-desc">Для всех друзей ты отображаешься не в сети</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="fr-sec-block">
+        <div class="fr-sec-title">Аккаунт и перенос на другой ПК</div>
         <div class="fr-backup-actions">
           <button id="fr-copy-key" type="button" class="panel-btn">Скопировать ключ</button>
           <input id="fr-import-in" type="text" class="bh-input" placeholder="Вставить MOPSX-ACC:..." />
           <button id="fr-import-btn" type="button" class="panel-btn bh-btn-accent">Войти</button>
         </div>
+        <button id="fr-logout-btn" type="button" class="fr-logout-full">Выйти из аккаунта</button>
       </div>
     </div>
-
-    <div id="fr-add-bar" class="fr-add-bar">
-      <input id="fr-add-id" type="text" class="bh-input" placeholder="Почта или ID (MOPS-XXXX-XXXX)" maxlength="64" />
-      <input id="fr-add-nick" type="text" class="bh-input fr-add-nick" placeholder="Имя" maxlength="20" />
-      <button id="fr-add-btn" type="button" class="panel-btn bh-btn-accent">Добавить</button>
-    </div>
-
-    <div id="fr-body" class="dlp-body bhp-body"></div>
   </section>
 
   <!-- Custom Dark Glass Color Picker Popover -->
