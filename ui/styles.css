@@ -269,27 +269,27 @@ html[data-theme="desert"] {
 
 html[data-theme="newyear"] {
   --wallpaper: url("wallpapers/newyear.jpg");
-  --chrome-overlay: rgba(6, 18, 24, 0.16);
-  --bg-0: #061117;
-  --bg-1: rgba(8, 22, 30, 0.56);
-  --bg-2: rgba(12, 32, 42, 0.74);
-  --bg-hover: rgba(186, 230, 253, 0.14);
-  --bg-active: rgba(56, 189, 248, 0.26);
-  --border: rgba(186, 230, 253, 0.18);
-  --border-strong: rgba(125, 211, 252, 0.72);
-  --text-0: #f2faff;
-  --text-1: #cce9f8;
-  --text-2: #8ec3dc;
-  --accent: #38bdf8;
+  --chrome-overlay: rgba(24, 4, 6, 0.14);
+  --bg-0: #2b0408;
+  --bg-1: rgba(42, 6, 11, 0.60);
+  --bg-2: rgba(62, 10, 17, 0.78);
+  --bg-hover: rgba(255, 232, 214, 0.14);
+  --bg-active: rgba(251, 191, 36, 0.24);
+  --border: rgba(255, 224, 210, 0.18);
+  --border-strong: rgba(251, 191, 36, 0.76);
+  --text-0: #fff9f5;
+  --text-1: #fde4dc;
+  --text-2: #eba89f;
+  --accent: #ef4444;
   --accent-2: #fbbf24;
-  --icon-a: #7dd3fc;
-  --icon-b: #fbbf24;
-  --icon-c: #38bdf8;
-  --icon-core: #fef08a;
-  --icon-glow: rgba(125, 211, 252, 0.58);
+  --icon-a: #fbbf24;
+  --icon-b: #f43f5e;
+  --icon-c: #fde047;
+  --icon-core: #fffbeb;
+  --icon-glow: rgba(251, 191, 36, 0.58);
   --shield: #4ade80;
   --danger: #fb7185;
-  --shadow: 0 18px 46px rgba(2, 10, 16, 0.58);
+  --shadow: 0 18px 46px rgba(20, 2, 4, 0.62);
 }
 
 .ny-hat {
@@ -479,6 +479,7 @@ svg {
 
 /* Interactive multi-shard MopsX logo — splits apart one by one on hover and snaps back */
 .brand-slot {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -490,6 +491,33 @@ svg {
   transition: background var(--fast);
 }
 .brand-slot:hover { background: var(--bg-hover); }
+
+.brand-pug {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 42%;
+  border: 1.5px solid var(--icon-a);
+  box-shadow: 0 0 8px var(--icon-glow);
+  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1), box-shadow 260ms ease;
+}
+.brand-slot:hover .brand-pug {
+  transform: scale(1.13) rotate(-6deg);
+  box-shadow: 0 0 14px var(--icon-glow);
+}
+.brand-ny-hat {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translateX(-50%) rotate(-8deg);
+  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1), opacity 250ms ease;
+}
+.brand-slot:hover .brand-ny-hat {
+  transform: translateX(-50%) scale(1.12) rotate(-14deg);
+}
 
 /* Polished Discord Clyde-style Mops mascot with playful blink + ear flop */
 .brand-clyde {
@@ -2106,17 +2134,20 @@ html[data-theme="snow"] .switch { background: rgba(15, 23, 42, 0.16); }
 .pug-mini-preview {
   width: 38px;
   height: 38px;
-  border-radius: 11px;
-  background: var(--bg-1);
-  border: 1px solid var(--border);
+  border-radius: 50%;
+  padding: 2.5px;
+  background: linear-gradient(135deg, var(--icon-a), var(--icon-c));
+  box-shadow: 0 0 12px var(--icon-glow);
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
-.pug-mini-preview svg {
-  width: 26px;
-  height: 26px;
-  filter: drop-shadow(0 0 8px var(--icon-glow));
+.pug-mini-preview img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 42%;
 }
 .color-pick-pair {
   display: flex;
