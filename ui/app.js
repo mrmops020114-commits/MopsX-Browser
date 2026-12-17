@@ -26,6 +26,7 @@
     dlSearch: "",
     transOpen: false,
     plugOpen: false,
+    friendsOpen: false,
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
@@ -85,6 +86,9 @@
   const plugpSub = $("plugp-sub");
   const plugpForm = $("plugp-form");
   const plugDot = $("plug-dot");
+  const friendsPopover = $("friends-popover");
+  const friendsDot = $("friends-dot");
+  const frBody = $("fr-body");
   const updateModal = $("update-modal");
   const cpPopover = $("cp-popover");
   const contentMount = $("content-mount");
@@ -139,6 +143,7 @@
     else if (state.dlOpen && dlPopover && !dlPopover.classList.contains("hidden")) activePop = dlPopover;
     else if (state.transOpen && transPopover && !transPopover.classList.contains("hidden")) activePop = transPopover;
     else if (state.plugOpen && plugPopover && !plugPopover.classList.contains("hidden")) activePop = plugPopover;
+    else if (state.friendsOpen && friendsPopover && !friendsPopover.classList.contains("hidden")) activePop = friendsPopover;
     else if (state.findOpen && findBar && !findBar.classList.contains("hidden")) { activePop = findBar; rad = 14; }
     else if (suggestEl && !suggestEl.classList.contains("hidden")) { activePop = suggestEl; rad = 14; }
     if (!activePop) {
@@ -562,6 +567,7 @@
     $("btn-panel-history")?.classList.toggle("active", state.histOpen);
     $("btn-panel-downloads")?.classList.toggle("active", state.dlOpen);
     $("btn-panel-plugins")?.classList.toggle("active", state.plugOpen);
+    $("btn-panel-friends")?.classList.toggle("active", state.friendsOpen);
     $("btn-translate")?.classList.toggle("active", state.transOpen);
     $("btn-find-page")?.classList.toggle("active", state.findOpen);
   }
@@ -586,6 +592,10 @@
     if (except !== "plug" && state.plugOpen) {
       state.plugOpen = false;
       plugPopover?.classList.add("hidden");
+    }
+    if (except !== "friends" && state.friendsOpen) {
+      state.friendsOpen = false;
+      friendsPopover?.classList.add("hidden");
     }
     if (except !== "find" && state.findOpen) {
       state.findOpen = false;
@@ -3057,6 +3067,271 @@
     plugpForm?.classList.add("hidden");
     savePluginsList(next, msgTxt);
   });
+
+  // --- Accounts, Friends & Offline-Safe Live Activity ---
+  let friendsClient = null;
+  function formatLastSeen(ts) {
+    if (!ts) return "Не в сети";
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (diff < 1) return "Был в сети только что";
+    if (diff < 60) return `Был в сети ${diff} мин назад`;
+    const hrs = Math.floor(diff / 60);
+    if (hrs < 24) return `Был в сети ${hrs} ч назад`;
+    return `Был в сети ${Math.floor(hrs / 24)} дн назад`;
+  }
+  function syncFriendsActivity() {
+    if (!friendsClient) return;
+    const t = state.tabs.find((x) => x.id === state.activeId) || null;
+    friendsClient.updateActivity(t, state.isIncognito);
+  }
+  function updateFriendsBadge() {
+    if (!friendsDot || !friendsClient) return;
+    const st = friendsClient.getState();
+    const pending = st.requests.length + st.friends.filter((f) => f.pendingShare).length;
+    if (pending > 0) {
+      friendsDot.textContent = String(pending);
+      friendsDot.className = "fr-nav-dot has-req";
+    } else if (st.connState === "online") {
+      friendsDot.textContent = "";
+      friendsDot.className = "fr-nav-dot";
+    } else {
+      friendsDot.textContent = "";
+      friendsDot.className = "fr-nav-dot hidden";
+    }
+  }
+  function renderFriendsPopover() {
+    if (!friendsPopover || !friendsClient) return;
+    const st = friendsClient.getState();
+    const acc = st.account;
+    const subEl = $("fr-conn-sub");
+    if (subEl) {
+      subEl.textContent = st.connState === "online"
+        ? `В сети · ${st.onlineCount} из ${st.friends.length} друзей`
+        : (st.connState === "connecting" ? "Подключение к сети друзей..." : "Оффлайн (ожидание сети)");
+    }
+    if (acc) {
+      const av = $("fr-my-avatar");
+      if (av) {
+        av.textContent = (acc.nick || "M").slice(0, 1).toUpperCase();
+        av.style.background = acc.color || "#6366f1";
+      }
+      const nickIn = $("fr-nick-in");
+      if (nickIn && document.activeElement !== nickIn) nickIn.value = acc.nick || "";
+      const idBtn = $("fr-id-copy");
+      if (idBtn) idBtn.textContent = `${acc.id} · Копировать`;
+      const colRow = $("fr-color-row");
+      if (colRow) {
+        colRow.innerHTML = "";
+        friendsClient.COLORS.forEach((col) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "fr-col-dot" + (acc.color === col ? " active" : "");
+          b.style.background = col;
+          b.addEventListener("click", () => friendsClient.updateProfile({ color: col }));
+          colRow.appendChild(b);
+        });
+      }
+      document.querySelectorAll("#fr-priv-row .fr-priv-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.priv === (acc.privacy || "all"));
+      });
+    }
+    if (!frBody) return;
+    frBody.innerHTML = "";
+    if (st.requests.length) {
+      const rLbl = document.createElement("div");
+      rLbl.className = "plug-sec-lbl";
+      rLbl.textContent = `Входящие заявки (${st.requests.length})`;
+      frBody.appendChild(rLbl);
+      st.requests.forEach((req) => {
+        const card = document.createElement("div");
+        card.className = "fr-card is-online";
+        const av = document.createElement("div");
+        av.className = "fr-avatar";
+        av.style.background = req.color || "#6366f1";
+        av.textContent = (req.nick || "M").slice(0, 1).toUpperCase();
+        const meta = document.createElement("div");
+        meta.className = "fr-meta";
+        meta.innerHTML = `<div class="fr-name-row"><span class="fr-name"></span></div><div class="fr-act"></div>`;
+        meta.querySelector(".fr-name").textContent = req.nick || req.id;
+        meta.querySelector(".fr-act").textContent = req.id;
+        const acts = document.createElement("div");
+        acts.className = "fr-acts";
+        const yesBtn = document.createElement("button");
+        yesBtn.type = "button"; yesBtn.className = "fr-btn-sm ok"; yesBtn.textContent = "Принять";
+        yesBtn.addEventListener("click", () => { friendsClient.acceptRequest(req.id); showToast(`Добавлен друг: ${req.nick}`); });
+        const noBtn = document.createElement("button");
+        noBtn.type = "button"; noBtn.className = "fr-btn-sm"; noBtn.textContent = "Нет";
+        noBtn.addEventListener("click", () => friendsClient.declineRequest(req.id));
+        acts.appendChild(yesBtn); acts.appendChild(noBtn);
+        card.appendChild(av); card.appendChild(meta); card.appendChild(acts);
+        frBody.appendChild(card);
+      });
+    }
+    if (!st.friends.length) {
+      const empty = document.createElement("div");
+      empty.className = "bh-empty";
+      empty.innerHTML = `<div>Список друзей пока пуст</div><span>Скопируй свой ID сверху или вставь ID друга и нажми «Добавить»</span>`;
+      frBody.appendChild(empty);
+      requestAnimationFrame(reportPopover);
+      return;
+    }
+    st.friends.forEach((f) => {
+      const card = document.createElement("div");
+      card.className = "fr-card" + (f.online ? " is-online" : "");
+      const av = document.createElement("div");
+      av.className = "fr-avatar";
+      av.style.background = f.color || "#6366f1";
+      av.textContent = (f.nick || "M").slice(0, 1).toUpperCase();
+      const dot = document.createElement("span");
+      dot.className = "fr-state-dot";
+      av.appendChild(dot);
+
+      const meta = document.createElement("div");
+      meta.className = "fr-meta";
+      const nrow = document.createElement("div");
+      nrow.className = "fr-name-row";
+      const nm = document.createElement("span");
+      nm.className = "fr-name";
+      nm.textContent = f.nick || f.id;
+      const fid = document.createElement("span");
+      fid.className = "fr-fid-tag";
+      fid.textContent = f.id;
+      nrow.appendChild(nm); nrow.appendChild(fid);
+      const act = document.createElement("div");
+      act.className = "fr-act";
+      if (f.online) {
+        if (f.site && f.title && f.title !== f.site) act.textContent = `${f.site} · ${f.title}`;
+        else if (f.site) act.textContent = `На сайте ${f.site}`;
+        else act.textContent = "В сети в MopsX";
+      } else {
+        act.textContent = formatLastSeen(f.lastSeen);
+      }
+      meta.appendChild(nrow); meta.appendChild(act);
+      if (f.pendingShare && f.pendingShare.url) {
+        const sc = document.createElement("button");
+        sc.type = "button";
+        sc.className = "fr-share-chip";
+        sc.textContent = `Прислал: ${(f.pendingShare.title || f.pendingShare.url).slice(0, 26)} ↗`;
+        sc.addEventListener("click", () => {
+          send({ action: "tab_new", url: f.pendingShare.url });
+          friendsClient.clearPendingShare(f.id);
+          toggleFriendsPopover(false);
+        });
+        meta.appendChild(sc);
+      }
+
+      const acts = document.createElement("div");
+      acts.className = "fr-acts";
+      if (f.online && f.url) {
+        const go = document.createElement("button");
+        go.type = "button"; go.className = "fr-btn-sm"; go.textContent = "Зайти";
+        go.title = "Открыть этот сайт в новой вкладке";
+        go.addEventListener("click", () => { send({ action: "tab_new", url: f.url }); toggleFriendsPopover(false); });
+        acts.appendChild(go);
+      }
+      const share = document.createElement("button");
+      share.type = "button"; share.className = "fr-btn-sm"; share.textContent = "Кинуть";
+      share.title = "Отправить другу текущую вкладку";
+      share.addEventListener("click", async () => {
+        const cur = state.tabs.find((x) => x.id === state.activeId);
+        if (!cur || !/^https?:\/\//i.test(cur.url || "")) { showToast("Откройте обычный сайт для отправки"); return; }
+        const ok = await friendsClient.sendTabToFriend(f.id, cur.url, cur.title);
+        showToast(ok ? `Вкладка отправлена: ${f.nick}` : "Подождите подключения к сети");
+      });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "fr-btn-sm"; del.textContent = "×";
+      del.title = "Удалить друга";
+      del.addEventListener("click", () => friendsClient.removeFriend(f.id));
+      acts.appendChild(share); acts.appendChild(del);
+
+      card.appendChild(av); card.appendChild(meta); card.appendChild(acts);
+      frBody.appendChild(card);
+    });
+    requestAnimationFrame(reportPopover);
+  }
+  function toggleFriendsPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.friendsOpen;
+    state.friendsOpen = next;
+    if (friendsPopover) {
+      friendsPopover.classList.toggle("hidden", !next);
+      if (next) {
+        const anchor = $("btn-panel-friends");
+        if (anchor) {
+          const r = anchor.getBoundingClientRect();
+          const rightPx = Math.max(14, Math.min(window.innerWidth - 420, Math.round(window.innerWidth - r.right - 20)));
+          friendsPopover.style.right = `${Math.max(14, rightPx)}px`;
+        }
+        closeAllPopovers("friends");
+        renderFriendsPopover();
+      }
+    }
+    requestAnimationFrame(reportPopover);
+    updatePanelButtons();
+  }
+  if (typeof window.createMopsFriendsClient === "function") {
+    friendsClient = window.createMopsFriendsClient({
+      onChange: () => {
+        updateFriendsBadge();
+        if (state.friendsOpen) renderFriendsPopover();
+      },
+      onNotify: (ev) => {
+        updateFriendsBadge();
+        if (ev.kind === "request") showToast(`Заявка в друзья от ${ev.nick}`);
+        else if (ev.kind === "accepted") showToast(`${ev.nick} принял заявку в друзья`);
+        else if (ev.kind === "share") showToast(`${ev.nick} прислал вкладку: ${(ev.title || "").slice(0, 32)}`);
+      }
+    });
+    friendsClient.init().then(() => { syncFriendsActivity(); });
+    window.addEventListener("beforeunload", () => friendsClient?.shutdown());
+  }
+  $("btn-panel-friends")?.addEventListener("click", () => toggleFriendsPopover());
+  $("fr-close")?.addEventListener("click", () => toggleFriendsPopover(false));
+  $("fr-backup-btn")?.addEventListener("click", () => {
+    $("fr-backup-panel")?.classList.toggle("hidden");
+    requestAnimationFrame(reportPopover);
+  });
+  $("fr-nick-in")?.addEventListener("change", (e) => {
+    friendsClient?.updateProfile({ nick: e.target.value });
+    showToast("Ник обновлён");
+  });
+  $("fr-id-copy")?.addEventListener("click", async () => {
+    const id = friendsClient?.getState().account?.id || "";
+    if (!id) return;
+    try { await navigator.clipboard.writeText(id); showToast(`ID скопирован: ${id}`); } catch {}
+  });
+  $("fr-priv-row")?.addEventListener("click", (e) => {
+    const b = e.target.closest(".fr-priv-btn");
+    if (!b) return;
+    friendsClient?.updateProfile({ privacy: b.dataset.priv || "all" });
+  });
+  $("fr-copy-key")?.addEventListener("click", async () => {
+    const k = friendsClient?.exportBackupCode() || "";
+    if (!k) return;
+    try { await navigator.clipboard.writeText(k); showToast("Ключ аккаунта скопирован в буфер"); } catch {}
+  });
+  $("fr-import-btn")?.addEventListener("click", async () => {
+    const inp = $("fr-import-in");
+    const res = await friendsClient?.importBackupCode(inp ? inp.value : "");
+    if (res && res.ok) {
+      if (inp) inp.value = "";
+      $("fr-backup-panel")?.classList.add("hidden");
+      showToast(`Вход выполнен: ${res.id}`);
+    } else {
+      showToast((res && res.error) || "Ошибка ключа");
+    }
+  });
+  $("fr-add-btn")?.addEventListener("click", async () => {
+    const idIn = $("fr-add-id");
+    const nkIn = $("fr-add-nick");
+    const res = await friendsClient?.addFriendById(idIn ? idIn.value : "", nkIn ? nkIn.value : "");
+    if (res && res.ok) {
+      if (idIn) idIn.value = "";
+      if (nkIn) nkIn.value = "";
+      showToast(res.existed ? `Повторная заявка: ${res.id}` : `Заявка отправлена: ${res.id}`);
+    } else {
+      showToast((res && res.error) || "Проверьте ID друга");
+    }
+  });
   document.addEventListener("click", (e) => {
     if (!e.target || !e.target.isConnected) return;
     if (e.target.closest(".menu-qtile")) return;
@@ -3074,6 +3349,9 @@
     }
     if (state.plugOpen && plugPopover && !plugPopover.contains(e.target) && !e.target.closest("#btn-panel-plugins")) {
       togglePlugPopover(false);
+    }
+    if (state.friendsOpen && friendsPopover && !friendsPopover.contains(e.target) && !e.target.closest("#btn-panel-friends")) {
+      toggleFriendsPopover(false);
     }
     if (cpPopover && !cpPopover.classList.contains("hidden") && !cpPopover.contains(e.target) && !e.target.closest(".cp-swatch-btn")) {
       cpPopover.classList.add("hidden");
@@ -3489,11 +3767,13 @@
           }
           if (msg.active) state.activeId = msg.id;
           scheduleUIUpdate();
+          syncFriendsActivity();
           break;
 
         case "tab_activated":
           state.activeId = msg.id;
           scheduleUIUpdate();
+          syncFriendsActivity();
           break;
 
         case "tab_closed":
@@ -3524,6 +3804,7 @@
           }
           if (typeof msg.totalBlocked === "number") state.totalBlocked = msg.totalBlocked;
           scheduleUIUpdate();
+          syncFriendsActivity();
           break;
         }
 
@@ -3765,6 +4046,7 @@
   if (dlPopover) new ResizeObserver(reportPopover).observe(dlPopover);
   if (transPopover) new ResizeObserver(reportPopover).observe(transPopover);
   if (plugPopover) new ResizeObserver(reportPopover).observe(plugPopover);
+  if (friendsPopover) new ResizeObserver(reportPopover).observe(friendsPopover);
   if (updateModal) new ResizeObserver(reportPopover).observe(updateModal);
   window.addEventListener("resize", () => {
     requestAnimationFrame(reportLayout);

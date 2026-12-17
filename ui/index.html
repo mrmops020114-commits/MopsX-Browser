@@ -157,6 +157,10 @@
           <svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>
           <span id="plug-dot" class="plug-badge hidden">0</span>
         </button>
+        <button id="btn-panel-friends" class="icon-btn dl-icon-btn" title="Друзья и аккаунт">
+          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span id="friends-dot" class="fr-nav-dot hidden"></span>
+        </button>
         <button id="btn-incognito" class="icon-btn" title="Окно Инкогнито (Ctrl+Shift+N)">
           <svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M6 12l2-6h8l2 6"/><circle cx="8.8" cy="16.8" r="2.4"/><circle cx="15.2" cy="16.8" r="2.4"/><line x1="11.2" y1="16.8" x2="12.8" y2="16.8"/></svg>
         </button>
@@ -452,6 +456,59 @@
     </div>
   </section>
 
+  <!-- Floating Frosted Friends & Account Popover -->
+  <section id="friends-popover" class="dl-popover friends-popover hidden" aria-label="Друзья и профиль">
+    <div class="dlp-header">
+      <div class="dlp-title-wrap">
+        <span class="dlp-ic fr-head-ic" id="fr-my-avatar">М</span>
+        <div>
+          <div class="dlp-title">Друзья MopsX</div>
+          <div class="dlp-sub" id="fr-conn-sub">Подключение к сети...</div>
+        </div>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="fr-backup-btn" class="icon-btn mini" title="Резервный ключ аккаунта">
+          <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        </button>
+        <button id="fr-close" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="fr-profile-box">
+      <div class="fr-prof-row">
+        <input id="fr-nick-in" type="text" class="bh-input fr-nick-in" placeholder="Ваш никнейм" maxlength="24" />
+        <button id="fr-id-copy" type="button" class="fr-id-btn" title="Нажмите, чтобы скопировать свой ID друга">MOPS-...</button>
+      </div>
+      <div class="fr-prof-subrow">
+        <div class="fr-colors" id="fr-color-row"></div>
+        <div class="fr-priv-pills" id="fr-priv-row">
+          <button type="button" class="fr-priv-btn active" data-priv="all" title="Показывать сайт и заголовок">Всё</button>
+          <button type="button" class="fr-priv-btn" data-priv="domain" title="Показывать только домен">Сайт</button>
+          <button type="button" class="fr-priv-btn" data-priv="online" title="Только статус В сети">Онлайн</button>
+          <button type="button" class="fr-priv-btn" data-priv="hidden" title="Режим невидимки">Скрыт</button>
+        </div>
+      </div>
+      <div id="fr-backup-panel" class="fr-backup-panel hidden">
+        <div class="fr-backup-hint">Сохрани этот ключ — по нему можно зайти в свой аккаунт на любом другом ПК даже после переустановки Windows:</div>
+        <div class="fr-backup-actions">
+          <button id="fr-copy-key" type="button" class="panel-btn">Скопировать ключ</button>
+          <input id="fr-import-in" type="text" class="bh-input" placeholder="Вставить MOPSX-ACC:..." />
+          <button id="fr-import-btn" type="button" class="panel-btn bh-btn-accent">Войти</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fr-add-bar">
+      <input id="fr-add-id" type="text" class="bh-input" placeholder="ID друга (MOPS-XXXX-XXXX)" maxlength="18" />
+      <input id="fr-add-nick" type="text" class="bh-input fr-add-nick" placeholder="Имя" maxlength="20" />
+      <button id="fr-add-btn" type="button" class="panel-btn bh-btn-accent">Добавить</button>
+    </div>
+
+    <div id="fr-body" class="dlp-body bhp-body"></div>
+  </section>
+
   <!-- Custom Dark Glass Color Picker Popover -->
   <div id="cp-popover" class="cp-popover hidden" role="dialog" aria-label="Палитра">
     <div class="cp-sv" id="cp-sv"><div class="cp-sv-white"></div><div class="cp-sv-black"></div><div class="cp-knob" id="cp-knob"></div></div>
@@ -565,6 +622,7 @@
   <script src="stats.js"></script>
   <script src="snow.js"></script>
   <script src="plugins-catalog.js"></script>
+  <script src="friends.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
