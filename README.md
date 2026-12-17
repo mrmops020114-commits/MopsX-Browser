@@ -1,5 +1,8 @@
 # MopsX Browser
 
+![Downloads](https://img.shields.io/github/downloads/mrmops020114-commits/MopsX-Browser/total?label=Downloads&color=60a5fa&style=for-the-badge)
+![Latest Release](https://img.shields.io/github/v/release/mrmops020114-commits/MopsX-Browser?label=Version&color=c084fc&style=for-the-badge)
+
 Быстрый, легкий браузер для Windows 10/11 (x64) на базе C++20 Win32 + Microsoft Edge WebView2.
 
 ## Скачать установщик

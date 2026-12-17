@@ -1773,6 +1773,30 @@
             </div>
           </div>
 
+          <div class="card" data-keywords="скачивания статистика загрузки пользователи счетчик github">
+            <div class="card-title">
+              <span>Статистика скачиваний</span>
+              <span class="badge" id="dl-stats-total-badge">Загрузка...</span>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label" id="dl-stats-headline">Всего скачиваний установщика: —</div>
+                <div class="row-desc" id="dl-stats-breakdown">Получение данных из GitHub Releases...</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" id="btn-dl-copy-link">Ссылка на скачивание</button>
+                <button class="btn btn-primary" id="btn-dl-stats-refresh">Обновить</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Страница релизов на GitHub</div>
+                <div class="row-desc">Счётчик увеличивается за каждую загрузку MopsX_Setup.exe по ссылке релиза</div>
+              </div>
+              <a class="btn" href="https://github.com/mrmops020114-commits/MopsX-Browser/releases" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Открыть Releases</a>
+            </div>
+          </div>
+
           <div class="card" data-keywords="обновления апдейт новая версия канал пуш update.json">
             <div class="card-title">
               <span>Живые обновления в реальном времени</span>
@@ -2772,6 +2796,84 @@
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);
         try { await navigator.clipboard.writeText(tpl); toast("Шаблон update.json скопирован"); } catch { toast("Скопируйте из консоли"); }
+      });
+
+      const DL_STATS_CACHE_KEY = "mopsx_dl_stats_cache_v1";
+      const DL_SHARE_URL = "https://github.com/mrmops020114-commits/MopsX-Browser/releases/latest/download/MopsX_Setup.exe";
+      function renderDownloadStats(data) {
+        const badge = $("dl-stats-total-badge");
+        const head = $("dl-stats-headline");
+        const desc = $("dl-stats-breakdown");
+        if (!badge || !head || !desc || !data) return;
+        const total = Number(data.total || 0);
+        const stars = Number(data.stars || 0);
+        const rels = Array.isArray(data.releases) ? data.releases : [];
+        badge.textContent = `Всего: ${total}`;
+        head.textContent = `Всего скачиваний установщика: ${total} · Звёзд на GitHub: ${stars}`;
+        const relText = rels.length
+          ? rels.map((r) => `${r.tag}: ${r.count}`).join(" · ")
+          : "Релизы пока не найдены";
+        const ts = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
+        desc.textContent = `${relText}${ts ? " · обновлено в " + ts : ""}`;
+      }
+      async function fetchDownloadStats(manual = false) {
+        const badge = $("dl-stats-total-badge");
+        if (manual && badge) badge.textContent = "Обновляю...";
+        try {
+          const headers = { "Accept": "application/vnd.github+json" };
+          const [relRes, repoRes] = await Promise.all([
+            fetch("https://api.github.com/repos/mrmops020114-commits/MopsX-Browser/releases?per_page=20", { headers, cache: "no-store" }),
+            fetch("https://api.github.com/repos/mrmops020114-commits/MopsX-Browser", { headers, cache: "no-store" })
+          ]);
+          if (!relRes.ok) throw new Error(`HTTP ${relRes.status}`);
+          const relJson = await relRes.json();
+          const repoJson = repoRes.ok ? await repoRes.json() : {};
+          let total = 0;
+          const releases = [];
+          if (Array.isArray(relJson)) {
+            for (const r of relJson) {
+              const assets = Array.isArray(r.assets) ? r.assets : [];
+              const cnt = assets.reduce((s, a) => s + Number(a.download_count || 0), 0);
+              total += cnt;
+              releases.push({ tag: r.tag_name || r.name || "release", count: cnt });
+            }
+          }
+          const payload = {
+            total,
+            stars: Number(repoJson.stargazers_count || 0),
+            releases,
+            fetchedAt: Date.now()
+          };
+          try { localStorage.setItem(DL_STATS_CACHE_KEY, JSON.stringify(payload)); } catch (_) {}
+          renderDownloadStats(payload);
+          if (manual) toast(`Скачиваний: ${total}`);
+        } catch (err) {
+          if (badge) badge.textContent = "Ошибка сети";
+          if ($("dl-stats-breakdown")) {
+            $("dl-stats-breakdown").textContent = "Не удалось получить данные от GitHub API (лимит или нет сети)";
+          }
+          if (manual) toast("Не удалось обновить статистику");
+        }
+      }
+      (() => {
+        try {
+          const raw = localStorage.getItem(DL_STATS_CACHE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            renderDownloadStats(parsed);
+            if (Date.now() - Number(parsed.fetchedAt || 0) < 60000) return;
+          }
+        } catch (_) {}
+        fetchDownloadStats(false);
+      })();
+      $("btn-dl-stats-refresh")?.addEventListener("click", () => fetchDownloadStats(true));
+      $("btn-dl-copy-link")?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(DL_SHARE_URL);
+          toast("Ссылка на скачивание скопирована");
+        } catch {
+          toast("Не удалось скопировать ссылку");
+        }
       });
 
       function buildGlassLensMap(w, h, rad, bevel) {
