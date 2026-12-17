@@ -470,14 +470,23 @@
         <button id="fr-backup-btn" class="icon-btn mini" title="Резервный ключ аккаунта">
           <svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
         </button>
+        <button id="fr-logout-btn" class="icon-btn mini hidden" title="Выйти из аккаунта">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
         <button id="fr-close" class="icon-btn mini" title="Закрыть">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
     </div>
 
-    <div class="fr-profile-box">
+    <div id="fr-guest-box" class="fr-guest-box hidden">
+      <div class="fr-guest-txt">Войди или создай аккаунт MopsX с почтой, ником и авой, чтобы видеть, на каких сайтах сидят друзья.</div>
+      <button id="fr-open-auth-btn" type="button" class="panel-btn bh-btn-accent" style="width:100%">Войти или создать аккаунт</button>
+    </div>
+
+    <div id="fr-profile-box" class="fr-profile-box">
       <div class="fr-prof-row">
+        <label class="fr-ava-up" title="Загрузить аватарку">Ава<input id="fr-ava-file" type="file" accept="image/*" hidden /></label>
         <input id="fr-nick-in" type="text" class="bh-input fr-nick-in" placeholder="Ваш никнейм" maxlength="24" />
         <button id="fr-id-copy" type="button" class="fr-id-btn" title="Нажмите, чтобы скопировать свой ID друга">MOPS-...</button>
       </div>
@@ -500,8 +509,8 @@
       </div>
     </div>
 
-    <div class="fr-add-bar">
-      <input id="fr-add-id" type="text" class="bh-input" placeholder="ID друга (MOPS-XXXX-XXXX)" maxlength="18" />
+    <div id="fr-add-bar" class="fr-add-bar">
+      <input id="fr-add-id" type="text" class="bh-input" placeholder="Почта или ID (MOPS-XXXX-XXXX)" maxlength="64" />
       <input id="fr-add-nick" type="text" class="bh-input fr-add-nick" placeholder="Имя" maxlength="20" />
       <button id="fr-add-btn" type="button" class="panel-btn bh-btn-accent">Добавить</button>
     </div>
@@ -553,6 +562,43 @@
     <div class="upd-actions">
       <button id="upd-later" type="button" class="panel-btn">Позже</button>
       <button id="upd-install" type="button" class="panel-btn bh-btn-accent">Обновить сейчас</button>
+    </div>
+  </section>
+
+  <!-- First-Run Account Registration / Sign-In Modal -->
+  <section id="auth-modal" class="upd-modal auth-modal hidden" role="dialog" aria-label="Аккаунт MopsX">
+    <div class="auth-head">
+      <div class="auth-ava-preview" id="auth-ava-prev"></div>
+      <div>
+        <h3>Аккаунт MopsX</h3>
+        <div class="auth-sub">Добавляй друзей и смотри, на каком сайте они сейчас</div>
+      </div>
+    </div>
+
+    <div class="auth-tabs" id="auth-tabs">
+      <button type="button" class="auth-tab active" data-amode="reg">Создать аккаунт</button>
+      <button type="button" class="auth-tab" data-amode="login">Войти</button>
+    </div>
+
+    <div id="auth-ava-picker" class="auth-ava-picker">
+      <div class="auth-presets" id="auth-presets"></div>
+      <label class="panel-btn auth-upload-lbl">
+        <span>Своя ава</span>
+        <input id="auth-ava-file" type="file" accept="image/*" hidden />
+      </label>
+    </div>
+
+    <div class="auth-fields">
+      <input id="auth-nick" type="text" class="bh-input" placeholder="Твой никнейм (например: Мопсик)" maxlength="24" />
+      <input id="auth-email" type="email" class="bh-input" placeholder="Почта (name@mail.com)" maxlength="64" />
+      <input id="auth-pass" type="password" class="bh-input" placeholder="Пароль (минимум 4 символа)" maxlength="64" />
+    </div>
+
+    <div id="auth-err" class="auth-err hidden"></div>
+
+    <div class="upd-actions">
+      <button id="auth-skip" type="button" class="panel-btn">Позже</button>
+      <button id="auth-submit" type="button" class="panel-btn bh-btn-accent">Создать аккаунт</button>
     </div>
   </section>
 
