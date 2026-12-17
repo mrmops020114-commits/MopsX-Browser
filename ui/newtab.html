@@ -2237,6 +2237,7 @@
   </svg>
 
   <script src="i18n.js"></script>
+  <script src="snow.js"></script>
   <script>
     const STORAGE_KEY = "mopsx_shortcuts_v1";
     const DEFAULT_SHORTCUTS = [
@@ -3312,67 +3313,12 @@
 
     window.addEventListener("resize", () => {
       if (liveActiveMode !== "off") sizeLiveCanvas();
-      if (typeof sizeNyFgCanvas === "function") sizeNyFgCanvas();
     }, { passive: true });
 
     const nyFg = document.getElementById("ny-snow-fg");
-    const nyCtx = nyFg ? nyFg.getContext("2d", { alpha: true }) : null;
-    let nyRaf = 0;
-    let nyLast = 0;
-    let nyFlakes = [];
-    function sizeNyFgCanvas() {
-      if (!nyFg) return;
-      nyFg.width = window.innerWidth;
-      nyFg.height = window.innerHeight;
-      if (!nyFlakes.length) {
-        for (let i = 0; i < 65; i++) {
-          nyFlakes.push({
-            x: Math.random() * nyFg.width,
-            y: Math.random() * nyFg.height,
-            r: 1.2 + Math.random() * 2.6,
-            vy: 0.7 + Math.random() * 1.4,
-            vx: (Math.random() - 0.5) * 0.45,
-            ph: Math.random() * 6.28,
-            a: 0.42 + Math.random() * 0.5
-          });
-        }
-      }
-    }
-    function drawNySnow(ts) {
-      nyRaf = 0;
-      if (document.hidden || document.documentElement.getAttribute("data-theme") !== "newyear" || !nyCtx || !nyFg) return;
-      nyRaf = requestAnimationFrame(drawNySnow);
-      if (ts - nyLast < 32) return;
-      nyLast = ts;
-      const w = nyFg.width, h = nyFg.height;
-      nyCtx.clearRect(0, 0, w, h);
-      for (const f of nyFlakes) {
-        f.ph += 0.035;
-        f.x += f.vx + Math.sin(f.ph) * 0.42;
-        f.y += f.vy;
-        if (f.y > h + 8) { f.y = -6; f.x = Math.random() * w; }
-        if (f.x > w + 8) f.x = -6;
-        if (f.x < -8) f.x = w + 6;
-        nyCtx.globalAlpha = f.a;
-        nyCtx.fillStyle = "#ffffff";
-        nyCtx.beginPath();
-        nyCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        nyCtx.fill();
-      }
-    }
-    function syncNyFgSnow() {
-      const on = document.documentElement.getAttribute("data-theme") === "newyear" && !document.hidden;
-      if (!nyFg) return;
-      nyFg.classList.toggle("hidden", !on);
-      if (on) {
-        sizeNyFgCanvas();
-        if (!nyRaf) nyRaf = requestAnimationFrame(drawNySnow);
-      } else if (nyRaf) {
-        cancelAnimationFrame(nyRaf);
-        nyRaf = 0;
-        if (nyCtx) nyCtx.clearRect(0, 0, nyFg.width, nyFg.height);
-      }
-    }
+    var syncNyFgSnow = window.createMopsSnow
+      ? window.createMopsSnow(nyFg, () => document.documentElement.getAttribute("data-theme") === "newyear", { count: 84 })
+      : () => {};
     syncNyFgSnow();
 
     renderDials();

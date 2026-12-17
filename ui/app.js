@@ -3600,65 +3600,9 @@
   }, { passive: true });
 
   // Global New Year snow across browser chrome
-  const gSnowCanvas = $("global-snow-canvas");
-  let gSnowRaf = 0;
-  let gSnowFlakes = [];
-  let gSnowLast = 0;
-  function resizeGSnow() {
-    if (!gSnowCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    gSnowCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-    gSnowCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
-    const target = Math.min(90, Math.max(40, Math.round((window.innerWidth * window.innerHeight) / 20000)));
-    if (gSnowFlakes.length === 0) {
-      for (let i = 0; i < target; i++) {
-        gSnowFlakes.push({
-          x: Math.random() * gSnowCanvas.width,
-          y: Math.random() * gSnowCanvas.height,
-          r: (1.2 + Math.random() * 2.6) * dpr,
-          vy: (26 + Math.random() * 52) * dpr,
-          vx: (Math.random() - 0.5) * 16 * dpr,
-          sway: Math.random() * Math.PI * 2,
-          alpha: 0.45 + Math.random() * 0.45
-        });
-      }
-    }
-  }
-  function tickGSnow(ts) {
-    if (!gSnowCanvas || document.hidden || state.theme !== "newyear") { gSnowRaf = 0; return; }
-    const dt = gSnowLast ? Math.min(0.05, (ts - gSnowLast) / 1000) : 0.016;
-    gSnowLast = ts;
-    const ctx = gSnowCanvas.getContext("2d");
-    const w = gSnowCanvas.width, h = gSnowCanvas.height;
-    ctx.clearRect(0, 0, w, h);
-    for (const f of gSnowFlakes) {
-      f.sway += dt * 1.4;
-      f.x += f.vx * dt + Math.sin(f.sway) * 0.35;
-      f.y += f.vy * dt;
-      if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
-      if (f.x < -8) f.x = w + 8;
-      if (f.x > w + 8) f.x = -8;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha.toFixed(2)})`;
-      ctx.fill();
-    }
-    gSnowRaf = requestAnimationFrame(tickGSnow);
-  }
-  function syncGlobalSnow() {
-    if (!gSnowCanvas) return;
-    const on = state.theme === "newyear" && !document.hidden;
-    gSnowCanvas.classList.toggle("hidden", state.theme !== "newyear");
-    if (on) {
-      resizeGSnow();
-      if (!gSnowRaf) { gSnowLast = 0; gSnowRaf = requestAnimationFrame(tickGSnow); }
-    } else if (gSnowRaf) {
-      cancelAnimationFrame(gSnowRaf);
-      gSnowRaf = 0;
-    }
-  }
-  window.addEventListener("resize", () => { if (state.theme === "newyear") resizeGSnow(); }, { passive: true });
-  document.addEventListener("visibilitychange", syncGlobalSnow);
+  var syncGlobalSnow = window.createMopsSnow
+    ? window.createMopsSnow($("global-snow-canvas"), () => state.theme === "newyear", { count: 78 })
+    : () => {};
 
   // Initial boot (apply cached theme visually without overwriting C++ saved state).
   try {

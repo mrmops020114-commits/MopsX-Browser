@@ -2260,46 +2260,93 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
           cv.id = "mopsx-global-snow";
           cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647;";
           document.documentElement.appendChild(cv);
-          let raf = 0, last = 0, stopped = false;
+          const mkRad = (sz, stops) => {
+            const c = document.createElement("canvas"); c.width = sz; c.height = sz;
+            const g = c.getContext("2d").createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
+            stops.forEach((s) => g.addColorStop(s[0], s[1]));
+            const x = c.getContext("2d"); x.fillStyle = g; x.fillRect(0, 0, sz, sz);
+            return c;
+          };
+          const mkCrys = (sz) => {
+            const c = document.createElement("canvas"); c.width = sz; c.height = sz;
+            const x = c.getContext("2d"), m = sz / 2, arm = sz * 0.39;
+            const g = x.createRadialGradient(m, m, 0, m, m, m);
+            g.addColorStop(0, "rgba(255,255,255,0.34)"); g.addColorStop(0.6, "rgba(224,242,254,0.08)"); g.addColorStop(1, "rgba(224,242,254,0)");
+            x.fillStyle = g; x.fillRect(0, 0, sz, sz);
+            x.save(); x.translate(m, m); x.strokeStyle = "rgba(255,255,255,0.9)"; x.lineCap = "round";
+            for (let i = 0; i < 6; i++) {
+              x.save(); x.rotate((Math.PI / 3) * i);
+              x.lineWidth = Math.max(1.2, sz * 0.042);
+              x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -arm); x.stroke();
+              x.lineWidth = Math.max(1, sz * 0.032);
+              const b1 = arm * 0.48, b2 = arm * 0.76, l1 = arm * 0.26, l2 = arm * 0.17;
+              x.beginPath();
+              x.moveTo(0, -b1); x.lineTo(-l1 * 0.72, -b1 - l1 * 0.68); x.moveTo(0, -b1); x.lineTo(l1 * 0.72, -b1 - l1 * 0.68);
+              x.moveTo(0, -b2); x.lineTo(-l2 * 0.72, -b2 - l2 * 0.68); x.moveTo(0, -b2); x.lineTo(l2 * 0.72, -b2 - l2 * 0.68);
+              x.stroke(); x.restore();
+            }
+            x.restore();
+            return c;
+          };
+          const sprites = [
+            mkRad(48, [[0, "rgba(255,255,255,0.95)"], [0.3, "rgba(246,251,255,0.70)"], [0.66, "rgba(226,242,255,0.16)"], [1, "rgba(226,242,255,0)"]]),
+            mkCrys(64),
+            mkRad(72, [[0, "rgba(255,255,255,0.38)"], [0.48, "rgba(236,248,255,0.20)"], [0.82, "rgba(224,242,254,0.05)"], [1, "rgba(224,242,254,0)"]])
+          ];
+          let raf = 0, last = 0, simT = Math.random() * 100, stopped = false, dpr = Math.min(window.devicePixelRatio || 1, 2);
           const flakes = [];
+          const spawn = (f, topOnly) => {
+            const rnd = Math.random(), layer = rnd < 0.45 ? 0 : (rnd < 0.85 ? 1 : 2);
+            f.layer = layer;
+            f.x = Math.random() * (cv.width + 60 * dpr) - 30 * dpr;
+            f.y = topOnly ? (-28 * dpr - Math.random() * 40 * dpr) : (Math.random() * cv.height);
+            if (layer === 0) {
+              f.kind = 0; f.sz = (3.8 + Math.random() * 3.4) * dpr; f.vy = (18 + Math.random() * 18) * dpr;
+              f.vx = (Math.random() - 0.5) * 8 * dpr; f.amp = (6 + Math.random() * 7) * dpr; f.a = 0.28 + Math.random() * 0.22;
+            } else if (layer === 1) {
+              f.kind = Math.random() < 0.36 ? 1 : 0; f.sz = (f.kind === 1 ? 11 + Math.random() * 6 : 6.5 + Math.random() * 5.5) * dpr;
+              f.vy = (34 + Math.random() * 26) * dpr; f.vx = (Math.random() - 0.5) * 14 * dpr; f.amp = (12 + Math.random() * 14) * dpr; f.a = 0.46 + Math.random() * 0.32;
+            } else {
+              f.kind = 2; f.sz = (16 + Math.random() * 12) * dpr; f.vy = (56 + Math.random() * 36) * dpr;
+              f.vx = (Math.random() - 0.5) * 20 * dpr; f.amp = (18 + Math.random() * 16) * dpr; f.a = 0.22 + Math.random() * 0.20;
+            }
+            f.ph1 = Math.random() * 6.28; f.ph2 = Math.random() * 6.28; f.f1 = 0.65 + Math.random() * 0.85; f.f2 = 1.4 + Math.random() * 1.1;
+            f.rot = Math.random() * 6.28; f.vr = (Math.random() - 0.5) * (f.kind === 1 ? 1.4 : 0.4); f.tw = Math.random() * 6.28;
+            return f;
+          };
           const resize = () => {
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
             cv.width = Math.max(1, Math.floor(window.innerWidth * dpr));
             cv.height = Math.max(1, Math.floor(window.innerHeight * dpr));
-            if (flakes.length === 0) {
-              for (let i = 0; i < 65; i++) {
-                flakes.push({
-                  x: Math.random() * cv.width,
-                  y: Math.random() * cv.height,
-                  r: (1.3 + Math.random() * 2.7) * dpr,
-                  vy: (28 + Math.random() * 58) * dpr,
-                  vx: (Math.random() - 0.5) * 18 * dpr,
-                  sway: Math.random() * Math.PI * 2,
-                  a: 0.42 + Math.random() * 0.46
-                });
-              }
-            }
+            if (flakes.length === 0) for (let i = 0; i < 68; i++) flakes.push(spawn({}, false));
           };
           const tick = (ts) => {
             if (stopped || document.hidden || !document.contains(cv)) { raf = 0; return; }
             const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
-            last = ts;
-            const ctx = cv.getContext("2d");
-            if (!ctx) return;
-            const w = cv.width, h = cv.height;
+            last = ts; simT += dt;
+            const ctx = cv.getContext("2d"); if (!ctx) return;
+            const w = cv.width, h = cv.height, wind = (Math.sin(simT * 0.24) * 18 + Math.sin(simT * 0.59) * 8 + 4) * dpr;
             ctx.clearRect(0, 0, w, h);
             for (const f of flakes) {
-              f.sway += dt * 1.4;
-              f.x += f.vx * dt + Math.sin(f.sway) * 0.4;
+              f.ph1 += dt * f.f1; f.ph2 += dt * f.f2; f.rot += dt * f.vr; f.tw += dt * 2.1;
+              const lw = f.layer === 0 ? 0.45 : (f.layer === 1 ? 0.85 : 1.3);
+              f.x += (f.vx + wind * lw + Math.sin(f.ph1) * f.amp + Math.cos(f.ph2) * f.amp * 0.42) * dt;
               f.y += f.vy * dt;
-              if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
-              if (f.x < -8) f.x = w + 8;
-              if (f.x > w + 8) f.x = -8;
-              ctx.beginPath();
-              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(240, 249, 255, ${f.a.toFixed(2)})`;
-              ctx.fill();
+              const m = 36 * dpr;
+              if (f.y > h + m) spawn(f, true);
+              if (f.x < -m) f.x = w + m * 0.7;
+              if (f.x > w + m) f.x = -m * 0.7;
+              ctx.globalAlpha = Math.min(1, Math.max(0.05, f.a * (0.84 + 0.16 * Math.sin(f.tw))));
+              const half = f.sz * 0.5;
+              if (f.kind === 1) {
+                ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+                ctx.drawImage(sprites[1], -half, -half, f.sz, f.sz);
+                ctx.restore();
+              } else {
+                ctx.drawImage(sprites[f.kind], f.x - half, f.y - half, f.sz, f.sz);
+              }
             }
+            ctx.globalAlpha = 1;
             raf = requestAnimationFrame(tick);
           };
           const onVis = () => { if (!document.hidden && !stopped && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
