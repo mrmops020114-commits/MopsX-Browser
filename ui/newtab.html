@@ -47,8 +47,10 @@
       --icon-a: #fde047; --icon-b: #f59e0b; --icon-c: #fb7185; --icon-core: #fef08a; --icon-glow: rgba(245, 158, 11, 0.62);
     }
     html[data-theme="newyear"] {
-      --icon-a: #fbbf24; --icon-b: #f97316; --icon-c: #fde047; --icon-core: #fffbeb; --icon-glow: rgba(251, 191, 36, 0.64);
+      --icon-a: #fbbf24; --icon-b: #38bdf8; --icon-c: #fde047; --icon-core: #fffbeb; --icon-glow: rgba(251, 191, 36, 0.62);
     }
+    html[data-mascot="plush"] .mascot-svg { display: none !important; }
+    html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
     .ny-hat { opacity: 0; transition: opacity 240ms ease; pointer-events: none; }
     html[data-theme="newyear"] .ny-hat { opacity: 1; }
     .ny-snow-fg {
@@ -2032,7 +2034,25 @@
             <span class="drag-tag">Персонаж</span>
             <span class="clyde-halo"></span>
             <div class="hero-pug-rig">
-              <img class="hero-pug" src="mascot-pug.png" alt="MopsX" />
+              <svg class="mascot-svg hero-clyde" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="ntIconG" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" style="stop-color:var(--icon-a)"/>
+                    <stop offset="100%" style="stop-color:var(--icon-c)"/>
+                  </linearGradient>
+                  <mask id="ntIconMask">
+                    <rect width="100" height="100" fill="#fff"/>
+                    <ellipse class="clyde-eye ce-l" cx="36.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/>
+                    <ellipse class="clyde-eye ce-r" cx="63.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/>
+                  </mask>
+                </defs>
+                <g class="clyde-body">
+                  <path class="clyde-ear cear-l" d="M25 26C14 27 8 36 8 51C8 60 14 65 21 60L25 39Z" fill="url(#ntIconG)" fill-opacity="0.88"/>
+                  <path class="clyde-ear cear-r" d="M75 26C86 27 92 36 92 51C92 60 86 65 79 60L75 39Z" fill="url(#ntIconG)" fill-opacity="0.88"/>
+                  <path mask="url(#ntIconMask)" d="M23 30C25 20 35 16 50 16C65 16 75 20 77 30C80 42 80 57 76 68C71 78 61 83 50 83C39 83 29 78 24 68C20 57 20 42 23 30Z" fill="url(#ntIconG)"/>
+                </g>
+              </svg>
+              <img class="mascot-plush hero-pug" src="mascot-pug.png" alt="MopsX" />
               <svg class="hero-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
                 <defs>
                   <linearGradient id="ntHatVelvet" x1="25" y1="8" x2="96" y2="56" gradientUnits="userSpaceOnUse">
@@ -2574,6 +2594,7 @@
       iconColorC: "#ffd166",
       clockScale: 100,
       mascotScale: 100,
+      mascotStyle: "icon",
       showSeconds: false,
       clock24h: true,
       showGreeting: true,
@@ -2721,6 +2742,7 @@
       }
       document.documentElement.style.setProperty("--clock-scale", String((ntLayout.clockScale || 100) / 100));
       document.documentElement.style.setProperty("--mascot-scale", String((ntLayout.mascotScale || 100) / 100));
+      document.documentElement.setAttribute("data-mascot", ntLayout.mascotStyle === "plush" ? "plush" : "icon");
       document.documentElement.classList.toggle("liquid-glass", !!ntLayout.liquidGlass);
       document.documentElement.classList.toggle("quiet-ui", !!ntLayout.quietUi);
       syncLiveWallpaper();
@@ -3214,12 +3236,15 @@
             float sheen = 0.5 + 0.5 * sin(ang * 2.0 - t * 1.6 + dist * 6.5);
             col += col * (pow(sheen, 3.0) * ribbonMask * 0.42 * pw);
           } else if (u_mode == 9) {
-            // Cozy Christmas room: warm candlelight/starlight twinkle + subtle breathing depth
-            float breathe = 1.0 - 0.012 * (0.5 + 0.5 * sin(t * 0.52)) * pw;
-            col = texture2D(u_tex, safeUv((uv - 0.5) * breathe + 0.5 + par * 1.15)).rgb;
-            float warmGlow = smoothstep(0.42, 0.92, luma);
-            float tw = 0.5 + 0.5 * sin(t * 3.1 + hash(floor(uv * 26.0)) * 21.0);
-            col += vec3(1.0, 0.86, 0.56) * (warmGlow * tw * 0.34 * pw);
+            // Snowy night cabin in forest: gentle spruce wind + warm cottage window & sky stars shimmer
+            float foliage = smoothstep(0.08, 0.85, uv.y) * smoothstep(0.10, 0.65, orig.g + orig.r * 0.3);
+            float breeze = (fbm(vec2(uv.x * 4.2 - t * 0.36, uv.y * 3.0)) - 0.5) * 0.006 * foliage * pw;
+            col = texture2D(u_tex, safeUv(uv + vec2(breeze, 0.0) + par)).rgb;
+            float cabinWarm = smoothstep(0.42, 0.92, orig.r) * smoothstep(0.45, 0.95, uv.y);
+            float skyStars = smoothstep(0.32, 0.82, luma) * (1.0 - smoothstep(0.16, 0.36, uv.y));
+            float tw = 0.5 + 0.5 * sin(t * 2.8 + hash(floor(uv * 28.0)) * 22.0);
+            col += vec3(1.0, 0.82, 0.44) * (cabinWarm * (0.65 + 0.35 * sin(t * 2.2)) * 0.32 * pw);
+            col += vec3(0.85, 0.92, 1.0) * (skyStars * tw * 0.42 * pw);
           } else {
             // Fallback parallax
             float breathe = 1.0 - 0.014 * (0.5 + 0.5 * sin(t * 0.45)) * pw;

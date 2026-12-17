@@ -246,26 +246,29 @@
 
     html[data-theme="newyear"] {
       --wallpaper: url("wallpapers/newyear.jpg");
-      --overlay: rgba(20, 14, 10, 0.22);
-      --sidebar-bg: rgba(28, 21, 16, 0.64);
-      --card-bg: rgba(42, 31, 24, 0.68);
-      --card-inner: rgba(254, 240, 214, 0.06);
-      --bg-hover: rgba(254, 240, 214, 0.13);
-      --bg-active: rgba(245, 158, 11, 0.26);
-      --border: rgba(254, 232, 198, 0.16);
+      --overlay: rgba(8, 14, 18, 0.22);
+      --sidebar-bg: rgba(14, 21, 27, 0.64);
+      --card-bg: rgba(20, 30, 38, 0.68);
+      --card-inner: rgba(224, 242, 254, 0.06);
+      --bg-hover: rgba(224, 242, 254, 0.13);
+      --bg-active: rgba(251, 191, 36, 0.24);
+      --border: rgba(226, 232, 240, 0.17);
       --border-strong: rgba(251, 191, 36, 0.74);
-      --text-0: #fffbf5;
-      --text-1: #f5e6d3;
-      --text-2: #ccb295;
+      --text-0: #f8fafc;
+      --text-1: #e2e8f0;
+      --text-2: #94a3b8;
       --accent: #f59e0b;
-      --accent-2: #ef4444;
+      --accent-2: #38bdf8;
       --icon-a: #fbbf24;
-      --icon-b: #f97316;
+      --icon-b: #38bdf8;
       --icon-c: #fde047;
       --shield: #4ade80;
       --danger: #fb7185;
-      --thumb: rgba(254, 232, 198, 0.26);
+      --thumb: rgba(226, 232, 240, 0.26);
     }
+
+    html[data-mascot="plush"] .mascot-svg { display: none !important; }
+    html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
 
     .ny-hat {
       opacity: 0;
@@ -357,7 +360,7 @@
     .brand:hover .brand-pug-wrap {
       animation: setPugHop 640ms cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
     }
-    .brand-ny-hat {
+    .brand svg.brand-ny-hat {
       position: absolute;
       top: -11px;
       left: 52%;
@@ -1193,7 +1196,25 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-pug-wrap">
-          <img class="brand-pug-img" src="mascot-pug.png" alt="MopsX" />
+          <svg class="mascot-svg" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="setIconG" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="var(--icon-a)" />
+                <stop offset="100%" stop-color="var(--icon-c)" />
+              </linearGradient>
+              <mask id="setIconMask">
+                <rect width="100" height="100" fill="#fff"/>
+                <ellipse class="clyde-eye ce-l" cx="36.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/>
+                <ellipse class="clyde-eye ce-r" cx="63.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/>
+              </mask>
+            </defs>
+            <g class="clyde-body">
+              <path class="clyde-ear cear-l" d="M25 26C14 27 8 36 8 51C8 60 14 65 21 60L25 39Z" fill="url(#setIconG)" fill-opacity="0.88"/>
+              <path class="clyde-ear cear-r" d="M75 26C86 27 92 36 92 51C92 60 86 65 79 60L75 39Z" fill="url(#setIconG)" fill-opacity="0.88"/>
+              <path mask="url(#setIconMask)" d="M23 30C25 20 35 16 50 16C65 16 75 20 77 30C80 42 80 57 76 68C71 78 61 83 50 83C39 83 29 78 24 68C20 57 20 42 23 30Z" fill="url(#setIconG)"/>
+            </g>
+          </svg>
+          <img class="mascot-plush brand-pug-img" src="mascot-pug.png" alt="MopsX" />
           <svg class="brand-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
             <defs>
               <linearGradient id="setHatVelvet" x1="25" y1="8" x2="96" y2="56" gradientUnits="userSpaceOnUse">
@@ -1582,6 +1603,16 @@
               <div class="range-wrap">
                 <input class="range-input" type="range" min="65" max="145" step="5" id="rng-clock-scale" />
                 <span class="range-val" id="val-clock-scale">100%</span>
+              </div>
+            </div>
+            <div class="row row-col">
+              <div class="row-info">
+                <div class="row-label">Персонаж MopsX</div>
+                <div class="row-desc">Выберите стиль мопсика: фирменный как на иконке приложения или пушистый</div>
+              </div>
+              <div class="seg" id="nt-mascot-style-seg">
+                <button data-mstyle="icon">Как на иконке</button>
+                <button data-mstyle="plush">Пушистый мопс</button>
               </div>
             </div>
             <div class="row">
@@ -2312,6 +2343,7 @@
         customAutoC: "",
         clockScale: 100,
         mascotScale: 100,
+        mascotStyle: "icon",
         showSeconds: false,
         clock24h: true,
         showGreeting: true,
@@ -2389,6 +2421,7 @@
       let ntLayout = loadNtLayout();
 
       function applySettingsVisuals() {
+        document.documentElement.setAttribute("data-mascot", ntLayout.mascotStyle === "plush" ? "plush" : "icon");
         document.documentElement.classList.toggle("liquid-glass", !!ntLayout.liquidGlass);
         const st = document.documentElement.style;
         let customBg = "";
@@ -2427,6 +2460,9 @@
         });
         document.querySelectorAll("#nt-grad-mode-seg button").forEach((b) => {
           b.classList.toggle("active", b.dataset.gmode === (ntLayout.iconGradMode || "auto"));
+        });
+        document.querySelectorAll("#nt-mascot-style-seg button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.mstyle === (ntLayout.mascotStyle === "plush" ? "plush" : "icon"));
         });
         const curLight = typeof ntLayout.bgLight === "number" ? ntLayout.bgLight : Math.max(30, 100 - (ntLayout.bgDim ?? 0));
         $("rng-bg-light").value = String(curLight);
@@ -2550,6 +2586,13 @@
         ntLayout.showDock = true;
         renderNtControls();
         commitNtLayout("Стиль панели ссылок обновлён");
+      });
+      $("nt-mascot-style-seg")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        ntLayout.mascotStyle = btn.dataset.mstyle === "plush" ? "plush" : "icon";
+        renderNtControls();
+        commitNtLayout(`Персонаж: ${btn.textContent}`);
       });
 
       NT_COORD_MAP.forEach(([objKey, idKey]) => {

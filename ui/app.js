@@ -195,6 +195,7 @@
     customAutoC: "",
     clockScale: 100,
     mascotScale: 100,
+    mascotStyle: "icon",
     showSeconds: false,
     clock24h: true,
     showGreeting: true,
@@ -258,6 +259,7 @@
       st.removeProperty("--icon-c");
       st.removeProperty("--icon-glow");
     }
+    document.documentElement.setAttribute("data-mascot", nt.mascotStyle === "plush" ? "plush" : "icon");
     document.documentElement.classList.toggle("liquid-glass", !!nt.liquidGlass);
     document.documentElement.classList.toggle("quiet-ui", !!nt.quietUi);
   }
@@ -1688,7 +1690,22 @@
 
         const gradCard = document.createElement("div");
         gradCard.className = "setting-card";
-        gradCard.innerHTML = `<div class="setting-label">Градиент значка MopsX</div>`;
+        gradCard.innerHTML = `<div class="setting-label">Персонаж MopsX и значок</div>`;
+        const mStyleRow = document.createElement("div");
+        mStyleRow.className = "seg-row";
+        [["icon", "Как на иконке"], ["plush", "Пушистый мопс"]].forEach(([msid, mslbl]) => {
+          const mb = document.createElement("button");
+          mb.type = "button";
+          mb.className = "seg-btn" + ((nt.mascotStyle === "plush" ? "plush" : "icon") === msid ? " active" : "");
+          mb.textContent = mslbl;
+          mb.addEventListener("click", () => {
+            nt = loadQuickNt(); nt.mascotStyle = msid;
+            saveQuickNt(`Персонаж: ${mslbl}`);
+            renderPanel();
+          });
+          mStyleRow.appendChild(mb);
+        });
+        gradCard.appendChild(mStyleRow);
         const modeRow = document.createElement("div");
         modeRow.className = "seg-row";
         [["auto", "Авто к обоям"], ["custom", "Свой градиент"]].forEach(([gid, glbl]) => {
@@ -1709,7 +1726,7 @@
         gRow.className = "grad-row";
         const pugPrev = document.createElement("div");
         pugPrev.className = "pug-mini-preview";
-        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsPugG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><linearGradient id="qsPugDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#171923" stop-opacity="0.72"/><stop offset="100%" stop-color="#090b10" stop-opacity="0.92"/></linearGradient></defs><path d="M25 27C15 21 8 27 7 41C6 53 12 61 18 59C22 57 24 48 25 36Z" fill="url(#qsPugG)"/><path d="M24 29C17 24 11 29 10 41C9.5 50 13 56 17 55C20 53 22 45 24 36Z" fill="url(#qsPugDark)" opacity="0.7"/><path d="M75 27C85 21 92 27 93 41C94 53 88 61 82 59C78 57 76 48 75 36Z" fill="url(#qsPugG)"/><path d="M76 29C83 24 89 29 90 41C90.5 50 87 56 83 55C80 53 78 45 76 36Z" fill="url(#qsPugDark)" opacity="0.7"/><path d="M24 33C27 21 37 16 50 16C63 16 73 21 76 33C81 44 83 58 77 69C72 79 62 84 50 84C38 84 28 79 23 69C17 58 19 44 24 33Z" fill="url(#qsPugG)"/><ellipse cx="50" cy="63" rx="19" ry="13.5" fill="url(#qsPugDark)" opacity="0.62"/><circle cx="34.5" cy="47.5" r="7.5" fill="#0b0d14"/><circle cx="32.2" cy="45" r="2.5" fill="#fff"/><circle cx="65.5" cy="47.5" r="7.5" fill="#0b0d14"/><circle cx="63.2" cy="45" r="2.5" fill="#fff"/><path d="M43.5 56.5C43.5 53.5 46.8 52 50 52C53.2 52 56.5 53.5 56.5 56.5C56.5 59.8 53 62.6 50 62.6C47 62.6 43.5 59.8 43.5 56.5Z" fill="#07090f"/><path d="M47 68.2C47 71.8 48.3 74.2 50 74.2C51.7 74.2 53 71.8 53 68.2Z" fill="#fb7185"/><path d="M50 62.6V67.5M42 66.2C44.5 70 48 70 50 67.5C52 70 55.5 70 58 66.2" stroke="#07090f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsIconG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><mask id="qsIconM"><rect width="100" height="100" fill="#fff"/><ellipse cx="36.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/><ellipse cx="63.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/></mask></defs><path d="M25 26C14 27 8 36 8 51C8 60 14 65 21 60L25 39Z" fill="url(#qsIconG)" fill-opacity="0.88"/><path d="M75 26C86 27 92 36 92 51C92 60 86 65 79 60L75 39Z" fill="url(#qsIconG)" fill-opacity="0.88"/><path mask="url(#qsIconM)" d="M23 30C25 20 35 16 50 16C65 16 75 20 77 30C80 42 80 57 76 68C71 78 61 83 50 83C39 83 29 78 24 68C20 57 20 42 23 30Z" fill="url(#qsIconG)"/></svg>`;
         const pair = document.createElement("div");
         pair.className = "color-pick-pair";
         const colA = (nt.iconColorA || "#ff7b54").toUpperCase();
