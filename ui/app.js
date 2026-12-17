@@ -1648,15 +1648,14 @@
         liveGrid.className = "engine-chip-grid";
         const curLiveSt = (nt.liveWall === false) ? "off" : (nt.liveStyle || "auto");
         [
-          ["auto", "Авто к теме"],
-          ["aurora", "Сияние"],
-          ["particles", "Светлячки"],
-          ["petals", "Лепестки"],
-          ["snow", "Снегопад"],
-          ["stars", "Звёзды"],
-          ["cyber", "Кибер-поток"],
-          ["embers", "Искры"],
-          ["drift", "Дыхание"],
+          ["auto", "Авто к фото"],
+          ["wind", "Лес и ветер"],
+          ["aurora", "Сияние и туман"],
+          ["water", "Вода и облака"],
+          ["heat", "Жар и дым"],
+          ["cyber", "Кибер-дождь"],
+          ["snow", "Снег и вьюга"],
+          ["parallax", "3D Параллакс"],
           ["off", "Статичные"]
         ].forEach(([lid, llbl]) => {
           const lb = document.createElement("button");

@@ -71,8 +71,9 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 1;
+      z-index: 0;
       pointer-events: none;
+      filter: blur(var(--bg-blur, 0px)) saturate(1.12);
       transition: opacity 280ms ease;
     }
     html.nt-hidden * { animation-play-state: paused !important; }
@@ -2931,237 +2932,335 @@
       if (st !== "auto") return st;
       let hasCustom = false;
       try { hasCustom = !!localStorage.getItem("mopsx_custom_bg_v1"); } catch {}
-      if (hasCustom) return "particles";
+      if (hasCustom) return "wind";
       const th = document.documentElement.getAttribute("data-theme") || "sunset";
       const autoMap = {
-        sunset: "particles",
-        obsidian: "stars",
-        nord: "snow",
-        emerald: "particles",
+        sunset: "water",
+        obsidian: "aurora",
+        nord: "aurora",
+        emerald: "wind",
         snow: "snow",
         cyberpunk: "cyber",
-        sakura: "petals",
+        sakura: "wind",
         aurora: "aurora",
-        crimson: "embers",
-        desert: "embers"
+        crimson: "heat",
+        desert: "heat"
       };
-      return autoMap[th] || "particles";
+      return autoMap[th] || "wind";
     }
 
+    const MODE_IDS = {
+      off: 0,
+      wind: 1,
+      aurora: 2,
+      water: 3,
+      heat: 4,
+      cyber: 5,
+      snow: 6,
+      parallax: 7,
+      particles: 1,
+      petals: 1,
+      embers: 4,
+      stars: 2,
+      drift: 7
+    };
+
     const liveCanvas = document.getElementById("live-bg-canvas");
-    const liveCtx = liveCanvas ? liveCanvas.getContext("2d", { alpha: true }) : null;
+    let liveGl = null;
+    let liveProg = null;
+    let liveTex = null;
+    let liveTexUrl = "";
+    let liveTexSize = [1920, 1080];
+    let liveTexReady = false;
+    let liveLocs = null;
     let liveRafId = 0;
     let liveLastMs = 0;
     let liveActiveMode = "off";
-    let liveItems = [];
-    let livePhase = 0;
-    let liveMeteor = null;
+    let liveTime = 0;
+    let liveMouse = [0.5, 0.5];
+    let liveSmoothMouse = [0.5, 0.5];
 
-    function readLiveColors() {
-      const cs = getComputedStyle(document.documentElement);
-      const a = (cs.getPropertyValue("--icon-a") || "#ff7b54").trim();
-      const b = (cs.getPropertyValue("--icon-b") || a).trim();
-      const c = (cs.getPropertyValue("--icon-c") || "#ffd166").trim();
-      return [a, b, c];
+    window.addEventListener("mousemove", (e) => {
+      liveMouse[0] = e.clientX / Math.max(1, window.innerWidth);
+      liveMouse[1] = e.clientY / Math.max(1, window.innerHeight);
+    }, { passive: true });
+
+    function initLiveWebGL() {
+      if (!liveCanvas || liveGl) return !!liveGl;
+      const gl = liveCanvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
+      if (!gl) return false;
+      const vsSrc = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+          v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+      const fsSrc = `
+        precision mediump float;
+        varying vec2 v_uv;
+        uniform sampler2D u_tex;
+        uniform vec2 u_res;
+        uniform vec2 u_texSize;
+        uniform float u_time;
+        uniform float u_power;
+        uniform float u_bright;
+        uniform int u_mode;
+        uniform vec2 u_mouse;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.03 + vec2(17.1, 9.7);
+            a *= 0.5;
+          }
+          return v;
+        }
+        vec2 coverUv(vec2 uv) {
+          float sa = u_texSize.x / max(1.0, u_texSize.y);
+          float da = u_res.x / max(1.0, u_res.y);
+          vec2 sc = (da > sa) ? vec2(1.0, sa / da) : vec2(da / sa, 1.0);
+          return (uv - 0.5) * sc + 0.5;
+        }
+        vec2 safeUv(vec2 uv) {
+          return clamp(coverUv(uv), vec2(0.0025), vec2(0.9975));
+        }
+
+        void main() {
+          vec2 uv = v_uv;
+          float t = u_time;
+          float pw = u_power;
+          vec3 orig = texture2D(u_tex, safeUv(uv)).rgb;
+          float luma = dot(orig, vec3(0.299, 0.587, 0.114));
+          float mxC = max(orig.r, max(orig.g, orig.b));
+          float mnC = min(orig.r, min(orig.g, orig.b));
+          float sat = (mxC - mnC) / max(0.001, mxC);
+          vec2 par = (u_mouse - 0.5) * 0.008 * pw * (0.3 + 0.7 * uv.y);
+
+          vec3 col = orig;
+
+          if (u_mode == 1) {
+            // Wind through trees/foliage + drifting valley mist
+            float foliage = clamp((orig.g - max(orig.r, orig.b) * 0.74) * 3.8, 0.0, 1.0);
+            float blossom = clamp((orig.r - orig.b * 0.78) * 2.6 * smoothstep(0.32, 0.85, orig.r), 0.0, 1.0);
+            float treeMask = max(foliage, blossom) * smoothstep(0.08, 0.92, uv.y);
+            float gust = fbm(vec2(uv.x * 4.2 - t * 0.42, uv.y * 2.8 + t * 0.16)) - 0.48;
+            float micro = sin(uv.y * 24.0 + uv.x * 9.0 - t * 2.2) * 0.0025;
+            vec2 disp = vec2(gust * 0.015 + micro, gust * 0.004) * treeMask * pw + par;
+            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
+
+            float mistZone = smoothstep(0.15, 0.55, uv.y) * (1.0 - smoothstep(0.68, 0.98, uv.y));
+            float mist1 = fbm(vec2(uv.x * 3.2 - t * 0.075, uv.y * 4.5 + sin(t * 0.12) * 0.25));
+            float mist2 = fbm(vec2(uv.x * 5.8 - t * 0.12 + 4.1, uv.y * 6.0));
+            float mistAmt = smoothstep(0.42, 0.84, mist1 * 0.65 + mist2 * 0.35) * (0.28 + 0.55 * (1.0 - sat)) * mistZone;
+            col = mix(col, vec3(0.84, 0.91, 0.89), clamp(mistAmt * 0.42 * pw, 0.0, 0.42));
+          } else if (u_mode == 2) {
+            // Flowing Aurora Borealis ribbons in sky + drifting mountain valley fog
+            float skyMask = 1.0 - smoothstep(0.48, 0.78, uv.y);
+            float auroraBright = smoothstep(0.24, 0.72, luma) * skyMask;
+            float wave1 = sin(uv.x * 4.5 - t * 0.55 + fbm(vec2(uv.x * 2.2 + t * 0.09, uv.y * 2.0)) * 4.0);
+            float wave2 = cos(uv.y * 7.5 + t * 0.38 + uv.x * 2.5);
+            vec2 disp = vec2(wave1 * 0.014, wave2 * 0.011) * (0.25 + 0.95 * auroraBright) * pw + par * (1.0 - 0.5 * skyMask);
+            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
+
+            float shimmer = fbm(vec2(uv.x * 3.6 - t * 0.18, uv.y * 4.8 + t * 0.08));
+            float curGlow = smoothstep(0.44, 0.86, shimmer) * auroraBright;
+            col += col * (curGlow * 0.42 * pw);
+
+            float fogZone = smoothstep(0.52, 0.78, uv.y) * (1.0 - smoothstep(0.86, 1.0, uv.y));
+            float fog = smoothstep(0.46, 0.84, fbm(vec2(uv.x * 3.0 - t * 0.065, uv.y * 5.2)));
+            col = mix(col, mix(col, vec3(0.76, 0.86, 0.92), 0.75), fog * fogZone * 0.36 * pw);
+          } else if (u_mode == 3) {
+            // Flowing sky clouds + realistic water ripple reflections
+            float waterMask = smoothstep(0.50, 0.64, uv.y);
+            float skyMask = 1.0 - waterMask;
+            float ripple = sin(uv.y * 52.0 - t * 2.6 + fbm(vec2(uv.x * 6.0, uv.y * 12.0 - t * 0.6)) * 5.0);
+            float cloudDrift = (fbm(vec2(uv.x * 2.8 - t * 0.055, uv.y * 3.2)) - 0.48) * 0.012;
+            vec2 disp = vec2(ripple * 0.008 * waterMask + cloudDrift * skyMask, ripple * 0.0022 * waterMask) * pw + par;
+            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
+            float glints = smoothstep(0.68, 0.95, luma) * waterMask * smoothstep(0.4, 0.9, ripple);
+            col += vec3(0.18, 0.14, 0.10) * glints * pw;
+          } else if (u_mode == 4) {
+            // Rising heat haze shimmer + drifting warm smoke/embers
+            float heatWave = sin(uv.y * 34.0 + t * 3.2 + uv.x * 10.0) * 0.004;
+            float smoke = fbm(vec2(uv.x * 3.5 + sin(t * 0.2) * 0.3, uv.y * 4.0 + t * 0.22));
+            vec2 disp = vec2(heatWave + (smoke - 0.5) * 0.010, -smoke * 0.006) * pw * smoothstep(0.15, 0.95, uv.y) + par;
+            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
+            float glowHot = smoothstep(0.45, 0.9, orig.r) * (0.5 + 0.5 * sin(t * 2.4 + smoke * 6.0));
+            col += vec3(0.20, 0.07, 0.02) * glowHot * 0.35 * pw;
+          } else if (u_mode == 5) {
+            // Cyberpunk neon pulse + vertical rain refraction streaks
+            float streak = fbm(vec2(uv.x * 48.0, uv.y * 4.5 - t * 2.6));
+            float rainDrop = smoothstep(0.70, 0.94, streak);
+            vec2 disp = vec2((streak - 0.5) * 0.004, rainDrop * 0.014) * pw + par;
+            vec3 rCol = texture2D(u_tex, safeUv(uv + disp + vec2(0.0018 * pw, 0.0))).rgb;
+            vec3 bCol = texture2D(u_tex, safeUv(uv + disp - vec2(0.0018 * pw, 0.0))).rgb;
+            col = vec3(rCol.r, texture2D(u_tex, safeUv(uv + disp)).g, bCol.b);
+            float neon = smoothstep(0.32, 0.78, sat) * smoothstep(0.36, 0.82, luma);
+            float pulse = 0.85 + 0.25 * sin(t * 3.1 + uv.x * 5.0);
+            col += col * (neon * (pulse - 0.8) * 0.55 * pw);
+          } else if (u_mode == 6) {
+            // Drifting icy blizzard mist across slopes + crisp snowfall layers
+            float slopeFog = fbm(vec2(uv.x * 3.6 - t * 0.22, uv.y * 4.8 + t * 0.07));
+            float coldDisp = (slopeFog - 0.48) * 0.008 * pw;
+            col = texture2D(u_tex, safeUv(uv + vec2(coldDisp, coldDisp * 0.3) + par)).rgb;
+            float snowMist = smoothstep(0.45, 0.88, slopeFog) * smoothstep(0.35, 0.95, uv.y);
+            col = mix(col, vec3(0.92, 0.96, 1.0), snowMist * 0.28 * pw);
+            float f1 = smoothstep(0.86, 0.98, noise(vec2(uv.x * 36.0 - t * 2.2 + sin(uv.y * 8.0 + t), uv.y * 24.0 - t * 3.6)));
+            float f2 = smoothstep(0.88, 0.99, noise(vec2(uv.x * 62.0 - t * 1.4, uv.y * 44.0 - t * 2.4)));
+            col += vec3(0.88, 0.94, 1.0) * (f1 * 0.55 + f2 * 0.4) * pw;
+          } else {
+            // Mode 7: 3D depth parallax & subtle breathing
+            float breathe = 1.0 - 0.015 * (0.5 + 0.5 * sin(t * 0.45)) * pw;
+            vec2 pUv = (uv - 0.5) * breathe + 0.5 + par * 1.5;
+            col = texture2D(u_tex, safeUv(pUv)).rgb;
+          }
+
+          col *= u_bright;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+      const compile = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+        return s;
+      };
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return false;
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const locPos = gl.getAttribLocation(prog, "a_pos");
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      liveGl = gl;
+      liveProg = prog;
+      liveTex = tex;
+      liveLocs = {
+        res: gl.getUniformLocation(prog, "u_res"),
+        texSize: gl.getUniformLocation(prog, "u_texSize"),
+        time: gl.getUniformLocation(prog, "u_time"),
+        power: gl.getUniformLocation(prog, "u_power"),
+        bright: gl.getUniformLocation(prog, "u_bright"),
+        mode: gl.getUniformLocation(prog, "u_mode"),
+        mouse: gl.getUniformLocation(prog, "u_mouse")
+      };
+      return true;
+    }
+
+    function ensureLiveTexture() {
+      let customBg = "";
+      try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
+      const curTh = document.documentElement.getAttribute("data-theme") || "sunset";
+      const wantUrl = customBg || THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.sunset;
+      if (wantUrl === liveTexUrl && liveTexReady) return;
+      liveTexUrl = wantUrl;
+      liveTexReady = false;
+      const img = new Image();
+      img.onload = () => {
+        if (!initLiveWebGL() || wantUrl !== liveTexUrl) return;
+        liveTexSize = [img.naturalWidth || 1920, img.naturalHeight || 1080];
+        liveGl.bindTexture(liveGl.TEXTURE_2D, liveTex);
+        liveGl.texImage2D(liveGl.TEXTURE_2D, 0, liveGl.RGBA, liveGl.RGBA, liveGl.UNSIGNED_BYTE, img);
+        liveTexReady = true;
+        if (liveCanvas && liveActiveMode !== "off") liveCanvas.style.opacity = "1";
+      };
+      img.src = wantUrl;
     }
 
     function sizeLiveCanvas() {
       if (!liveCanvas) return;
-      const w = Math.min(1280, Math.max(320, Math.round(window.innerWidth * 0.65)));
-      const h = Math.min(720, Math.max(200, Math.round(window.innerHeight * 0.65)));
+      const w = Math.min(1280, Math.max(480, Math.round(window.innerWidth * 0.72)));
+      const h = Math.min(720, Math.max(270, Math.round(window.innerHeight * 0.72)));
       if (liveCanvas.width !== w || liveCanvas.height !== h) {
         liveCanvas.width = w;
         liveCanvas.height = h;
       }
-    }
-
-    function seedLiveItems(mode) {
-      if (!liveCanvas) return;
-      const w = liveCanvas.width || 960;
-      const h = liveCanvas.height || 540;
-      const power = Math.max(0.3, Math.min(1.5, Number(ntLayout.livePower ?? 100) / 100));
-      const baseCount =
-        mode === "stars" ? 75 :
-        mode === "snow" ? 55 :
-        mode === "petals" ? 32 :
-        mode === "cyber" ? 42 :
-        mode === "embers" ? 45 :
-        mode === "particles" ? 38 : 0;
-      const count = Math.round(baseCount * power);
-      liveItems = [];
-      for (let i = 0; i < count; i++) {
-        liveItems.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          vx: (Math.random() - 0.5) * (mode === "snow" ? 0.5 : 0.35),
-          vy: mode === "snow" || mode === "petals" ? (0.45 + Math.random() * 1.1)
-            : mode === "embers" ? -(0.45 + Math.random() * 1.15)
-            : mode === "cyber" ? (1.8 + Math.random() * 3.2)
-            : (Math.random() - 0.5) * 0.45,
-          r: mode === "particles" ? (1.8 + Math.random() * 4.5)
-            : mode === "stars" ? (0.6 + Math.random() * 1.7)
-            : mode === "petals" ? (2.6 + Math.random() * 3.8)
-            : mode === "cyber" ? (12 + Math.random() * 26)
-            : (1.2 + Math.random() * 2.6),
-          a: 0.25 + Math.random() * 0.65,
-          ph: Math.random() * Math.PI * 2,
-          ci: i % 3
-        });
-      }
-      liveMeteor = null;
+      if (liveGl) liveGl.viewport(0, 0, liveCanvas.width, liveCanvas.height);
     }
 
     function drawLiveFrame(ts) {
       liveRafId = 0;
-      if (document.hidden || liveActiveMode === "off" || liveActiveMode === "drift" || !liveCtx || !liveCanvas) return;
+      if (document.hidden || liveActiveMode === "off" || !liveCanvas) return;
       liveRafId = requestAnimationFrame(drawLiveFrame);
-      if (ts - liveLastMs < 35) return; // ~28 fps cap for low GPU/CPU
+      if (ts - liveLastMs < 33) return; // ~30 fps cap
       const dt = Math.min(0.08, Math.max(0.016, (ts - (liveLastMs || ts)) / 1000));
       liveLastMs = ts;
-      livePhase += dt;
+      liveTime += dt;
+      liveSmoothMouse[0] += (liveMouse[0] - liveSmoothMouse[0]) * 0.08;
+      liveSmoothMouse[1] += (liveMouse[1] - liveSmoothMouse[1]) * 0.08;
 
-      const w = liveCanvas.width;
-      const h = liveCanvas.height;
+      if (!liveTexReady || !liveGl || !liveProg) return;
+      const modeInt = MODE_IDS[liveActiveMode] || 1;
       const power = Math.max(0.3, Math.min(1.5, Number(ntLayout.livePower ?? 100) / 100));
-      const cols = readLiveColors();
-      const th = document.documentElement.getAttribute("data-theme") || "sunset";
-      liveCtx.clearRect(0, 0, w, h);
+      const lightPct = typeof ntLayout.bgLight === "number"
+        ? Math.max(45, Math.min(145, ntLayout.bgLight))
+        : Math.max(30, 100 - Number(ntLayout.bgDim ?? 0));
 
-      if (liveActiveMode === "aurora") {
-        for (let band = 0; band < 3; band++) {
-          liveCtx.save();
-          liveCtx.globalAlpha = Math.min(0.5, 0.16 * power);
-          const g = liveCtx.createLinearGradient(0, h * (0.1 + band * 0.14), w, h * (0.55 + band * 0.12));
-          g.addColorStop(0, cols[band % 3]);
-          g.addColorStop(0.55, cols[(band + 1) % 3]);
-          g.addColorStop(1, "transparent");
-          liveCtx.fillStyle = g;
-          liveCtx.beginPath();
-          const baseY = h * (0.24 + band * 0.14);
-          liveCtx.moveTo(0, baseY);
-          for (let x = 0; x <= w; x += 60) {
-            const y = baseY + Math.sin(x * 0.0055 + livePhase * (0.45 + band * 0.18) + band * 2) * (34 + band * 12) * power;
-            liveCtx.lineTo(x, y);
-          }
-          liveCtx.lineTo(w, h);
-          liveCtx.lineTo(0, h);
-          liveCtx.closePath();
-          liveCtx.fill();
-          liveCtx.restore();
-        }
-        return;
-      }
-
-      for (const p of liveItems) {
-        p.ph += dt * 1.8;
-        if (liveActiveMode === "snow" || liveActiveMode === "petals") {
-          p.x += p.vx + Math.sin(p.ph) * 0.45;
-          p.y += p.vy * power;
-          if (p.y > h + 10) { p.y = -8; p.x = Math.random() * w; }
-          if (p.x > w + 10) p.x = -8;
-          if (p.x < -10) p.x = w + 8;
-        } else if (liveActiveMode === "embers") {
-          p.x += p.vx + Math.sin(p.ph * 1.4) * 0.4;
-          p.y += p.vy * power;
-          if (p.y < -10) { p.y = h + 8; p.x = Math.random() * w; }
-        } else if (liveActiveMode === "cyber") {
-          p.y += p.vy * power;
-          if (p.y > h + p.r) { p.y = -p.r; p.x = Math.random() * w; }
-        } else if (liveActiveMode === "stars") {
-          p.x += p.vx * 0.25;
-          if (p.x > w + 4) p.x = -4;
-          if (p.x < -4) p.x = w + 4;
-        } else {
-          p.x += p.vx + Math.cos(p.ph * 0.6) * 0.22;
-          p.y += p.vy + Math.sin(p.ph * 0.5) * 0.22;
-          if (p.x > w + 14) p.x = -12; else if (p.x < -14) p.x = w + 12;
-          if (p.y > h + 14) p.y = -12; else if (p.y < -14) p.y = h + 12;
-        }
-
-        const pulse = 0.55 + 0.45 * Math.sin(p.ph);
-        liveCtx.save();
-        if (liveActiveMode === "cyber") {
-          liveCtx.globalAlpha = Math.min(0.85, p.a * 0.55 * power);
-          liveCtx.strokeStyle = cols[p.ci];
-          liveCtx.lineWidth = 1.6;
-          liveCtx.beginPath();
-          liveCtx.moveTo(p.x, p.y);
-          liveCtx.lineTo(p.x, p.y - p.r);
-          liveCtx.stroke();
-        } else if (liveActiveMode === "petals") {
-          liveCtx.globalAlpha = Math.min(0.85, p.a * 0.72 * power);
-          liveCtx.translate(p.x, p.y);
-          liveCtx.rotate(p.ph * 0.7);
-          liveCtx.fillStyle = p.ci === 2 ? "#ffd6e7" : cols[p.ci];
-          liveCtx.beginPath();
-          liveCtx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
-          liveCtx.fill();
-        } else if (liveActiveMode === "snow") {
-          liveCtx.globalAlpha = Math.min(0.9, p.a * 0.72 * power);
-          liveCtx.fillStyle = th === "snow" ? cols[p.ci] : "#ffffff";
-          liveCtx.beginPath();
-          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          liveCtx.fill();
-        } else if (liveActiveMode === "stars") {
-          liveCtx.globalAlpha = Math.min(0.95, p.a * pulse * power);
-          liveCtx.fillStyle = p.ci === 0 ? "#ffffff" : cols[p.ci];
-          liveCtx.beginPath();
-          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          liveCtx.fill();
-        } else {
-          liveCtx.globalAlpha = Math.min(0.8, p.a * pulse * 0.58 * power);
-          liveCtx.fillStyle = cols[p.ci];
-          liveCtx.beginPath();
-          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          liveCtx.fill();
-        }
-        liveCtx.restore();
-      }
-
-      if (liveActiveMode === "stars") {
-        if (!liveMeteor && Math.random() < 0.015 * power) {
-          liveMeteor = { x: Math.random() * w * 0.7, y: Math.random() * h * 0.35, vx: 7.5, vy: 3.4, life: 1.0 };
-        }
-        if (liveMeteor) {
-          liveCtx.save();
-          liveCtx.globalAlpha = Math.max(0, liveMeteor.life * 0.8);
-          liveCtx.strokeStyle = cols[2] || "#ffffff";
-          liveCtx.lineWidth = 1.8;
-          liveCtx.beginPath();
-          liveCtx.moveTo(liveMeteor.x, liveMeteor.y);
-          liveCtx.lineTo(liveMeteor.x - liveMeteor.vx * 5, liveMeteor.y - liveMeteor.vy * 5);
-          liveCtx.stroke();
-          liveCtx.restore();
-          liveMeteor.x += liveMeteor.vx;
-          liveMeteor.y += liveMeteor.vy;
-          liveMeteor.life -= dt * 1.9;
-          if (liveMeteor.life <= 0) liveMeteor = null;
-        }
-      }
+      liveGl.useProgram(liveProg);
+      liveGl.uniform2f(liveLocs.res, liveCanvas.width, liveCanvas.height);
+      liveGl.uniform2f(liveLocs.texSize, liveTexSize[0], liveTexSize[1]);
+      liveGl.uniform1f(liveLocs.time, liveTime);
+      liveGl.uniform1f(liveLocs.power, power);
+      liveGl.uniform1f(liveLocs.bright, lightPct / 100);
+      liveGl.uniform1i(liveLocs.mode, modeInt);
+      liveGl.uniform2f(liveLocs.mouse, liveSmoothMouse[0], liveSmoothMouse[1]);
+      liveGl.drawArrays(liveGl.TRIANGLE_STRIP, 0, 4);
     }
 
     function syncLiveWallpaper() {
       const nextMode = resolveLiveMode();
-      bgPhoto.classList.toggle("is-drifting", nextMode === "drift");
-      if (nextMode === "off" || nextMode === "drift" || document.hidden) {
+      if (nextMode === "off" || document.hidden) {
         liveActiveMode = nextMode;
+        bgPhoto.classList.remove("is-drifting");
         if (liveRafId) { cancelAnimationFrame(liveRafId); liveRafId = 0; }
-        if (liveCanvas) {
-          liveCanvas.style.opacity = "0";
-          if (liveCtx && nextMode !== "drift") liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
-        }
+        if (liveCanvas) liveCanvas.style.opacity = "0";
         return;
       }
       sizeLiveCanvas();
-      const powerKey = `${nextMode}:${ntLayout.livePower ?? 100}`;
-      if (liveActiveMode !== nextMode || liveCanvas.dataset.powerKey !== powerKey) {
-        liveCanvas.dataset.powerKey = powerKey;
-        liveActiveMode = nextMode;
-        seedLiveItems(nextMode);
-      } else {
-        liveActiveMode = nextMode;
+      if (!initLiveWebGL()) {
+        // Fallback if WebGL unavailable
+        bgPhoto.classList.toggle("is-drifting", nextMode !== "off");
+        if (liveCanvas) liveCanvas.style.opacity = "0";
+        return;
       }
-      liveCanvas.style.opacity = "1";
+      bgPhoto.classList.remove("is-drifting");
+      liveActiveMode = nextMode;
+      ensureLiveTexture();
+      if (liveTexReady && liveCanvas) liveCanvas.style.opacity = "1";
       if (!liveRafId) {
         liveLastMs = 0;
         liveRafId = requestAnimationFrame(drawLiveFrame);
@@ -3169,10 +3268,7 @@
     }
 
     window.addEventListener("resize", () => {
-      if (liveActiveMode !== "off" && liveActiveMode !== "drift") {
-        sizeLiveCanvas();
-        seedLiveItems(liveActiveMode);
-      }
+      if (liveActiveMode !== "off") sizeLiveCanvas();
     }, { passive: true });
 
     renderDials();
