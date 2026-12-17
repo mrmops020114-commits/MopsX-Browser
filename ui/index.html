@@ -11,12 +11,31 @@
     <!-- Top Bar (Horizontal tabs + Window Controls) -->
     <header id="titlebar" class="titlebar">
       <div class="brand-slot" id="drag-brand" title="MopsX">
-        <img class="brand-pug" src="mascot-pug.png" alt="MopsX" />
-        <svg class="brand-ny-hat ny-hat" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-          <path d="M24 26C33 4 59 0 76 11C72 16 73 21 78 24L22 27Z" fill="#ef4444"/>
-          <rect x="20" y="21" width="60" height="10" rx="5" fill="#f8fafc"/>
-          <circle cx="79" cy="14" r="6.5" fill="#f8fafc"/>
-        </svg>
+        <div class="pug-rig">
+          <img class="brand-pug" src="mascot-pug.png" alt="MopsX" />
+          <svg class="brand-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="hdHatVelvet" x1="25" y1="8" x2="96" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff4d4d"/>
+                <stop offset="52%" stop-color="#dc2626"/>
+                <stop offset="100%" stop-color="#7f1d1d"/>
+              </linearGradient>
+              <linearGradient id="hdHatFur" x1="16" y1="48" x2="92" y2="74" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="65%" stop-color="#f1f5f9"/>
+                <stop offset="100%" stop-color="#cbd5e1"/>
+              </linearGradient>
+            </defs>
+            <g class="hat-sway">
+              <path d="M25 56C28 24 53 7 79 14C94 18 103 29 102 42C96 42 91 39 87 34C80 39 81 48 84 56Z" fill="url(#hdHatVelvet)"/>
+              <path d="M40 46C46 29 61 19 77 19" stroke="#fca5a5" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+              <path d="M62 49C65 37 74 30 84 31" stroke="#450a0a" stroke-opacity="0.34" stroke-width="3.2" stroke-linecap="round"/>
+              <circle cx="101" cy="43" r="10.5" fill="url(#hdHatFur)"/>
+              <circle cx="98" cy="40" r="3.5" fill="#fff" opacity="0.8"/>
+            </g>
+            <path d="M18 59C18 53 23 49 29 50C35 46 44 47 51 49C58 46 68 47 75 50C81 49 87 53 87 59C87 65 81 69 75 68C66 71 42 71 29 68C23 69 18 65 18 59Z" fill="url(#hdHatFur)"/>
+          </svg>
+        </div>
       </div>
 
       <button id="btn-toggle-layout" class="icon-btn" title="Вертикальные / горизонтальные вкладки (Ctrl+Shift+S)">

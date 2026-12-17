@@ -269,27 +269,27 @@ html[data-theme="desert"] {
 
 html[data-theme="newyear"] {
   --wallpaper: url("wallpapers/newyear.jpg");
-  --chrome-overlay: rgba(6, 18, 24, 0.16);
-  --bg-0: #061117;
-  --bg-1: rgba(8, 22, 30, 0.56);
-  --bg-2: rgba(12, 32, 42, 0.74);
-  --bg-hover: rgba(186, 230, 253, 0.14);
-  --bg-active: rgba(56, 189, 248, 0.26);
-  --border: rgba(186, 230, 253, 0.18);
-  --border-strong: rgba(125, 211, 252, 0.72);
-  --text-0: #f2faff;
-  --text-1: #cce9f8;
-  --text-2: #8ec3dc;
-  --accent: #38bdf8;
-  --accent-2: #fbbf24;
-  --icon-a: #7dd3fc;
-  --icon-b: #fbbf24;
-  --icon-c: #38bdf8;
-  --icon-core: #fef08a;
-  --icon-glow: rgba(125, 211, 252, 0.58);
+  --chrome-overlay: rgba(20, 14, 10, 0.14);
+  --bg-0: #16110e;
+  --bg-1: rgba(28, 21, 16, 0.56);
+  --bg-2: rgba(42, 31, 24, 0.76);
+  --bg-hover: rgba(254, 240, 214, 0.14);
+  --bg-active: rgba(245, 158, 11, 0.26);
+  --border: rgba(254, 232, 198, 0.18);
+  --border-strong: rgba(251, 191, 36, 0.74);
+  --text-0: #fffbf5;
+  --text-1: #f5e6d3;
+  --text-2: #ccb295;
+  --accent: #f59e0b;
+  --accent-2: #ef4444;
+  --icon-a: #fbbf24;
+  --icon-b: #f97316;
+  --icon-c: #fde047;
+  --icon-core: #fffbeb;
+  --icon-glow: rgba(251, 191, 36, 0.56);
   --shield: #4ade80;
   --danger: #fb7185;
-  --shadow: 0 18px 46px rgba(2, 10, 16, 0.58);
+  --shadow: 0 18px 46px rgba(12, 8, 5, 0.6);
 }
 
 .ny-hat {
@@ -492,28 +492,81 @@ svg {
 }
 .brand-slot:hover { background: var(--bg-hover); }
 
+.pug-rig {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center 82%;
+  animation: pugIdleBreathe 4.2s ease-in-out infinite;
+  transition: filter 260ms ease;
+}
 .brand-pug {
   width: 28px;
   height: 28px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.48)) drop-shadow(0 0 8px var(--icon-glow));
-  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1), filter 260ms ease;
-}
-.brand-slot:hover .brand-pug {
-  transform: scale(1.16) rotate(-7deg);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px var(--icon-glow));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52)) drop-shadow(0 0 8px var(--icon-glow));
 }
 .brand-ny-hat {
   position: absolute;
-  top: -6px;
-  left: 50%;
-  width: 22px;
-  height: 22px;
-  transform: translateX(-50%) rotate(-8deg);
-  transition: transform 320ms cubic-bezier(0.22, 1.38, 0.36, 1), opacity 250ms ease;
+  top: -10px;
+  left: 52%;
+  width: 25px;
+  height: 17px;
+  transform: translateX(-50%) rotate(-5deg);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.52));
 }
-.brand-slot:hover .brand-ny-hat {
-  transform: translateX(-50%) scale(1.12) rotate(-14deg);
+.hat-sway {
+  transform-origin: 54px 56px;
+}
+.brand-slot:hover .pug-rig {
+  animation: pugHoverJump 620ms cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+.brand-slot:hover .brand-pug {
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 14px var(--icon-glow));
+}
+.brand-slot:hover .hat-sway {
+  animation: hatBounce 680ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.brand-slot.is-booped .pug-rig {
+  animation: pugBoopPop 520ms cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+@keyframes pugIdleBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-1px) scale(0.988, 1.024); }
+}
+@keyframes pugHoverJump {
+  0% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+  18% { transform: translateY(2px) scale(1.12, 0.88) rotate(-4deg); }
+  48% { transform: translateY(-6px) scale(0.96, 1.1) rotate(8deg); }
+  74% { transform: translateY(-2px) scale(1.06, 0.98) rotate(-5deg); }
+  100% { transform: translateY(-2px) scale(1.08, 1.08) rotate(-3deg); }
+}
+@keyframes pugBoopPop {
+  0% { transform: scale(1, 1); }
+  22% { transform: translateY(3px) scale(1.22, 0.78) rotate(3deg); }
+  55% { transform: translateY(-8px) scale(0.92, 1.14) rotate(-9deg); }
+  80% { transform: translateY(1px) scale(1.05, 0.95) rotate(4deg); }
+  100% { transform: translateY(0) scale(1, 1) rotate(0deg); }
+}
+@keyframes hatBounce {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-16deg) translateY(-2px); }
+  65% { transform: rotate(10deg); }
+}
+.pug-spark {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--icon-a);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  animation: pugSparkFly 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes pugSparkFly {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% + var(--sy, -26px))) scale(1.2) rotate(var(--sr, 18deg)); }
 }
 
 /* Polished Discord Clyde-style Mops mascot with playful blink + ear flop */

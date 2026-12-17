@@ -2961,8 +2961,29 @@
       window.addEventListener("mousemove", onMv);
       window.addEventListener("mouseup", onUp);
     });
-    dragBrand.addEventListener("click", () => {
+    dragBrand.addEventListener("click", (ev) => {
       if (brandDragged) return;
+      dragBrand.classList.remove("is-booped");
+      void dragBrand.offsetWidth;
+      dragBrand.classList.add("is-booped");
+      clearTimeout(dragBrand._boopT);
+      dragBrand._boopT = setTimeout(() => dragBrand.classList.remove("is-booped"), 540);
+      const r = dragBrand.getBoundingClientRect();
+      const glyphs = ["✦", "★", "♥", "✧"];
+      for (let i = 0; i < 4; i++) {
+        const sp = document.createElement("span");
+        sp.className = "pug-spark";
+        sp.textContent = glyphs[(brandClicks + i) % glyphs.length];
+        sp.style.left = `${ev.clientX || (r.left + r.width * 0.5)}px`;
+        sp.style.top = `${ev.clientY || (r.top + r.height * 0.5)}px`;
+        const ang = (-135 + i * 70 + (Math.random() - 0.5) * 26) * (Math.PI / 180);
+        const dist = 22 + Math.random() * 18;
+        sp.style.setProperty("--sx", `${(Math.cos(ang) * dist).toFixed(1)}px`);
+        sp.style.setProperty("--sy", `${(Math.sin(ang) * dist).toFixed(1)}px`);
+        sp.style.setProperty("--sr", `${Math.round((Math.random() - 0.5) * 44)}deg`);
+        document.body.appendChild(sp);
+        setTimeout(() => sp.remove(), 700);
+      }
       brandClicks++;
       clearTimeout(brandTimer);
       brandTimer = setTimeout(() => { brandClicks = 0; }, 1600);
