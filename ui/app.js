@@ -267,6 +267,7 @@
     document.documentElement.setAttribute("data-theme", theme);
     try { localStorage.setItem("mopsx_theme_cache", theme); } catch {}
     applyCustomVisuals();
+    if (typeof syncGlobalSnow === "function") syncGlobalSnow();
     if (!silent) send({ action: "set_theme", theme });
   }
 
@@ -1259,11 +1260,45 @@
         wrap.innerHTML = `<span class="setting-title">${label}</span><div class="mini-range-row"><input type="range" min="${min}" max="${max}" value="${val}" /><span class="mini-range-val">${val}${unit}</span></div>`;
         const inp = wrap.querySelector("input");
         const valSpan = wrap.querySelector(".mini-range-val");
-        inp.addEventListener("input", () => {
-          const n = Number(inp.value);
-          valSpan.textContent = `${n}${unit}`;
-          onInput(n);
+        const syncPct = (v) => {
+          const pct = ((Number(v) - min) / Math.max(1e-6, max - min)) * 100;
+          inp.style.setProperty("--pct", `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
+        };
+        const commitVal = (n) => {
+          const clamped = Math.min(max, Math.max(min, Math.round(n)));
+          if (Number(inp.value) !== clamped) inp.value = String(clamped);
+          syncPct(clamped);
+          valSpan.textContent = `${clamped}${unit}`;
+          onInput(clamped);
+        };
+        syncPct(val);
+        inp.addEventListener("input", () => commitVal(Number(inp.value)));
+        const applyPointer = (e) => {
+          const rect = inp.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const pad = 8;
+          const ratio = Math.min(1, Math.max(0, (e.clientX - (rect.left + pad)) / Math.max(1, rect.width - pad * 2)));
+          commitVal(min + ratio * (max - min));
+        };
+        let dragging = false;
+        inp.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          dragging = true;
+          try { inp.setPointerCapture(e.pointerId); } catch {}
+          applyPointer(e);
+          e.preventDefault();
         });
+        inp.addEventListener("pointermove", (e) => {
+          if (!dragging) return;
+          applyPointer(e);
+        });
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { inp.releasePointerCapture(e.pointerId); } catch {}
+        };
+        inp.addEventListener("pointerup", endDrag);
+        inp.addEventListener("pointercancel", endDrag);
         return wrap;
       };
 
@@ -1290,7 +1325,8 @@
         { id: "sakura", name: "Sakura Dusk", img: "wallpapers/sakura.jpg" },
         { id: "aurora", name: "Arctic Aurora", img: "wallpapers/aurora.jpg" },
         { id: "crimson", name: "Crimson Noir", img: "wallpapers/crimson.jpg" },
-        { id: "desert", name: "Golden Dunes", img: "wallpapers/desert.jpg" }
+        { id: "desert", name: "Golden Dunes", img: "wallpapers/desert.jpg" },
+        { id: "newyear", name: "Новогодняя", img: "wallpapers/newyear.jpg" }
       ];
 
       if (state.quickView !== "main") {
@@ -1632,46 +1668,14 @@
         themeCard.appendChild(makeRangeRow("Размытие обоев", nt.bgBlur ?? 0, 0, 16, " px", (v) => {
           nt = loadQuickNt(); nt.bgBlur = v; saveQuickNt();
         }));
-        themeCard.appendChild(makeToggleRow("Живые обои", "Анимация под любую тему и свои фото", nt.liveWall !== false && nt.liveStyle !== "off", () => {
+        themeCard.appendChild(makeToggleRow("Живые обои", "Анимация автоматически подбирается к обоям", nt.liveWall !== false && nt.liveStyle !== "off", () => {
           nt = loadQuickNt();
           const currentlyOn = (nt.liveWall !== false && nt.liveStyle !== "off");
           nt.liveWall = !currentlyOn;
-          if (nt.liveWall && nt.liveStyle === "off") nt.liveStyle = "auto";
+          nt.liveStyle = "auto";
           saveQuickNt(nt.liveWall ? "Живые обои включены" : "Живые обои выключены");
           renderPanel();
         }));
-        const liveLbl = document.createElement("div");
-        liveLbl.className = "setting-desc";
-        liveLbl.textContent = "Эффект живых обоев";
-        themeCard.appendChild(liveLbl);
-        const liveGrid = document.createElement("div");
-        liveGrid.className = "engine-chip-grid";
-        const curLiveSt = (nt.liveWall === false) ? "off" : (nt.liveStyle || "auto");
-        [
-          ["auto", "Авто к фото"],
-          ["wind", "Лес и ветер"],
-          ["aurora", "Сияние и туман"],
-          ["water", "Вода и облака"],
-          ["heat", "Жар и дым"],
-          ["cyber", "Кибер-дождь"],
-          ["snow", "Снег и вьюга"],
-          ["parallax", "3D Параллакс"],
-          ["off", "Статичные"]
-        ].forEach(([lid, llbl]) => {
-          const lb = document.createElement("button");
-          lb.type = "button";
-          lb.className = "engine-chip-btn" + (curLiveSt === lid ? " active" : "");
-          lb.textContent = llbl;
-          lb.addEventListener("click", () => {
-            nt = loadQuickNt();
-            nt.liveStyle = lid;
-            nt.liveWall = (lid !== "off");
-            saveQuickNt(`Живые обои: ${llbl}`);
-            renderPanel();
-          });
-          liveGrid.appendChild(lb);
-        });
-        themeCard.appendChild(liveGrid);
         themeCard.appendChild(makeRangeRow("Сила живых обоев", nt.livePower ?? 100, 30, 150, "%", (v) => {
           nt = loadQuickNt(); nt.livePower = v; saveQuickNt();
         }));
@@ -1705,7 +1709,7 @@
         gRow.className = "grad-row";
         const pugPrev = document.createElement("div");
         pugPrev.className = "pug-mini-preview";
-        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsPugG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><mask id="qsPugM"><rect width="100" height="100" fill="#fff"/><ellipse cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/><ellipse cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/></mask></defs><path d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#qsPugG)"/><path d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#qsPugG)"/><path mask="url(#qsPugM)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#qsPugG)"/></svg>`;
+        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsPugG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><linearGradient id="qsPugDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#171923" stop-opacity="0.72"/><stop offset="100%" stop-color="#090b10" stop-opacity="0.92"/></linearGradient></defs><path d="M25 27C15 21 8 27 7 41C6 53 12 61 18 59C22 57 24 48 25 36Z" fill="url(#qsPugG)"/><path d="M24 29C17 24 11 29 10 41C9.5 50 13 56 17 55C20 53 22 45 24 36Z" fill="url(#qsPugDark)" opacity="0.7"/><path d="M75 27C85 21 92 27 93 41C94 53 88 61 82 59C78 57 76 48 75 36Z" fill="url(#qsPugG)"/><path d="M76 29C83 24 89 29 90 41C90.5 50 87 56 83 55C80 53 78 45 76 36Z" fill="url(#qsPugDark)" opacity="0.7"/><path d="M24 33C27 21 37 16 50 16C63 16 73 21 76 33C81 44 83 58 77 69C72 79 62 84 50 84C38 84 28 79 23 69C17 58 19 44 24 33Z" fill="url(#qsPugG)"/><path d="M36 27C44 23.5 56 23.5 64 27" stroke="#0d111a" stroke-opacity="0.34" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="50" cy="63" rx="19" ry="13.5" fill="url(#qsPugDark)" opacity="0.62"/><circle cx="34.5" cy="47.5" r="7.5" fill="#0b0d14"/><circle cx="32.2" cy="45" r="2.5" fill="#fff"/><circle cx="65.5" cy="47.5" r="7.5" fill="#0b0d14"/><circle cx="63.2" cy="45" r="2.5" fill="#fff"/><path d="M43.5 56.5C43.5 53.5 46.8 52 50 52C53.2 52 56.5 53.5 56.5 56.5C56.5 59.8 53 62.6 50 62.6C47 62.6 43.5 59.8 43.5 56.5Z" fill="#07090f"/><path d="M47 68.2C47 71.8 48.3 74.2 50 74.2C51.7 74.2 53 71.8 53 68.2Z" fill="#fb7185"/><path d="M50 62.6V67.5M42 66.2C44.5 70 48 70 50 67.5C52 70 55.5 70 58 66.2" stroke="#07090f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><g class="ny-hat"><path d="M27 25C32 9 49 3 66 8L74 23Z" fill="#dc2626"/><path d="M65 8C73 10 80 16 82 22" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/><circle cx="83" cy="23" r="5" fill="#f8fafc"/><rect x="23" y="21" width="54" height="8" rx="4" fill="#f8fafc"/></g></svg>`;
         const pair = document.createElement("div");
         pair.className = "color-pick-pair";
         const colA = (nt.iconColorA || "#ff7b54").toUpperCase();
@@ -2179,8 +2183,8 @@
         chkBtn.type = "button"; chkBtn.className = "panel-btn"; chkBtn.textContent = "Проверить";
         chkBtn.addEventListener("click", async () => {
           chkBtn.disabled = true; chkBtn.textContent = "Проверка...";
+          send({ action: "update_check_now" });
           await loadAnalyticsAndReleases(true);
-          if (state.updateUrl) send({ action: "update_check_now" });
           showToast("Статус обновлений обновлён");
         });
         const dlBtn = document.createElement("button");
@@ -2199,28 +2203,8 @@
           progWrap.classList.remove("hidden");
           send({ action: "update_download", url: targetUrl });
         });
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "button"; saveBtn.className = "panel-btn"; saveBtn.textContent = "Скачать .exe в Загрузки";
-        saveBtn.addEventListener("click", () => {
-          const targetUrl = (latest && latest.dlUrl) || SHARE_SETUP_URL;
-          const a = document.createElement("a");
-          a.href = targetUrl;
-          a.download = "MopsX_Setup.exe";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          showToast("Загружаю MopsX_Setup.exe...");
-        });
-        const relPageBtn = document.createElement("button");
-        relPageBtn.type = "button"; relPageBtn.className = "panel-btn"; relPageBtn.textContent = "Открыть GitHub";
-        relPageBtn.addEventListener("click", () => {
-          togglePanel("settings");
-          send({ action: "tab_new", url: (latest && latest.htmlUrl) || `https://github.com/${GH_REPO}/releases` });
-        });
         actGrid.appendChild(chkBtn);
         actGrid.appendChild(dlBtn);
-        actGrid.appendChild(saveBtn);
-        actGrid.appendChild(relPageBtn);
         updCard.appendChild(actGrid);
         panelBody.appendChild(updCard);
       } else {
@@ -2910,6 +2894,30 @@
     send({ action: "dismiss_default_prompt" });
     hideDefaultBanner();
   });
+
+  // Top in-app live update banner handlers
+  const updBanner = $("update-banner");
+  const hideUpdateBanner = () => {
+    if (updBanner) {
+      updBanner.classList.add("hidden");
+      requestAnimationFrame(reportLayout);
+    }
+  };
+  $("btn-upd-install")?.addEventListener("click", () => {
+    const btn = $("btn-upd-install");
+    const later = $("btn-upd-later");
+    if (btn) { btn.disabled = true; btn.textContent = "Скачивание..."; }
+    if (later) later.disabled = true;
+    $("upd-b-prog-wrap")?.classList.remove("hidden");
+    requestAnimationFrame(reportLayout);
+    send({ action: "update_download", url: state.updateUrlDl || "" });
+  });
+  const dismissUpdateBanner = () => {
+    hideUpdateBanner();
+    send({ action: "update_dismiss", releaseId: state.updateReleaseId || "" });
+  };
+  $("btn-upd-later")?.addEventListener("click", dismissUpdateBanner);
+  $("btn-upd-close")?.addEventListener("click", dismissUpdateBanner);
   $("btn-panel-close").addEventListener("click", () => {
     state.openPanel = null;
     sidePanel.classList.add("hidden");
@@ -3355,30 +3363,41 @@
           }
           break;
 
-        case "update_available":
-          state.updateOpen = true;
+        case "update_available": {
+          state.updateOpen = false;
           state.updateReleaseId = msg.releaseId || msg.version || "";
-          if ($("upd-ver")) $("upd-ver").textContent = "v" + (msg.version || "new");
-          if ($("upd-title")) $("upd-title").textContent = msg.title || "Доступно обновление MopsX";
-          if ($("upd-notes")) $("upd-notes").textContent = msg.notes || "Вышла новая версия браузера MopsX.";
-          $("upd-prog-wrap")?.classList.add("hidden");
-          if ($("upd-prog-bar")) $("upd-prog-bar").style.width = "0%";
-          if ($("upd-prog-txt")) $("upd-prog-txt").textContent = "0%";
-          if ($("upd-install")) { $("upd-install").disabled = false; $("upd-install").textContent = "Обновить сейчас"; }
-          if ($("upd-later")) $("upd-later").disabled = false;
-          closeAllPopovers();
-          updateModal?.classList.remove("hidden");
-          requestAnimationFrame(reportPopover);
+          state.updateUrlDl = msg.url || "";
+          const verTag = msg.version ? ("v" + String(msg.version).replace(/^v/i, "")) : "";
+          const titleTxt = msg.title || (verTag ? `Доступно обновление MopsX ${verTag}` : "Доступно обновление MopsX");
+          const rawNotes = String(msg.notes || "").replace(/[#*`>\r]+/g, " ").replace(/\s+/g, " ").trim();
+          const notesTxt = rawNotes ? rawNotes.slice(0, 120) : "Установите прямо внутри браузера одним нажатием";
+          if ($("upd-b-title")) $("upd-b-title").textContent = titleTxt;
+          if ($("upd-b-notes")) $("upd-b-notes").textContent = notesTxt;
+          $("upd-b-prog-wrap")?.classList.add("hidden");
+          if ($("upd-b-bar")) $("upd-b-bar").style.width = "0%";
+          if ($("upd-b-pct")) $("upd-b-pct").textContent = "0%";
+          if ($("btn-upd-install")) { $("btn-upd-install").disabled = false; $("btn-upd-install").textContent = "Скачать и обновить"; }
+          if ($("btn-upd-later")) $("btn-upd-later").disabled = false;
+          $("update-banner")?.classList.remove("hidden");
+          updateModal?.classList.add("hidden");
+          requestAnimationFrame(reportLayout);
           break;
+        }
 
         case "update_progress":
           state.updDownloading = !msg.done;
           if ($("upd-prog-wrap")) $("upd-prog-wrap").classList.remove("hidden");
+          if ($("upd-b-prog-wrap") && !$("update-banner")?.classList.contains("hidden")) {
+            $("upd-b-prog-wrap").classList.remove("hidden");
+          }
           if ($("mini-upd-prog-wrap")) $("mini-upd-prog-wrap").classList.remove("hidden");
           if (typeof msg.percent === "number") {
             state.updPercent = msg.percent;
             if ($("upd-prog-bar")) $("upd-prog-bar").style.width = `${msg.percent}%`;
             if ($("upd-prog-txt")) $("upd-prog-txt").textContent = `${msg.percent}%`;
+            if ($("upd-b-bar")) $("upd-b-bar").style.width = `${msg.percent}%`;
+            if ($("upd-b-pct")) $("upd-b-pct").textContent = `${msg.percent}%`;
+            if ($("btn-upd-install") && !msg.done) $("btn-upd-install").textContent = `Скачивание ${msg.percent}%`;
             if ($("mini-upd-prog-bar")) $("mini-upd-prog-bar").style.width = `${msg.percent}%`;
             if ($("mini-upd-prog-txt")) $("mini-upd-prog-txt").textContent = `${msg.percent}%`;
             if ($("mini-upd-dl-btn") && !msg.done) $("mini-upd-dl-btn").textContent = `Загрузка ${msg.percent}%`;
@@ -3387,9 +3406,12 @@
             state.updDownloading = false;
             if (msg.ok) {
               if ($("upd-install")) $("upd-install").textContent = "Перезапуск...";
+              if ($("btn-upd-install")) $("btn-upd-install").textContent = "Установка...";
               if ($("mini-upd-dl-btn")) $("mini-upd-dl-btn").textContent = "Перезапуск...";
             } else {
               if ($("upd-install")) { $("upd-install").disabled = false; $("upd-install").textContent = "Повторить"; }
+              if ($("btn-upd-install")) { $("btn-upd-install").disabled = false; $("btn-upd-install").textContent = "Повторить"; }
+              if ($("btn-upd-later")) $("btn-upd-later").disabled = false;
               if ($("mini-upd-dl-btn")) { $("mini-upd-dl-btn").disabled = false; $("mini-upd-dl-btn").textContent = "Повторить"; }
               if ($("upd-later")) $("upd-later").disabled = false;
               showToast(msg.error || "Ошибка обновления");
@@ -3471,7 +3493,8 @@
             const labels = {
               sunset: "Sunset", obsidian: "Obsidian", nord: "Nord Arctic", emerald: "Emerald",
               snow: "Snow Light", cyberpunk: "Cyberpunk", sakura: "Sakura Dusk",
-              aurora: "Aurora", crimson: "Crimson Noir", desert: "Golden Dunes"
+              aurora: "Aurora", crimson: "Crimson Noir", desert: "Golden Dunes",
+              newyear: "Новогодняя"
             };
             applyTheme(msg.theme, true);
             saveState();
@@ -3575,6 +3598,67 @@
     const dy = (e.clientY / Math.max(1, window.innerHeight)) - 0.5;
     st.setProperty("--lg-angle", `${(134 + dx * 28 - dy * 18).toFixed(1)}deg`);
   }, { passive: true });
+
+  // Global New Year snow across browser chrome
+  const gSnowCanvas = $("global-snow-canvas");
+  let gSnowRaf = 0;
+  let gSnowFlakes = [];
+  let gSnowLast = 0;
+  function resizeGSnow() {
+    if (!gSnowCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    gSnowCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    gSnowCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    const target = Math.min(90, Math.max(40, Math.round((window.innerWidth * window.innerHeight) / 20000)));
+    if (gSnowFlakes.length === 0) {
+      for (let i = 0; i < target; i++) {
+        gSnowFlakes.push({
+          x: Math.random() * gSnowCanvas.width,
+          y: Math.random() * gSnowCanvas.height,
+          r: (1.2 + Math.random() * 2.6) * dpr,
+          vy: (26 + Math.random() * 52) * dpr,
+          vx: (Math.random() - 0.5) * 16 * dpr,
+          sway: Math.random() * Math.PI * 2,
+          alpha: 0.45 + Math.random() * 0.45
+        });
+      }
+    }
+  }
+  function tickGSnow(ts) {
+    if (!gSnowCanvas || document.hidden || state.theme !== "newyear") { gSnowRaf = 0; return; }
+    const dt = gSnowLast ? Math.min(0.05, (ts - gSnowLast) / 1000) : 0.016;
+    gSnowLast = ts;
+    const ctx = gSnowCanvas.getContext("2d");
+    const w = gSnowCanvas.width, h = gSnowCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    for (const f of gSnowFlakes) {
+      f.sway += dt * 1.4;
+      f.x += f.vx * dt + Math.sin(f.sway) * 0.35;
+      f.y += f.vy * dt;
+      if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
+      if (f.x < -8) f.x = w + 8;
+      if (f.x > w + 8) f.x = -8;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(240, 249, 255, ${f.alpha.toFixed(2)})`;
+      ctx.fill();
+    }
+    gSnowRaf = requestAnimationFrame(tickGSnow);
+  }
+  function syncGlobalSnow() {
+    if (!gSnowCanvas) return;
+    const on = state.theme === "newyear" && !document.hidden;
+    gSnowCanvas.classList.toggle("hidden", state.theme !== "newyear");
+    if (on) {
+      resizeGSnow();
+      if (!gSnowRaf) { gSnowLast = 0; gSnowRaf = requestAnimationFrame(tickGSnow); }
+    } else if (gSnowRaf) {
+      cancelAnimationFrame(gSnowRaf);
+      gSnowRaf = 0;
+    }
+  }
+  window.addEventListener("resize", () => { if (state.theme === "newyear") resizeGSnow(); }, { passive: true });
+  document.addEventListener("visibilitychange", syncGlobalSnow);
 
   // Initial boot (apply cached theme visually without overwriting C++ saved state).
   try {

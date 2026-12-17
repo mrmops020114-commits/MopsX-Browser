@@ -1194,7 +1194,7 @@ public:
         if (!hReq) { WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); out_err = "Ошибка запроса"; return false; }
         DWORD redir = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
         WinHttpSetOption(hReq, WINHTTP_OPTION_REDIRECT_POLICY, &redir, sizeof(redir));
-        BOOL ok = WinHttpSendRequest(hReq, L"Cache-Control: no-cache\r\n", static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0);
+        BOOL ok = WinHttpSendRequest(hReq, L"Cache-Control: no-cache\r\nAccept: application/vnd.github+json, application/json, */*\r\n", static_cast<DWORD>(-1), WINHTTP_NO_REQUEST_DATA, 0, 0, 0);
         if (ok) ok = WinHttpReceiveResponse(hReq, nullptr);
         DWORD status = 0, ssz = sizeof(status);
         if (ok) WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &ssz, WINHTTP_NO_HEADER_INDEX);
@@ -1227,34 +1227,75 @@ public:
         return ok && !out_bytes.empty();
     }
 
-    void TriggerUpdateCheck(bool manual) {
-        if (update_feed_url.empty()) {
-            if (manual) {
-                std::string ev = "{\"type\":\"update_status\",\"state\":\"no_url\",\"message\":\"Укажите URL канала обновлений (update.json)\",\"currentVersion\":\"" + std::string(kAppVersion) + "\"}";
-                BroadcastToLocalPages(ev);
-                EmitEvent("toast", "\"text\":\"Укажите URL обновлений в Настройках\"");
+    static int CompareSemver(const std::string& a, const std::string& b) {
+        auto parse = [](std::string s) {
+            s = Trim(s);
+            if (!s.empty() && (s[0] == 'v' || s[0] == 'V')) s.erase(0, 1);
+            std::array<int, 3> out{ 0, 0, 0 };
+            size_t i = 0;
+            for (int part = 0; part < 3 && i < s.size(); ++part) {
+                int val = 0;
+                while (i < s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) {
+                    val = val * 10 + (s[i] - '0');
+                    ++i;
+                }
+                out[part] = val;
+                if (i < s.size() && s[i] == '.') ++i;
+                else break;
             }
-            return;
+            return out;
+        };
+        auto pa = parse(a);
+        auto pb = parse(b);
+        for (int i = 0; i < 3; ++i) {
+            if (pa[i] != pb[i]) return pa[i] > pb[i] ? 1 : -1;
         }
+        return 0;
+    }
+
+    void TriggerUpdateCheck(bool manual) {
         bool expected = false;
         if (!update_checking.compare_exchange_strong(expected, true)) return;
-        std::string feed_u = update_feed_url;
+        const bool is_github_default = update_feed_url.empty();
+        std::string feed_u = is_github_default
+            ? "https://api.github.com/repos/mrmops020114-commits/MopsX-Browser/releases/latest"
+            : update_feed_url;
         feed_u += (feed_u.find('?') == std::string::npos ? "?_t=" : "&_t=") + std::to_string(GetTickCount64());
         HWND target_hwnd = hwnd;
-        std::thread([this, feed_u, manual, target_hwnd]() {
+        std::thread([this, feed_u, is_github_default, manual, target_hwnd]() {
             auto* res = new UpdateCheckResult();
             res->manual = manual;
             std::string body, err;
             if (HttpFetchUrlBytes(Utf8ToWide(feed_u), body, err)) {
-                res->version = Trim(JsonGetString(body, "version"));
-                res->release_id = Trim(JsonGetString(body, "releaseId"));
-                if (res->release_id.empty()) res->release_id = res->version;
-                res->title = JsonGetString(body, "title");
-                res->notes = JsonGetString(body, "notes");
-                res->url = Trim(JsonGetString(body, "url"));
-                res->force = JsonGetBool(body, "force", JsonGetBool(body, "forceShow", false));
-                res->ok = !res->url.empty() || !res->version.empty();
-                if (!res->ok) res->error = "Неверный формат update.json";
+                if (is_github_default || feed_u.find("api.github.com") != std::string::npos) {
+                    std::string tag = Trim(JsonGetString(body, "tag_name"));
+                    std::string clean_v = (!tag.empty() && (tag[0] == 'v' || tag[0] == 'V')) ? tag.substr(1) : tag;
+                    res->version = clean_v;
+                    res->release_id = tag.empty() ? clean_v : tag;
+                    std::string rname = Trim(JsonGetString(body, "name"));
+                    res->title = rname.empty() ? ("Доступно обновление MopsX " + (tag.empty() ? clean_v : tag)) : rname;
+                    res->notes = JsonGetString(body, "body");
+                    res->url = Trim(JsonGetString(body, "browser_download_url"));
+                    if (res->url.empty()) {
+                        res->url = "https://github.com/mrmops020114-commits/MopsX-Browser/releases/latest/download/MopsX_Setup.exe";
+                    }
+                    res->force = false;
+                    res->ok = !res->version.empty();
+                    if (!res->ok) res->error = "Неверный ответ GitHub Releases";
+                } else {
+                    res->version = Trim(JsonGetString(body, "version"));
+                    if (!res->version.empty() && (res->version[0] == 'v' || res->version[0] == 'V')) {
+                        res->version.erase(0, 1);
+                    }
+                    res->release_id = Trim(JsonGetString(body, "releaseId"));
+                    if (res->release_id.empty()) res->release_id = res->version;
+                    res->title = JsonGetString(body, "title");
+                    res->notes = JsonGetString(body, "notes");
+                    res->url = Trim(JsonGetString(body, "url"));
+                    res->force = JsonGetBool(body, "force", JsonGetBool(body, "forceShow", false));
+                    res->ok = !res->url.empty() || !res->version.empty();
+                    if (!res->ok) res->error = "Неверный формат update.json";
+                }
             } else {
                 res->error = err;
             }
@@ -1275,7 +1316,8 @@ public:
             }
             return;
         }
-        bool has_new = (!res->version.empty() && res->version != kAppVersion) ||
+        bool newer_ver = (!res->version.empty() && CompareSemver(res->version, kAppVersion) > 0);
+        bool has_new = newer_ver ||
                        (res->force && !res->release_id.empty() && res->release_id != update_dismissed_id);
         std::ostringstream st;
         st << "{\"type\":\"update_status\",\"state\":\"" << (has_new ? "available" : "up_to_date") << "\""
@@ -1313,10 +1355,12 @@ public:
     }
 
     void StartUpdateDownload() {
-        if (update_latest_url.empty()) return;
+        std::string dl_url = update_latest_url;
+        if (dl_url.empty()) {
+            dl_url = "https://github.com/mrmops020114-commits/MopsX-Browser/releases/latest/download/MopsX_Setup.exe";
+        }
         bool expected = false;
         if (!update_downloading.compare_exchange_strong(expected, true)) return;
-        std::string dl_url = update_latest_url;
         HWND target_hwnd = hwnd;
         std::thread([this, dl_url, target_hwnd]() {
             std::string bin, err;
@@ -2001,7 +2045,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 session_ready = true;
                 SaveSessionAndSettingsSync();
                 SetTimer(hwnd, kTimerAutoSleep, 30000, nullptr);
-                SetTimer(hwnd, kTimerUpdatePoll, 15000, nullptr);
+                SetTimer(hwnd, kTimerUpdatePoll, 180000, nullptr);
                 return S_OK;
             });
         HRESULT env_hr = create_env_fn(nullptr, profile_dir.c_str(), nullptr, handler);
@@ -2200,6 +2244,81 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   try {
     const u = location.href || "";
     if (!u || u.startsWith("https://aether.local/") || u.startsWith("about:") || u.startsWith("edge:") || u.startsWith("data:")) return;
+    const nyActive = )JS" << (current_theme == "newyear" ? "true" : "false") << R"JS(;
+    const syncSiteSnow = () => {
+      try {
+        const oldC = document.getElementById("mopsx-global-snow");
+        if (!nyActive) {
+          if (window.__mopsxSnowStop) { try { window.__mopsxSnowStop(); } catch (_) {} window.__mopsxSnowStop = null; }
+          if (oldC) oldC.remove();
+          return;
+        }
+        if (oldC || window.__mopsxSnowStop) return;
+        const mount = () => {
+          if (!document.documentElement || document.getElementById("mopsx-global-snow")) return;
+          const cv = document.createElement("canvas");
+          cv.id = "mopsx-global-snow";
+          cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647;";
+          document.documentElement.appendChild(cv);
+          let raf = 0, last = 0, stopped = false;
+          const flakes = [];
+          const resize = () => {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            cv.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+            cv.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+            if (flakes.length === 0) {
+              for (let i = 0; i < 65; i++) {
+                flakes.push({
+                  x: Math.random() * cv.width,
+                  y: Math.random() * cv.height,
+                  r: (1.3 + Math.random() * 2.7) * dpr,
+                  vy: (28 + Math.random() * 58) * dpr,
+                  vx: (Math.random() - 0.5) * 18 * dpr,
+                  sway: Math.random() * Math.PI * 2,
+                  a: 0.42 + Math.random() * 0.46
+                });
+              }
+            }
+          };
+          const tick = (ts) => {
+            if (stopped || document.hidden || !document.contains(cv)) { raf = 0; return; }
+            const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+            last = ts;
+            const ctx = cv.getContext("2d");
+            if (!ctx) return;
+            const w = cv.width, h = cv.height;
+            ctx.clearRect(0, 0, w, h);
+            for (const f of flakes) {
+              f.sway += dt * 1.4;
+              f.x += f.vx * dt + Math.sin(f.sway) * 0.4;
+              f.y += f.vy * dt;
+              if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
+              if (f.x < -8) f.x = w + 8;
+              if (f.x > w + 8) f.x = -8;
+              ctx.beginPath();
+              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(240, 249, 255, ${f.a.toFixed(2)})`;
+              ctx.fill();
+            }
+            raf = requestAnimationFrame(tick);
+          };
+          const onVis = () => { if (!document.hidden && !stopped && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
+          window.addEventListener("resize", resize, { passive: true });
+          document.addEventListener("visibilitychange", onVis);
+          window.__mopsxSnowStop = () => {
+            stopped = true;
+            if (raf) cancelAnimationFrame(raf);
+            window.removeEventListener("resize", resize);
+            document.removeEventListener("visibilitychange", onVis);
+          };
+          resize();
+          if (!document.hidden) raf = requestAnimationFrame(tick);
+        };
+        if (document.documentElement) mount();
+        else document.addEventListener("DOMContentLoaded", mount, { once: true });
+      } catch (_) {}
+    };
+    syncSiteSnow();
     const host = (location.hostname || "").toLowerCase();
     const plugs = )JS" << plugins_json << R"JS(;
     const matchHost = (pat) => {
@@ -3218,6 +3337,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             std::string v = JsonGetString(j, "value");
                             if (!v.empty()) {
                                 current_theme = v;
+                                SaveSessionAndSettingsSync();
+                                RefreshPluginsOnAllTabs();
                                 std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\"}";
                                 PostToChrome(ev);
                                 BroadcastToLocalPages(ev);
@@ -3242,7 +3363,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             update_feed_url = Trim(JsonGetString(j, "value"));
                             update_last_notified_id.clear();
                             update_dismissed_id.clear();
-                            if (!update_feed_url.empty()) TriggerUpdateCheck(false);
+                            TriggerUpdateCheck(false);
                         } else if (k == "homeUrl") {
                             home_url = JsonGetString(j, "value");
                             if (home_url.empty()) home_url = "aether://newtab";
@@ -3352,6 +3473,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         std::string th = JsonGetString(j, "theme");
                         if (!th.empty()) {
                             current_theme = th;
+                            SaveSessionAndSettingsSync();
+                            RefreshPluginsOnAllTabs();
                             std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\"}";
                             PostToChrome(ev);
                             std::wstring wmsg = Utf8ToWide(ev);
@@ -4174,7 +4297,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 ",\"defaultPromptDismissed\":" + (default_prompt_dismissed ? "true" : "false") +
                 "}}";
             PostToChrome(msg);
-            if (!update_feed_url.empty()) TriggerUpdateCheck(false);
+            TriggerUpdateCheck(false);
             if (tabs.empty()) {
                 CreateTab(pending_start_url_, true);
             } else {
@@ -4518,6 +4641,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             if (!th.empty()) {
                 current_theme = th;
                 SaveSessionAndSettingsSync();
+                RefreshPluginsOnAllTabs();
                 BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\"}");
             }
             return;
@@ -4986,7 +5110,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     return 0;
                 }
                 if (wp == kTimerUpdatePoll) {
-                    if (!self->update_feed_url.empty()) self->TriggerUpdateCheck(false);
+                    self->TriggerUpdateCheck(false);
                     return 0;
                 }
                 if (wp == kTimerAutoSleep) {

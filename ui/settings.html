@@ -244,6 +244,50 @@
       --thumb: rgba(255, 255, 255, 0.22);
     }
 
+    html[data-theme="newyear"] {
+      --wallpaper: url("wallpapers/newyear.jpg");
+      --overlay: rgba(6, 14, 28, 0.20);
+      --sidebar-bg: rgba(10, 22, 42, 0.58);
+      --card-bg: rgba(14, 31, 58, 0.62);
+      --card-inner: rgba(255, 255, 255, 0.05);
+      --bg-hover: rgba(186, 230, 253, 0.12);
+      --bg-active: rgba(225, 29, 72, 0.26);
+      --border: rgba(186, 230, 253, 0.16);
+      --border-strong: rgba(244, 63, 94, 0.74);
+      --text-0: #f0f9ff;
+      --text-1: #bae6fd;
+      --text-2: #7dd3fc;
+      --accent: #e11d48;
+      --accent-2: #38bdf8;
+      --icon-a: #38bdf8;
+      --icon-b: #fb7185;
+      --icon-c: #fde047;
+      --shield: #4ade80;
+      --danger: #fb7185;
+      --thumb: rgba(186, 230, 253, 0.24);
+    }
+
+    .ny-hat {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+    html[data-theme="newyear"] .ny-hat {
+      opacity: 1;
+    }
+
+    .settings-snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9998;
+    }
+    .settings-snow-canvas.hidden {
+      display: none;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -691,33 +735,61 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      min-width: 210px;
+      min-width: 225px;
     }
     .range-input {
       -webkit-appearance: none;
-      width: 150px;
-      height: 5px;
-      border-radius: 999px;
-      background: var(--border);
+      appearance: none;
+      width: 162px;
+      height: 24px;
+      background: transparent;
       outline: none;
-      cursor: pointer;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .range-input:active {
+      cursor: grabbing;
+    }
+    .range-input::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--icon-a) 0%,
+        var(--icon-b) var(--pct, 50%),
+        rgba(255, 255, 255, 0.13) var(--pct, 50%),
+        rgba(255, 255, 255, 0.13) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .range-input::-webkit-slider-thumb {
       -webkit-appearance: none;
+      appearance: none;
       width: 16px;
       height: 16px;
+      margin-top: -5px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      background: linear-gradient(135deg, #fff, var(--icon-a));
       border: 2px solid #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.42), 0 0 0 3px rgba(124,140,255,0.22);
+      cursor: grab;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .range-input:hover::-webkit-slider-thumb,
+    .range-input:active::-webkit-slider-thumb {
+      transform: scale(1.14);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.55), 0 0 0 5px rgba(124,140,255,0.32);
     }
     .range-val {
-      min-width: 44px;
+      min-width: 50px;
+      flex-shrink: 0;
+      white-space: nowrap;
       text-align: right;
       font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-1);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-0);
     }
 
     .coords-grid {
@@ -1075,6 +1147,7 @@
   </style>
 </head>
 <body>
+  <canvas id="settings-snow" class="settings-snow-canvas hidden" aria-hidden="true"></canvas>
   <div class="layout">
     <aside class="sidebar">
       <div class="brand">
@@ -1084,31 +1157,40 @@
               <stop offset="0%" stop-color="var(--icon-a)" />
               <stop offset="100%" stop-color="var(--icon-c)" />
             </linearGradient>
-            <mask id="setClydeMask">
-              <rect width="100" height="100" fill="#fff"/>
-              <path d="M38 27.5C43 24.4 57 24.4 62 27.5" stroke="#000" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.48"/>
-              <path d="M43 33.2C46.5 31.3 53.5 31.3 57 33.2" stroke="#000" stroke-width="2.0" stroke-linecap="round" fill="none" opacity="0.34"/>
-              <ellipse cx="50" cy="63.5" rx="15.8" ry="11.2" fill="#000" opacity="0.18"/>
-              <path d="M41.5 52.2C45.2 48.8 54.8 48.8 58.5 52.2" stroke="#000" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.62"/>
-              <path d="M44.2 56.8C44.2 54.3 46.8 53.2 50 53.2C53.2 53.2 55.8 54.3 55.8 56.8C55.8 59.5 52.9 62.2 50 62.2C47.1 62.2 44.2 59.5 44.2 56.8Z" fill="#000"/>
-              <circle cx="47.8" cy="55.6" r="1.15" fill="#fff" opacity="0.55"/>
-              <path d="M50 61.8V66.4M42.6 65.2C44.8 68.8 48.2 68.8 50 66.4C51.8 68.8 55.2 68.8 57.4 65.2" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-              <g class="clyde-eye ce-l">
-                <circle cx="35.2" cy="48.2" r="7.4" fill="#000"/>
-                <circle cx="32.9" cy="45.6" r="2.3" fill="#fff"/>
-                <circle cx="37.6" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
-              </g>
-              <g class="clyde-eye ce-r">
-                <circle cx="64.8" cy="48.2" r="7.4" fill="#000"/>
-                <circle cx="62.5" cy="45.6" r="2.3" fill="#fff"/>
-                <circle cx="67.2" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
-              </g>
-            </mask>
+            <linearGradient id="setPugDark" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#171923" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#090b10" stop-opacity="0.92" />
+            </linearGradient>
           </defs>
           <g class="clyde-body">
-            <path class="clyde-ear cear-l" d="M27 25C19 18 10.5 22 7.5 34.5C5 44.8 7 56.5 13.5 59C18 60.8 22 54.5 23.2 44.5L27 25Z" fill="url(#setClydeG)" fill-opacity="0.82"/>
-            <path class="clyde-ear cear-r" d="M73 25C81 18 89.5 22 92.5 34.5C95 44.8 93 56.5 86.5 59C82 60.8 78 54.5 76.8 44.5L73 25Z" fill="url(#setClydeG)" fill-opacity="0.82"/>
-            <path mask="url(#setClydeMask)" d="M24 33C26.5 20.5 37 15.5 50 15.5C63 15.5 73.5 20.5 76 33C81.5 43.5 83.5 58 77.5 69.5C72.5 79 62.5 83.5 50 83.5C37.5 83.5 27.5 79 22.5 69.5C16.5 58 18.5 43.5 24 33Z" fill="url(#setClydeG)"/>
+            <path class="clyde-ear cear-l" d="M25 27C15 21 8 27 7 41C6 53 12 61 18 59C22 57 24 48 25 36Z" fill="url(#setClydeG)"/>
+            <path class="clyde-ear cear-l" d="M24 29C17 24 11 29 10 41C9.5 50 13 56 17 55C20 53 22 45 24 36Z" fill="url(#setPugDark)" opacity="0.7"/>
+            <path class="clyde-ear cear-r" d="M75 27C85 21 92 27 93 41C94 53 88 61 82 59C78 57 76 48 75 36Z" fill="url(#setClydeG)"/>
+            <path class="clyde-ear cear-r" d="M76 29C83 24 89 29 90 41C90.5 50 87 56 83 55C80 53 78 45 76 36Z" fill="url(#setPugDark)" opacity="0.7"/>
+            <path d="M24 33C27 21 37 16 50 16C63 16 73 21 76 33C81 44 83 58 77 69C72 79 62 84 50 84C38 84 28 79 23 69C17 58 19 44 24 33Z" fill="url(#setClydeG)"/>
+            <path d="M36 27C44 23.5 56 23.5 64 27" stroke="#0d111a" stroke-opacity="0.34" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M41 33C46 30.8 54 30.8 59 33" stroke="#0d111a" stroke-opacity="0.24" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="50" cy="63" rx="19" ry="13.5" fill="url(#setPugDark)" opacity="0.62"/>
+            <g class="clyde-eye ce-l">
+              <circle cx="34.5" cy="47.5" r="7.5" fill="#0b0d14"/>
+              <circle cx="32.2" cy="45" r="2.5" fill="#fff"/>
+              <circle cx="36.8" cy="50.4" r="1.1" fill="#fff" opacity="0.72"/>
+            </g>
+            <g class="clyde-eye ce-r">
+              <circle cx="65.5" cy="47.5" r="7.5" fill="#0b0d14"/>
+              <circle cx="63.2" cy="45" r="2.5" fill="#fff"/>
+              <circle cx="67.8" cy="50.4" r="1.1" fill="#fff" opacity="0.72"/>
+            </g>
+            <path d="M43.5 56.5C43.5 53.5 46.8 52 50 52C53.2 52 56.5 53.5 56.5 56.5C56.5 59.8 53 62.6 50 62.6C47 62.6 43.5 59.8 43.5 56.5Z" fill="#07090f"/>
+            <ellipse cx="47.6" cy="55.2" rx="1.6" ry="0.9" fill="#fff" opacity="0.58"/>
+            <path d="M47 68.2C47 71.8 48.3 74.2 50 74.2C51.7 74.2 53 71.8 53 68.2Z" fill="#fb7185"/>
+            <path d="M50 62.6V67.5M42 66.2C44.5 70 48 70 50 67.5C52 70 55.5 70 58 66.2" stroke="#07090f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="ny-hat">
+              <path d="M27 25C32 9 49 3 66 8L74 23Z" fill="#dc2626"/>
+              <path d="M65 8C73 10 80 16 82 22" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/>
+              <circle cx="83" cy="23" r="5" fill="#f8fafc"/>
+              <rect x="23" y="21" width="54" height="8" rx="4" fill="#f8fafc"/>
+            </g>
           </g>
         </svg>
         <div class="brand-text">
@@ -1315,6 +1397,7 @@
                 <div class="theme-card" data-theme="aurora" style="background-image:url('wallpapers/aurora.jpg')"><span>Arctic Aurora</span></div>
                 <div class="theme-card" data-theme="crimson" style="background-image:url('wallpapers/crimson.jpg')"><span>Crimson Noir</span></div>
                 <div class="theme-card" data-theme="desert" style="background-image:url('wallpapers/desert.jpg')"><span>Golden Dunes</span></div>
+                <div class="theme-card" data-theme="newyear" style="background-image:url('wallpapers/newyear.jpg')"><span>Новогодняя</span></div>
               </div>
               <div class="btn-row" style="margin-top:8px;">
                 <input type="file" id="inp-custom-bg" accept="image/*" style="display:none" />
@@ -1345,26 +1428,9 @@
             <div class="row">
               <div class="row-info">
                 <div class="row-label">Живые обои</div>
-                <div class="row-desc">Эффект подстраивается под выбранную тему и ставится на паузу в фоне</div>
+                <div class="row-desc">Эффект автоматически подбирается к выбранной теме или фото и ставится на паузу в фоне</div>
               </div>
               <label class="switch"><input type="checkbox" id="chk-live-wall" /><span class="slider"></span></label>
-            </div>
-            <div class="row row-col">
-              <div class="row-info">
-                <div class="row-label">Эффект живых обоев</div>
-                <div class="row-desc">Выберите стиль анимации поверх обоев или «Авто к обоям»</div>
-              </div>
-              <div class="seg" id="nt-live-style-seg" style="flex-wrap:wrap;gap:6px">
-                <button data-lstyle="auto">Авто к фото</button>
-                <button data-lstyle="wind">Лес и ветер</button>
-                <button data-lstyle="aurora">Сияние и туман</button>
-                <button data-lstyle="water">Вода и облака</button>
-                <button data-lstyle="heat">Жар и дым</button>
-                <button data-lstyle="cyber">Кибер-дождь</button>
-                <button data-lstyle="snow">Снег и вьюга</button>
-                <button data-lstyle="parallax">3D Параллакс</button>
-                <button data-lstyle="off">Статичные</button>
-              </div>
             </div>
             <div class="row">
               <div class="row-info">
@@ -1926,7 +1992,8 @@
         sakura: "Sakura Dusk",
         aurora: "Arctic Aurora",
         crimson: "Crimson Noir",
-        desert: "Golden Dunes"
+        desert: "Golden Dunes",
+        newyear: "Новогодняя"
       };
       const SECTION_META = {
         general: ["Основные", "Запуск, сессия, расположение вкладок и масштаб страниц"],
@@ -1971,6 +2038,7 @@
         document.querySelectorAll(".theme-card").forEach((c) => {
           c.classList.toggle("active", c.dataset.theme === theme);
         });
+        if (typeof syncSettingsSnow === "function") syncSettingsSnow();
       }
 
       function switchSection(sec) {
@@ -2341,10 +2409,6 @@
         $("rng-bg-blur").value = String(ntLayout.bgBlur ?? 0);
         $("val-bg-blur").textContent = `${ntLayout.bgBlur ?? 0} px`;
         if ($("chk-live-wall")) $("chk-live-wall").checked = ntLayout.liveWall !== false && ntLayout.liveStyle !== "off";
-        const curLiveStyle = (ntLayout.liveWall === false) ? "off" : (ntLayout.liveStyle || "auto");
-        document.querySelectorAll("#nt-live-style-seg button").forEach((b) => {
-          b.classList.toggle("active", b.dataset.lstyle === curLiveStyle);
-        });
         if ($("rng-live-power")) {
           $("rng-live-power").value = String(ntLayout.livePower ?? 100);
           if ($("val-live-power")) $("val-live-power").textContent = `${ntLayout.livePower ?? 100}%`;
@@ -2386,6 +2450,7 @@
           $("rng-" + idKey + "-y").value = String(pos.y);
           $("val-" + idKey + "-y").textContent = `${pos.y}%`;
         }
+        if (typeof syncAllRangePcts === "function") syncAllRangePcts();
       }
 
       function commitNtLayout(msgText) {
@@ -2676,17 +2741,9 @@
       $("inp-w-city")?.addEventListener("change", (e) => { ntLayout.weatherCity = e.target.value.trim(); commitNtLayout("Город для погоды обновлён"); });
       $("chk-live-wall")?.addEventListener("change", (e) => {
         ntLayout.liveWall = e.target.checked;
-        if (ntLayout.liveWall && ntLayout.liveStyle === "off") ntLayout.liveStyle = "auto";
+        ntLayout.liveStyle = "auto";
         renderNtControls();
         commitNtLayout(ntLayout.liveWall ? "Живые обои включены" : "Живые обои выключены");
-      });
-      $("nt-live-style-seg")?.addEventListener("click", (e) => {
-        const btn = e.target.closest("button");
-        if (!btn) return;
-        ntLayout.liveStyle = btn.dataset.lstyle || "auto";
-        ntLayout.liveWall = ntLayout.liveStyle !== "off";
-        renderNtControls();
-        commitNtLayout(`Эффект живых обоев: ${btn.textContent}`);
       });
       $("rng-live-power")?.addEventListener("input", (e) => {
         ntLayout.livePower = Number(e.target.value);
@@ -3008,6 +3065,118 @@
         const dy = (e.clientY / Math.max(1, window.innerHeight)) - 0.5;
         document.documentElement.style.setProperty("--lg-angle", `${(134 + dx * 28 - dy * 18).toFixed(1)}deg`);
       }, { passive: true });
+
+      function updateRangePct(inp) {
+        const min = Number(inp.min || 0);
+        const max = Number(inp.max || 100);
+        const val = Number(inp.value || 0);
+        const pct = ((val - min) / Math.max(1e-6, max - min)) * 100;
+        inp.style.setProperty("--pct", `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
+      }
+      function syncAllRangePcts() {
+        document.querySelectorAll(".range-input").forEach(updateRangePct);
+      }
+      document.querySelectorAll(".range-input").forEach((inp) => {
+        updateRangePct(inp);
+        inp.addEventListener("input", () => updateRangePct(inp));
+        let dragging = false;
+        const applyPtr = (e) => {
+          const rect = inp.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const min = Number(inp.min || 0);
+          const max = Number(inp.max || 100);
+          const step = Math.max(0.01, Number(inp.step || 1));
+          const pad = 8;
+          const ratio = Math.min(1, Math.max(0, (e.clientX - (rect.left + pad)) / Math.max(1, rect.width - pad * 2)));
+          let next = min + Math.round((ratio * (max - min)) / step) * step;
+          next = Math.min(max, Math.max(min, next));
+          if (Number(inp.value) !== next) {
+            inp.value = String(next);
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          updateRangePct(inp);
+        };
+        inp.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          dragging = true;
+          try { inp.setPointerCapture(e.pointerId); } catch {}
+          applyPtr(e);
+          e.preventDefault();
+        });
+        inp.addEventListener("pointermove", (e) => {
+          if (dragging) applyPtr(e);
+        });
+        const stopPtr = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { inp.releasePointerCapture(e.pointerId); } catch {}
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        inp.addEventListener("pointerup", stopPtr);
+        inp.addEventListener("pointercancel", stopPtr);
+      });
+      syncAllRangePcts();
+
+      // New Year snow across Settings page
+      const setSnow = $("settings-snow");
+      let setSnowRaf = 0, setSnowLast = 0;
+      const setFlakes = [];
+      function resizeSetSnow() {
+        if (!setSnow) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        setSnow.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+        setSnow.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+        if (setFlakes.length === 0) {
+          for (let i = 0; i < 65; i++) {
+            setFlakes.push({
+              x: Math.random() * setSnow.width,
+              y: Math.random() * setSnow.height,
+              r: (1.3 + Math.random() * 2.7) * dpr,
+              vy: (28 + Math.random() * 56) * dpr,
+              vx: (Math.random() - 0.5) * 18 * dpr,
+              sway: Math.random() * Math.PI * 2,
+              a: 0.45 + Math.random() * 0.45
+            });
+          }
+        }
+      }
+      function tickSetSnow(ts) {
+        const isNy = document.documentElement.getAttribute("data-theme") === "newyear";
+        if (!setSnow || document.hidden || !isNy) { setSnowRaf = 0; return; }
+        const dt = setSnowLast ? Math.min(0.05, (ts - setSnowLast) / 1000) : 0.016;
+        setSnowLast = ts;
+        const ctx = setSnow.getContext("2d");
+        const w = setSnow.width, h = setSnow.height;
+        ctx.clearRect(0, 0, w, h);
+        for (const f of setFlakes) {
+          f.sway += dt * 1.4;
+          f.x += f.vx * dt + Math.sin(f.sway) * 0.4;
+          f.y += f.vy * dt;
+          if (f.y > h + 8) { f.y = -8; f.x = Math.random() * w; }
+          if (f.x < -8) f.x = w + 8;
+          if (f.x > w + 8) f.x = -8;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(240, 249, 255, ${f.a.toFixed(2)})`;
+          ctx.fill();
+        }
+        setSnowRaf = requestAnimationFrame(tickSetSnow);
+      }
+      function syncSettingsSnow() {
+        if (!setSnow) return;
+        const isNy = document.documentElement.getAttribute("data-theme") === "newyear";
+        setSnow.classList.toggle("hidden", !isNy);
+        if (isNy && !document.hidden) {
+          resizeSetSnow();
+          if (!setSnowRaf) { setSnowLast = 0; setSnowRaf = requestAnimationFrame(tickSetSnow); }
+        } else if (setSnowRaf) {
+          cancelAnimationFrame(setSnowRaf);
+          setSnowRaf = 0;
+        }
+      }
+      window.addEventListener("resize", () => { if (document.documentElement.getAttribute("data-theme") === "newyear") resizeSetSnow(); }, { passive: true });
+      document.addEventListener("visibilitychange", syncSettingsSnow);
+      syncSettingsSnow();
     })();
   </script>
   <svg id="lg-svg-defs" style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">

@@ -46,6 +46,21 @@
     html[data-theme="desert"] {
       --icon-a: #fde047; --icon-b: #f59e0b; --icon-c: #fb7185; --icon-core: #fef08a; --icon-glow: rgba(245, 158, 11, 0.62);
     }
+    html[data-theme="newyear"] {
+      --icon-a: #fbbf24; --icon-b: #f43f5e; --icon-c: #38bdf8; --icon-core: #fef08a; --icon-glow: rgba(251, 191, 36, 0.64);
+    }
+    .ny-hat { opacity: 0; transition: opacity 240ms ease; pointer-events: none; }
+    html[data-theme="newyear"] .ny-hat { opacity: 1; }
+    .ny-snow-fg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+      transition: opacity 260ms ease;
+    }
+    .ny-snow-fg.hidden { opacity: 0; }
 
     .bg-photo {
       position: fixed;
@@ -1905,6 +1920,7 @@
   <div id="bg-photo" class="bg-photo"></div>
   <canvas id="live-bg-canvas" class="live-bg-canvas" aria-hidden="true"></canvas>
   <div class="bg-vignette"></div>
+  <canvas id="ny-snow-fg" class="ny-snow-fg hidden" aria-hidden="true"></canvas>
   <div id="edit-crosshair" class="edit-crosshair"></div>
   <div class="center-pip">Центр 50%</div>
   <div id="snap-v" class="snap-guide-v"></div>
@@ -1940,31 +1956,52 @@
                   <stop offset="0%" style="stop-color:var(--icon-a)"/>
                   <stop offset="100%" style="stop-color:var(--icon-c)"/>
                 </linearGradient>
-                <mask id="ntClydeMask">
-                  <rect width="100" height="100" fill="#fff"/>
-                  <path d="M38 27.5C43 24.4 57 24.4 62 27.5" stroke="#000" stroke-width="2.3" stroke-linecap="round" fill="none" opacity="0.48"/>
-                  <path d="M43 33.2C46.5 31.3 53.5 31.3 57 33.2" stroke="#000" stroke-width="1.9" stroke-linecap="round" fill="none" opacity="0.34"/>
-                  <ellipse cx="50" cy="63.5" rx="15.8" ry="11.2" fill="#000" opacity="0.18"/>
-                  <path d="M41.5 52.2C45.2 48.8 54.8 48.8 58.5 52.2" stroke="#000" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.62"/>
-                  <path d="M44.2 56.8C44.2 54.3 46.8 53.2 50 53.2C53.2 53.2 55.8 54.3 55.8 56.8C55.8 59.5 52.9 62.2 50 62.2C47.1 62.2 44.2 59.5 44.2 56.8Z" fill="#000"/>
-                  <circle cx="47.8" cy="55.6" r="1.15" fill="#fff" opacity="0.55"/>
-                  <path d="M50 61.8V66.4M42.6 65.2C44.8 68.8 48.2 68.8 50 66.4C51.8 68.8 55.2 68.8 57.4 65.2" stroke="#000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                  <g class="clyde-eye ce-l">
-                    <circle cx="35.2" cy="48.2" r="7.4" fill="#000"/>
-                    <circle cx="32.9" cy="45.6" r="2.3" fill="#fff"/>
-                    <circle cx="37.6" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
-                  </g>
-                  <g class="clyde-eye ce-r">
-                    <circle cx="64.8" cy="48.2" r="7.4" fill="#000"/>
-                    <circle cx="62.5" cy="45.6" r="2.3" fill="#fff"/>
-                    <circle cx="67.2" cy="51.0" r="1.05" fill="#fff" opacity="0.72"/>
-                  </g>
-                </mask>
+                <radialGradient id="ntClydeHi" cx="0.38" cy="0.24" r="0.65">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.36"/>
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </radialGradient>
               </defs>
               <g class="clyde-body">
-                <path class="clyde-ear cear-l" d="M27 25C19 18 10.5 22 7.5 34.5C5 44.8 7 56.5 13.5 59C18 60.8 22 54.5 23.2 44.5L27 25Z" fill="url(#ntClydeG)" fill-opacity="0.82"/>
-                <path class="clyde-ear cear-r" d="M73 25C81 18 89.5 22 92.5 34.5C95 44.8 93 56.5 86.5 59C82 60.8 78 54.5 76.8 44.5L73 25Z" fill="url(#ntClydeG)" fill-opacity="0.82"/>
-                <path mask="url(#ntClydeMask)" d="M24 33C26.5 20.5 37 15.5 50 15.5C63 15.5 73.5 20.5 76 33C81.5 43.5 83.5 58 77.5 69.5C72.5 79 62.5 83.5 50 83.5C37.5 83.5 27.5 79 22.5 69.5C16.5 58 18.5 43.5 24 33Z" fill="url(#ntClydeG)"/>
+                <!-- Velvety dark folded pug ears -->
+                <path class="clyde-ear cear-l" d="M27 25C16.5 16.5 7 22 4.5 36.5C2.5 47.5 6.5 59.5 13.5 61C18.5 62 22 54.5 23.8 43.5L27 25Z" fill="#131622" fill-opacity="0.88"/>
+                <path class="clyde-ear cear-l" d="M26 26C18.5 20.5 11.5 25 9.5 36.5C8 45 10.2 52.5 14 53.5" stroke="url(#ntClydeG)" stroke-width="1.6" stroke-opacity="0.55" fill="none"/>
+                <path class="clyde-ear cear-r" d="M73 25C83.5 16.5 93 22 95.5 36.5C97.5 47.5 93.5 59.5 86.5 61C81.5 62 78 54.5 76.2 43.5L73 25Z" fill="#131622" fill-opacity="0.88"/>
+                <path class="clyde-ear cear-r" d="M74 26C81.5 20.5 88.5 25 90.5 36.5C92 45 89.8 52.5 86 53.5" stroke="url(#ntClydeG)" stroke-width="1.6" stroke-opacity="0.55" fill="none"/>
+                <!-- Rounded pug head with top gloss -->
+                <path d="M23.5 33C26 20 36.5 15 50 15C63.5 15 74 20 76.5 33C82 43.5 84 58.5 78 70C72.8 79.8 62.5 84.5 50 84.5C37.5 84.5 27.2 79.8 22 70C16 58.5 18 43.5 23.5 33Z" fill="url(#ntClydeG)"/>
+                <path d="M23.5 33C26 20 36.5 15 50 15C63.5 15 74 20 76.5 33C82 43.5 84 58.5 78 70C72.8 79.8 62.5 84.5 50 84.5C37.5 84.5 27.2 79.8 22 70C16 58.5 18 43.5 23.5 33Z" fill="url(#ntClydeHi)"/>
+                <!-- Forehead pug wrinkles -->
+                <path d="M38.5 27.2C43.5 24 56.5 24 61.5 27.2" stroke="#11131e" stroke-width="2.3" stroke-linecap="round" stroke-opacity="0.45"/>
+                <path d="M43 32.5C46.5 30.6 53.5 30.6 57 32.5" stroke="#11131e" stroke-width="1.9" stroke-linecap="round" stroke-opacity="0.34"/>
+                <!-- Cheek & dark eye-patch shading -->
+                <circle cx="34.5" cy="48.5" r="10.4" fill="#11131e" fill-opacity="0.22"/>
+                <circle cx="65.5" cy="48.5" r="10.4" fill="#11131e" fill-opacity="0.22"/>
+                <!-- Dark velvety muzzle -->
+                <ellipse cx="50" cy="64.2" rx="16.2" ry="11.6" fill="#11131e" fill-opacity="0.46"/>
+                <path d="M40.5 52.8C44.5 48.6 55.5 48.6 59.5 52.8" stroke="#11131e" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.62"/>
+                <!-- Glossy blinking pug eyes -->
+                <g class="clyde-eye ce-l">
+                  <circle cx="34.6" cy="48.2" r="7.5" fill="#0d0f18"/>
+                  <circle cx="32.2" cy="45.5" r="2.5" fill="#ffffff"/>
+                  <circle cx="37.2" cy="51.2" r="1.1" fill="#ffffff" fill-opacity="0.72"/>
+                </g>
+                <g class="clyde-eye ce-r">
+                  <circle cx="65.4" cy="48.2" r="7.5" fill="#0d0f18"/>
+                  <circle cx="63.0" cy="45.5" r="2.5" fill="#ffffff"/>
+                  <circle cx="68.0" cy="51.2" r="1.1" fill="#ffffff" fill-opacity="0.72"/>
+                </g>
+                <!-- Cute rosy tongue peek + mouth + nose -->
+                <path d="M46.2 67.4C46.2 72.5 48 75.6 50 75.6C52 75.6 53.8 72.5 53.8 67.4Z" fill="#fb7185"/>
+                <line x1="50" y1="67.5" x2="50" y2="72.4" stroke="#be123c" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.65"/>
+                <path d="M50 61.5V66M42.2 65.2C44.6 69 48.2 69 50 66C51.8 69 55.4 69 57.8 65.2" stroke="#0b0d15" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M43.8 56.6C43.8 53.8 46.6 52.6 50 52.6C53.4 52.6 56.2 53.8 56.2 56.6C56.2 59.6 53.1 62.4 50 62.4C46.9 62.4 43.8 59.6 43.8 56.6Z" fill="#090b12"/>
+                <ellipse cx="47.8" cy="55.2" rx="1.6" ry="1.0" fill="#ffffff" fill-opacity="0.58"/>
+                <!-- Festive Santa cap shown only in New Year theme -->
+                <g class="ny-hat">
+                  <path d="M31 19C35 5 55 1 69 9C66 13 67 18 71 21L30 22Z" fill="#ef4444"/>
+                  <rect x="27" y="17" width="46" height="7" rx="3.5" fill="#f8fafc"/>
+                  <circle cx="72" cy="12" r="4.5" fill="#f8fafc"/>
+                </g>
               </g>
             </svg>
           </div>
@@ -2221,7 +2258,8 @@
       sakura: "wallpapers/sakura.jpg",
       aurora: "wallpapers/aurora.jpg",
       crimson: "wallpapers/crimson.jpg",
-      desert: "wallpapers/desert.jpg"
+      desert: "wallpapers/desert.jpg",
+      newyear: "wallpapers/newyear.jpg"
     };
 
     const hhEl = document.getElementById("hh");
@@ -2457,6 +2495,7 @@
       bgPhoto.style.backgroundImage = customBg ? `url('${customBg}')` : `url('${THEME_WALLPAPERS[t]}')`;
       try { localStorage.setItem("mopsx_theme_cache", t); } catch {}
       if (typeof liveCanvas !== "undefined" && typeof syncLiveWallpaper === "function") syncLiveWallpaper();
+      if (typeof syncNyFgSnow === "function") syncNyFgSnow();
     }
 
     try {
@@ -2927,24 +2966,23 @@
     syncSearchTextState();
 
     function resolveLiveMode() {
-      if (ntLayout.liveWall === false || ntLayout.quietUi || ntLayout.liveStyle === "off") return "off";
-      const st = ntLayout.liveStyle || "auto";
-      if (st !== "auto") return st;
+      if (ntLayout.liveWall === false || ntLayout.quietUi) return "off";
       let hasCustom = false;
       try { hasCustom = !!localStorage.getItem("mopsx_custom_bg_v1"); } catch {}
       if (hasCustom) return "wind";
       const th = document.documentElement.getAttribute("data-theme") || "sunset";
       const autoMap = {
         sunset: "water",
-        obsidian: "aurora",
-        nord: "aurora",
+        obsidian: "ribbons",
+        nord: "snow",
         emerald: "wind",
         snow: "snow",
         cyberpunk: "cyber",
         sakura: "wind",
         aurora: "aurora",
         crimson: "heat",
-        desert: "heat"
+        desert: "heat",
+        newyear: "newyear"
       };
       return autoMap[th] || "wind";
     }
@@ -2958,11 +2996,8 @@
       cyber: 5,
       snow: 6,
       parallax: 7,
-      particles: 1,
-      petals: 1,
-      embers: 4,
-      stars: 2,
-      drift: 7
+      ribbons: 8,
+      newyear: 9
     };
 
     const liveCanvas = document.getElementById("live-bg-canvas");
@@ -3056,38 +3091,27 @@
           vec3 col = orig;
 
           if (u_mode == 1) {
-            // Wind through trees/foliage + drifting valley mist
-            float foliage = clamp((orig.g - max(orig.r, orig.b) * 0.74) * 3.8, 0.0, 1.0);
+            // Pure wind through trees/foliage (no fog overlay)
+            float foliage = clamp((orig.g - max(orig.r, orig.b) * 0.72) * 4.0, 0.0, 1.0);
             float blossom = clamp((orig.r - orig.b * 0.78) * 2.6 * smoothstep(0.32, 0.85, orig.r), 0.0, 1.0);
-            float treeMask = max(foliage, blossom) * smoothstep(0.08, 0.92, uv.y);
-            float gust = fbm(vec2(uv.x * 4.2 - t * 0.42, uv.y * 2.8 + t * 0.16)) - 0.48;
-            float micro = sin(uv.y * 24.0 + uv.x * 9.0 - t * 2.2) * 0.0025;
-            vec2 disp = vec2(gust * 0.015 + micro, gust * 0.004) * treeMask * pw + par;
+            float treeMask = max(foliage, blossom) * smoothstep(0.06, 0.92, uv.y);
+            float gust = fbm(vec2(uv.x * 4.5 - t * 0.48, uv.y * 3.0 + t * 0.18)) - 0.48;
+            float micro = sin(uv.y * 28.0 + uv.x * 11.0 - t * 2.4) * 0.0028;
+            vec2 disp = vec2(gust * 0.017 + micro, gust * 0.0045) * treeMask * pw + par;
             col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-
-            float mistZone = smoothstep(0.15, 0.55, uv.y) * (1.0 - smoothstep(0.68, 0.98, uv.y));
-            float mist1 = fbm(vec2(uv.x * 3.2 - t * 0.075, uv.y * 4.5 + sin(t * 0.12) * 0.25));
-            float mist2 = fbm(vec2(uv.x * 5.8 - t * 0.12 + 4.1, uv.y * 6.0));
-            float mistAmt = smoothstep(0.42, 0.84, mist1 * 0.65 + mist2 * 0.35) * (0.28 + 0.55 * (1.0 - sat)) * mistZone;
-            col = mix(col, vec3(0.84, 0.91, 0.89), clamp(mistAmt * 0.42 * pw, 0.0, 0.42));
           } else if (u_mode == 2) {
-            // Flowing Aurora Borealis ribbons in sky + drifting mountain valley fog
-            float skyMask = 1.0 - smoothstep(0.48, 0.78, uv.y);
-            float auroraBright = smoothstep(0.24, 0.72, luma) * skyMask;
-            float wave1 = sin(uv.x * 4.5 - t * 0.55 + fbm(vec2(uv.x * 2.2 + t * 0.09, uv.y * 2.0)) * 4.0);
-            float wave2 = cos(uv.y * 7.5 + t * 0.38 + uv.x * 2.5);
-            vec2 disp = vec2(wave1 * 0.014, wave2 * 0.011) * (0.25 + 0.95 * auroraBright) * pw + par * (1.0 - 0.5 * skyMask);
+            // Pure flowing Aurora Borealis ribbons in sky (no valley fog overlay)
+            float skyMask = 1.0 - smoothstep(0.50, 0.78, uv.y);
+            float auroraBright = smoothstep(0.22, 0.72, luma) * skyMask;
+            float wave1 = sin(uv.x * 4.6 - t * 0.62 + fbm(vec2(uv.x * 2.3 + t * 0.10, uv.y * 2.1)) * 4.2);
+            float wave2 = cos(uv.y * 7.8 + t * 0.42 + uv.x * 2.6);
+            vec2 disp = vec2(wave1 * 0.016, wave2 * 0.012) * (0.22 + 0.95 * auroraBright) * pw + par * (1.0 - 0.45 * skyMask);
             col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-
-            float shimmer = fbm(vec2(uv.x * 3.6 - t * 0.18, uv.y * 4.8 + t * 0.08));
-            float curGlow = smoothstep(0.44, 0.86, shimmer) * auroraBright;
-            col += col * (curGlow * 0.42 * pw);
-
-            float fogZone = smoothstep(0.52, 0.78, uv.y) * (1.0 - smoothstep(0.86, 1.0, uv.y));
-            float fog = smoothstep(0.46, 0.84, fbm(vec2(uv.x * 3.0 - t * 0.065, uv.y * 5.2)));
-            col = mix(col, mix(col, vec3(0.76, 0.86, 0.92), 0.75), fog * fogZone * 0.36 * pw);
+            float shimmer = fbm(vec2(uv.x * 3.8 - t * 0.22, uv.y * 5.0 + t * 0.10));
+            float curGlow = smoothstep(0.42, 0.86, shimmer) * auroraBright;
+            col += col * (curGlow * 0.44 * pw);
           } else if (u_mode == 3) {
-            // Flowing sky clouds + realistic water ripple reflections
+            // Flowing sky clouds + water ripple reflections
             float waterMask = smoothstep(0.50, 0.64, uv.y);
             float skyMask = 1.0 - waterMask;
             float ripple = sin(uv.y * 52.0 - t * 2.6 + fbm(vec2(uv.x * 6.0, uv.y * 12.0 - t * 0.6)) * 5.0);
@@ -3097,7 +3121,7 @@
             float glints = smoothstep(0.68, 0.95, luma) * waterMask * smoothstep(0.4, 0.9, ripple);
             col += vec3(0.18, 0.14, 0.10) * glints * pw;
           } else if (u_mode == 4) {
-            // Rising heat haze shimmer + drifting warm smoke/embers
+            // Rising heat haze shimmer + warm glow pulse
             float heatWave = sin(uv.y * 34.0 + t * 3.2 + uv.x * 10.0) * 0.004;
             float smoke = fbm(vec2(uv.x * 3.5 + sin(t * 0.2) * 0.3, uv.y * 4.0 + t * 0.22));
             vec2 disp = vec2(heatWave + (smoke - 0.5) * 0.010, -smoke * 0.006) * pw * smoothstep(0.15, 0.95, uv.y) + par;
@@ -3116,19 +3140,38 @@
             float pulse = 0.85 + 0.25 * sin(t * 3.1 + uv.x * 5.0);
             col += col * (neon * (pulse - 0.8) * 0.55 * pw);
           } else if (u_mode == 6) {
-            // Drifting icy blizzard mist across slopes + crisp snowfall layers
-            float slopeFog = fbm(vec2(uv.x * 3.6 - t * 0.22, uv.y * 4.8 + t * 0.07));
-            float coldDisp = (slopeFog - 0.48) * 0.008 * pw;
-            col = texture2D(u_tex, safeUv(uv + vec2(coldDisp, coldDisp * 0.3) + par)).rgb;
-            float snowMist = smoothstep(0.45, 0.88, slopeFog) * smoothstep(0.35, 0.95, uv.y);
-            col = mix(col, vec3(0.92, 0.96, 1.0), snowMist * 0.28 * pw);
-            float f1 = smoothstep(0.86, 0.98, noise(vec2(uv.x * 36.0 - t * 2.2 + sin(uv.y * 8.0 + t), uv.y * 24.0 - t * 3.6)));
-            float f2 = smoothstep(0.88, 0.99, noise(vec2(uv.x * 62.0 - t * 1.4, uv.y * 44.0 - t * 2.4)));
-            col += vec3(0.88, 0.94, 1.0) * (f1 * 0.55 + f2 * 0.4) * pw;
+            // Crisp icy breeze + layered snowfall (no foggy overlay)
+            float breeze = (fbm(vec2(uv.x * 3.4 - t * 0.22, uv.y * 4.0)) - 0.48) * 0.006 * pw;
+            col = texture2D(u_tex, safeUv(uv + vec2(breeze, breeze * 0.25) + par)).rgb;
+            float f1 = smoothstep(0.86, 0.98, noise(vec2(uv.x * 36.0 - t * 2.0 + sin(uv.y * 8.0 + t), uv.y * 24.0 - t * 3.5)));
+            float f2 = smoothstep(0.88, 0.99, noise(vec2(uv.x * 62.0 - t * 1.2, uv.y * 44.0 - t * 2.2)));
+            col += vec3(0.88, 0.94, 1.0) * (f1 * 0.52 + f2 * 0.36) * pw;
+          } else if (u_mode == 8) {
+            // Obsidian circular orbital glass ribbon flow (no fog)
+            vec2 cVec = uv - vec2(0.50, 0.56);
+            float dist = length(cVec);
+            float ang = atan(cVec.y, cVec.x);
+            float ribbonMask = smoothstep(0.05, 0.34, luma);
+            vec2 tanDir = (dist > 0.001) ? vec2(-cVec.y, cVec.x) / dist : vec2(0.0);
+            vec2 radDir = (dist > 0.001) ? (cVec / dist) : vec2(0.0);
+            float orbitWave = sin(ang * 3.0 - t * 1.15 + dist * 5.2);
+            float crossWave = cos(ang * 2.0 + t * 0.85 - dist * 4.0);
+            vec2 flowDisp = (tanDir * (orbitWave * 0.014) + radDir * (crossWave * 0.008)) * ribbonMask * pw + par;
+            col = texture2D(u_tex, safeUv(uv + flowDisp)).rgb;
+            float sheen = 0.5 + 0.5 * sin(ang * 2.0 - t * 1.6 + dist * 6.5);
+            col += col * (pow(sheen, 3.0) * ribbonMask * 0.42 * pw);
+          } else if (u_mode == 9) {
+            // New Year festive pine sway + twinkling fairy lights
+            float pineMask = smoothstep(0.05, 0.95, uv.y) * smoothstep(0.04, 0.55, orig.g);
+            float wind = (fbm(vec2(uv.x * 4.0 - t * 0.32, uv.y * 3.0)) - 0.5) * 0.009 * pineMask * pw;
+            col = texture2D(u_tex, safeUv(uv + vec2(wind, 0.0) + par)).rgb;
+            float fairy = smoothstep(0.42, 0.88, luma) * smoothstep(0.18, 0.92, sat);
+            float tw = 0.55 + 0.45 * sin(t * 3.4 + hash(floor(uv * 28.0)) * 19.0);
+            col += col * (fairy * tw * 0.65 * pw);
           } else {
-            // Mode 7: 3D depth parallax & subtle breathing
-            float breathe = 1.0 - 0.015 * (0.5 + 0.5 * sin(t * 0.45)) * pw;
-            vec2 pUv = (uv - 0.5) * breathe + 0.5 + par * 1.5;
+            // Fallback parallax
+            float breathe = 1.0 - 0.014 * (0.5 + 0.5 * sin(t * 0.45)) * pw;
+            vec2 pUv = (uv - 0.5) * breathe + 0.5 + par * 1.4;
             col = texture2D(u_tex, safeUv(pUv)).rgb;
           }
 
@@ -3269,7 +3312,68 @@
 
     window.addEventListener("resize", () => {
       if (liveActiveMode !== "off") sizeLiveCanvas();
+      if (typeof sizeNyFgCanvas === "function") sizeNyFgCanvas();
     }, { passive: true });
+
+    const nyFg = document.getElementById("ny-snow-fg");
+    const nyCtx = nyFg ? nyFg.getContext("2d", { alpha: true }) : null;
+    let nyRaf = 0;
+    let nyLast = 0;
+    let nyFlakes = [];
+    function sizeNyFgCanvas() {
+      if (!nyFg) return;
+      nyFg.width = window.innerWidth;
+      nyFg.height = window.innerHeight;
+      if (!nyFlakes.length) {
+        for (let i = 0; i < 65; i++) {
+          nyFlakes.push({
+            x: Math.random() * nyFg.width,
+            y: Math.random() * nyFg.height,
+            r: 1.2 + Math.random() * 2.6,
+            vy: 0.7 + Math.random() * 1.4,
+            vx: (Math.random() - 0.5) * 0.45,
+            ph: Math.random() * 6.28,
+            a: 0.42 + Math.random() * 0.5
+          });
+        }
+      }
+    }
+    function drawNySnow(ts) {
+      nyRaf = 0;
+      if (document.hidden || document.documentElement.getAttribute("data-theme") !== "newyear" || !nyCtx || !nyFg) return;
+      nyRaf = requestAnimationFrame(drawNySnow);
+      if (ts - nyLast < 32) return;
+      nyLast = ts;
+      const w = nyFg.width, h = nyFg.height;
+      nyCtx.clearRect(0, 0, w, h);
+      for (const f of nyFlakes) {
+        f.ph += 0.035;
+        f.x += f.vx + Math.sin(f.ph) * 0.42;
+        f.y += f.vy;
+        if (f.y > h + 8) { f.y = -6; f.x = Math.random() * w; }
+        if (f.x > w + 8) f.x = -6;
+        if (f.x < -8) f.x = w + 6;
+        nyCtx.globalAlpha = f.a;
+        nyCtx.fillStyle = "#ffffff";
+        nyCtx.beginPath();
+        nyCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        nyCtx.fill();
+      }
+    }
+    function syncNyFgSnow() {
+      const on = document.documentElement.getAttribute("data-theme") === "newyear" && !document.hidden;
+      if (!nyFg) return;
+      nyFg.classList.toggle("hidden", !on);
+      if (on) {
+        sizeNyFgCanvas();
+        if (!nyRaf) nyRaf = requestAnimationFrame(drawNySnow);
+      } else if (nyRaf) {
+        cancelAnimationFrame(nyRaf);
+        nyRaf = 0;
+        if (nyCtx) nyCtx.clearRect(0, 0, nyFg.width, nyFg.height);
+      }
+    }
+    syncNyFgSnow();
 
     renderDials();
     applyLayout();
@@ -3797,6 +3901,7 @@
         clearTimeout(mediaPollTimer);
       }
       syncLiveWallpaper();
+      syncNyFgSnow();
     });
     document.documentElement.classList.toggle("nt-hidden", document.hidden);
     pollMedia();
