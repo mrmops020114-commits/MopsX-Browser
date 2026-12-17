@@ -616,50 +616,10 @@
     }
   }
 
-  const PLUG_CATALOG = [
-    {
-      id: "cat-hide-cookies",
-      name: "Скрыть Cookie-баннеры",
-      desc: "Прячет всплывающие окна с cookie на большинстве сайтов",
-      matches: "*",
-      css: "[id*='cookie' i],[class*='cookie-banner' i],[class*='cookie-consent' i],[class*='gdpr' i],#onetrust-banner-sdk,.cc-window{display:none!important;}",
-      js: ""
-    },
-    {
-      id: "cat-vid-speed",
-      name: "Скорость видео [ / ]",
-      desc: "Клавиши ] и [ ускоряют или замедляют любое HTML5-видео",
-      matches: "*",
-      css: "",
-      js: "if(!window.__mopsxVidSpd){window.__mopsxVidSpd=1;window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(e.key===']'||e.key==='['||e.key==='\\\\'){const d=e.key===']'?0.25:(e.key==='['?-0.25:0);window.__mopsxVidSpd=e.key==='\\\\'?1:Math.min(4,Math.max(0.25,window.__mopsxVidSpd+d));document.querySelectorAll('video').forEach(v=>{v.playbackRate=window.__mopsxVidSpd;});}});}"
-    },
-    {
-      id: "cat-unlock-scroll",
-      name: "Разблокировать скролл",
-      desc: "Снимает принудительную блокировку прокрутки на страницах",
-      matches: "*",
-      css: "html,body{overflow:auto!important;}",
-      js: ""
-    },
-    {
-      id: "cat-sleek-scroll",
-      name: "Стильный скроллбар",
-      desc: "Тонкая полупрозрачная полоса прокрутки вместо стандартной",
-      matches: "*",
-      css: "::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(124,140,255,0.42);border-radius:99px}::-webkit-scrollbar-thumb:hover{background:rgba(124,140,255,0.75)}",
-      js: ""
-    },
-    {
-      id: "cat-focus-read",
-      name: "Комфортное чтение",
-      desc: "Ограничивает ширину статей на Wikipedia и Habr для лёгкого чтения",
-      matches: "wikipedia.org, habr.com",
-      css: "body{line-height:1.68!important;}#content,.tm-article-presenter{max-width:960px!important;margin-left:auto!important;margin-right:auto!important;}",
-      js: ""
-    }
-  ];
+  const PLUG_CATALOG = Array.isArray(window.MOPSX_PLUGIN_CATALOG) ? window.MOPSX_PLUGIN_CATALOG : [];
 
   let plugFilterTab = "all";
+  let plugStoreCat = "Все";
   let plugSearchQ = "";
   let plugEditId = "";
 
@@ -680,6 +640,7 @@
   }
 
   function pluginIconSvg(pl) {
+    if (typeof window.mopsxPlugIconSvg === "function") return window.mopsxPlugIconSvg(pl);
     const id = (pl && pl.id) || "";
     if (id.includes("clean")) return `<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
     if (id.includes("dark")) return `<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
@@ -722,13 +683,32 @@
     const q = plugSearchQ.trim().toLowerCase();
 
     if (plugFilterTab === "store") {
-      const lbl = document.createElement("div");
-      lbl.className = "plug-sec-lbl";
-      lbl.textContent = "Готовые плагины в 1 клик";
-      plugpBody.appendChild(lbl);
-      const items = PLUG_CATALOG.filter((item) => !q || (item.name + " " + item.desc + " " + item.matches).toLowerCase().includes(q));
+      const chipsRow = document.createElement("div");
+      chipsRow.className = "plug-cat-chips";
+      ["Все", "Рекомендованные", "Приватность", "YouTube и Видео", "Удобство", "Оформление"].forEach((cat) => {
+        const ch = document.createElement("button");
+        ch.type = "button";
+        ch.className = "plug-cat-chip" + (plugStoreCat === cat ? " active" : "");
+        ch.textContent = cat;
+        ch.addEventListener("click", (e) => {
+          e.stopPropagation();
+          plugStoreCat = cat;
+          renderPlugPopover();
+        });
+        chipsRow.appendChild(ch);
+      });
+      plugpBody.appendChild(chipsRow);
+
+      const items = PLUG_CATALOG.filter((item) => {
+        if (plugStoreCat === "Рекомендованные" && !item.recommended) return false;
+        if (plugStoreCat !== "Все" && plugStoreCat !== "Рекомендованные" && item.category !== plugStoreCat) return false;
+        return !q || (item.name + " " + item.desc + " " + (item.category || "") + " " + item.matches).toLowerCase().includes(q);
+      });
       if (!items.length) {
-        plugpBody.innerHTML += `<div class="bh-empty"><div>Ничего не найдено</div><span>Попробуйте другой запрос</span></div>`;
+        const empty = document.createElement("div");
+        empty.className = "bh-empty";
+        empty.innerHTML = `<div>Ничего не найдено</div><span>Попробуйте другую категорию или запрос</span>`;
+        plugpBody.appendChild(empty);
       }
       items.forEach((item) => {
         const installed = state.plugins.some((p) => p && p.id === item.id);
@@ -736,23 +716,29 @@
         card.className = "plug-card" + (installed ? " is-on" : "");
         const ic = document.createElement("div");
         ic.className = "plug-card-ic";
+        if (item.colorA && item.colorB) {
+          ic.style.background = `linear-gradient(135deg, ${item.colorA}, ${item.colorB})`;
+          ic.style.borderColor = "rgba(255,255,255,0.22)";
+          ic.style.color = "#fff";
+        }
         ic.innerHTML = pluginIconSvg(item);
         const meta = document.createElement("div");
         meta.className = "plug-meta";
-        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
+        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-rating"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
         meta.querySelector(".plug-name").textContent = item.name;
-        meta.querySelector(".plug-scope").textContent = item.matches === "*" ? "Все сайты" : item.matches;
+        meta.querySelector(".plug-rating").textContent = item.rating ? `★ ${item.rating}` : "";
+        meta.querySelector(".plug-scope").textContent = item.category || (item.matches === "*" ? "Все сайты" : item.matches);
         meta.querySelector(".plug-desc").textContent = item.desc;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "plug-install-btn" + (installed ? " installed" : "");
-        btn.textContent = installed ? "Установлен" : "Добавить";
+        btn.textContent = installed ? "✓ Установлен" : "+ Добавить";
         btn.disabled = installed;
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           if (state.plugins.some((p) => p && p.id === item.id)) return;
           const next = [...state.plugins, { ...item, enabled: true, builtin: false }];
-          savePluginsList(next, `Установлен: ${item.name}`);
+          savePluginsList(next, `Установлено дополнение: ${item.name}`);
         });
         card.appendChild(ic);
         card.appendChild(meta);
@@ -3009,10 +2995,13 @@
     requestAnimationFrame(reportPopover);
     send({ action: "update_download" });
   });
-  $("plugp-settings")?.addEventListener("click", () => {
+  const openPluginsStore = (e) => {
+    if (e) e.stopPropagation();
     togglePlugPopover(false);
     send({ action: "open_settings_plugins" });
-  });
+  };
+  $("plugp-settings")?.addEventListener("click", openPluginsStore);
+  $("plugp-open-store")?.addEventListener("click", openPluginsStore);
   $("plugp-add-btn")?.addEventListener("click", () => {
     if (!plugpForm?.classList.contains("hidden") && !plugEditId) {
       plugpForm.classList.add("hidden");
