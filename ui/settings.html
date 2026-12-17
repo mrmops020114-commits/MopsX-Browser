@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Настройки — MopsX</title>
   <style>
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
     :root {
       --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
       --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -2100,7 +2105,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.4.0</span>
+              <span class="badge" id="upd-cur-ver">v1.5.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -3320,10 +3325,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "1.4.0",
+          version: "1.5.0",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 1.4.0",
+          title: "Вышло обновление MopsX 1.5.0",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);

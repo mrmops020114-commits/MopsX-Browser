@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.4.0";
+static constexpr const char* kAppVersion = "1.5.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -732,8 +732,8 @@ public:
         int sh = GetSystemMetrics(SM_CYSCREEN);
         if (vw <= 0) { vx = 0; vw = sw; }
         if (vh <= 0) { vy = 0; vh = sh; }
-        int ww = (saved_win_w >= 760) ? std::min(saved_win_w, std::max(760, vw)) : std::min(1440, std::max(1024, sw - 120));
-        int wh = (saved_win_h >= 480) ? std::min(saved_win_h, std::max(480, vh)) : std::min(900, std::max(680, sh - 100));
+        int ww = (saved_win_w >= 760) ? std::min(saved_win_w, std::max(760, vw)) : std::min(vw - 36, std::min(1380, std::max(960, sw - 100)));
+        int wh = (saved_win_h >= 480) ? std::min(saved_win_h, std::max(480, vh)) : std::min(vh - 36, std::min(880, std::max(640, sh - 90)));
         int wx = (saved_win_w >= 760 && saved_win_x != CW_USEDEFAULT)
             ? std::clamp(saved_win_x, vx - ww + 140, vx + vw - 140)
             : (sw - ww) / 2;
@@ -2066,6 +2066,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (FAILED(hr) || !ctrl) return hr;
                 chrome_ctrl.reset(ctrl);
                 chrome_ctrl->AddRef();
+                chrome_ctrl->put_ZoomFactor(1.0);
                 chrome_ctrl->get_CoreWebView2(chrome_wv.put());
 
                 // Match dark shell background so there's zero white flash.
@@ -2790,9 +2791,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.4.0" + tail;
+                        ua = head + L" MopsX/1.5.0" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.4.0";
+                        ua += L" MopsX/1.5.0";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }
@@ -2902,7 +2903,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 // AdBlock filter on all requests + Tracking Prevention.
                 t->webview->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 ApplyTrackingPrevention(t->webview.get());
-                if (std::abs(t->zoom - 1.0) > 0.01) {
+                const bool is_local = t->url.starts_with(L"https://aether.local/");
+                if (is_local) {
+                    t->zoom = 1.0;
+                    t->controller->put_ZoomFactor(1.0);
+                } else if (std::abs(t->zoom - 1.0) > 0.01) {
                     t->controller->put_ZoomFactor(t->zoom);
                 }
                 if (t->muted && t->webview8) {
@@ -2949,8 +2954,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             tab->title = L"New Tab";
             tab->loading = false;
             tab->pinned = false;
-            tab->zoom = default_zoom;
-            tab->controller->put_ZoomFactor(default_zoom);
+            tab->zoom = 1.0;
+            tab->controller->put_ZoomFactor(1.0);
             tab->last_active_ms = GetTickCount64();
             int id = tab->id;
             WireTabEvents(tab.get());
@@ -3084,8 +3089,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     CoTaskMemFree(title);
                 }
                 EmitTabUpdate(*tab);
-                // Apply per-domain saved zoom
-                if (!tab->url.empty() && !tab->url.starts_with(L"https://aether.local/") && tab->controller) {
+                // Apply per-domain saved zoom (internal pages stay locked at 1.0 for consistent UI)
+                if (tab->controller && tab->url.starts_with(L"https://aether.local/")) {
+                    if (std::abs(tab->zoom - 1.0) > 0.01) {
+                        tab->zoom = 1.0;
+                        tab->controller->put_ZoomFactor(1.0);
+                        EmitTabUpdate(*tab);
+                    }
+                } else if (!tab->url.empty() && !tab->url.starts_with(L"https://aether.local/") && tab->controller) {
                     std::string host = ExtractHostUtf8(WideToUtf8(tab->url));
                     auto itz = host.empty() ? domain_zooms.end() : domain_zooms.find(host);
                     double wanted = (itz != domain_zooms.end()) ? itz->second : default_zoom;
@@ -4185,6 +4196,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     void SetTabZoom(Tab* t, double zoom) {
         if (!t || !t->controller) return;
+        if (!t->url.empty() && t->url.starts_with(L"https://aether.local/")) {
+            t->zoom = 1.0;
+            t->controller->put_ZoomFactor(1.0);
+            EmitTabUpdate(*t);
+            return;
+        }
         zoom = std::clamp(std::round(zoom * 10.0) / 10.0, 0.25, 3.0);
         t->zoom = zoom;
         t->controller->put_ZoomFactor(zoom);

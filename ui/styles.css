@@ -1,14 +1,20 @@
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 :root {
   --radius-sm: 9px;
   --radius-md: 14px;
   --radius-pill: 999px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --titlebar-h: 46px;
-  --navbar-h: 52px;
+  --titlebar-h: clamp(38px, 4.3vh, 46px);
+  --navbar-h: clamp(44px, 4.9vh, 52px);
   --bookmarks-h: 34px;
-  --sidebar-w: 236px;
-  --panel-w: 348px;
+  --sidebar-w: clamp(208px, 18vw, 236px);
+  --panel-w: clamp(300px, 26vw, 356px);
   --fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
   --spring: 260ms cubic-bezier(0.16, 1, 0.3, 1);
   --wallpaper: url("wallpapers/sunset.jpg");
@@ -1428,8 +1434,8 @@ svg {
 .side-panel {
   display: flex;
   flex-direction: column;
-  width: var(--panel-w);
-  min-width: var(--panel-w);
+  width: min(var(--panel-w), calc(100vw - 20px));
+  min-width: 0;
   flex-shrink: 0;
   margin: 0;
   border-radius: 0;
@@ -2673,8 +2679,8 @@ html[data-theme="snow"] .incognito-pill { color: #5b21b6; background: rgba(139, 
   position: fixed;
   top: calc(var(--titlebar-h) + var(--navbar-h) + 6px);
   right: 16px;
-  width: 376px;
-  max-height: 460px;
+  width: min(376px, calc(100vw - 24px));
+  max-height: min(480px, calc(100vh - var(--titlebar-h) - var(--navbar-h) - 20px));
   border-radius: 18px;
   background: color-mix(in srgb, var(--bg-2) 94%, #090b12 6%);
   backdrop-filter: blur(28px) saturate(150%);
@@ -2687,12 +2693,12 @@ html[data-theme="snow"] .incognito-pill { color: #5b21b6; background: rgba(139, 
   animation: popFade 140ms ease both;
 }
 .dl-popover-wide {
-  width: 398px;
-  max-height: 510px;
+  width: min(398px, calc(100vw - 24px));
+  max-height: min(510px, calc(100vh - var(--titlebar-h) - var(--navbar-h) - 20px));
 }
 .bh-popover {
-  width: 398px;
-  max-height: 540px;
+  width: min(398px, calc(100vw - 24px));
+  max-height: min(540px, calc(100vh - var(--titlebar-h) - var(--navbar-h) - 20px));
 }
 .bhp-tabs {
   display: inline-flex;
@@ -3842,7 +3848,7 @@ html.liquid-glass .bookmark-chip:active {
   pointer-events: none;
 }
 .plug-popover {
-  width: 404px;
+  width: min(404px, calc(100vw - 24px));
   right: 72px;
 }
 .plug-ic {
@@ -4366,8 +4372,8 @@ html.quiet-ui * {
   color: #111827;
 }
 .friends-popover {
-  width: 404px;
-  max-height: 560px;
+  width: min(404px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - var(--titlebar-h) - var(--navbar-h) - 20px));
 }
 .fr-head-ic {
   width: 36px !important;
@@ -4709,11 +4715,12 @@ html.auth-blocking #content-mount {
 }
 .auth-overlay {
   position: fixed;
-  inset: 38px 0 0 0;
+  inset: var(--titlebar-h) 0 0 0;
   z-index: 950;
   display: grid;
   place-items: center;
-  padding: 20px;
+  padding: clamp(12px, 3vh, 22px);
+  overflow-y: auto;
   background:
     radial-gradient(ellipse 680px 420px at 50% 34%, color-mix(in srgb, var(--icon-a) 13%, transparent), transparent 62%),
     radial-gradient(ellipse 520px 340px at 50% 72%, color-mix(in srgb, var(--icon-c) 9%, transparent), transparent 65%),
@@ -4943,3 +4950,18 @@ html.auth-blocking #content-mount {
 }
 .auth-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .auth-cta:disabled { opacity: 0.65; cursor: default; transform: none; }
+
+/* Universal Responsive Scaling across small/medium/high-DPI screens */
+@media (max-width: 1080px) {
+  .navbar { padding: 0 8px; gap: 6px; }
+  .nav-group { gap: 2px; }
+  .omnibox-wrap { margin: 0 4px; }
+  .icon-btn { width: 30px; height: 30px; }
+}
+@media (max-height: 700px) {
+  .auth-modal { padding: 18px 20px 16px; gap: 10px; }
+  .auth-ava-preview { width: 58px; height: 58px; }
+  .auth-hero h3 { font-size: 17px; }
+  .auth-field { height: 36px; }
+  .auth-cta, .auth-foot .panel-btn { height: 34px; }
+}

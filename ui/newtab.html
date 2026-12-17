@@ -9,6 +9,9 @@
     html, body {
       width: 100%;
       height: 100%;
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
       font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
       color: #f8f9fc;
       background: #0b0d14;
@@ -128,7 +131,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: clamp(48px, 12vh, 118px) 24px 56px;
+      padding: clamp(26px, 8vh, 108px) clamp(16px, 3vw, 28px) clamp(24px, 5.5vh, 52px);
       transition: padding 260ms ease;
     }
 
@@ -319,8 +322,8 @@
     /* Polished Discord Clyde-style Mops mascot with playful blink + ear flop + halo pulse */
     .emblem-wrap {
       position: relative;
-      width: calc(86px * var(--mascot-scale, 1));
-      height: calc(86px * var(--mascot-scale, 1));
+      width: calc(clamp(56px, min(7.2vw, 11vh), 88px) * var(--mascot-scale, 1));
+      height: calc(clamp(56px, min(7.2vw, 11vh), 88px) * var(--mascot-scale, 1));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -345,8 +348,8 @@
 
     .hero-pug-rig {
       position: relative;
-      width: calc(90px * var(--mascot-scale, 1));
-      height: calc(90px * var(--mascot-scale, 1));
+      width: calc(clamp(58px, min(7.5vw, 11.4vh), 92px) * var(--mascot-scale, 1));
+      height: calc(clamp(58px, min(7.5vw, 11.4vh), 92px) * var(--mascot-scale, 1));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -464,7 +467,7 @@
     .clock {
       display: flex;
       align-items: baseline;
-      font-size: calc(clamp(64px, 9vw, 102px) * var(--clock-scale, 1));
+      font-size: calc(clamp(50px, min(7.2vw, 11vh), 98px) * var(--clock-scale, 1));
       font-weight: 300;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.05em;
@@ -840,11 +843,11 @@
 
     /* Raycast / Spotlight Command-Palette Search Bar */
     .search-shell {
-      width: min(560px, 100%);
+      width: min(560px, 92vw);
       display: flex;
       align-items: center;
       gap: 12px;
-      height: 52px;
+      height: clamp(44px, 5.8vh, 52px);
       padding: 0 12px 0 18px;
       border-radius: 16px;
       background: rgba(16, 18, 26, 0.38);
@@ -1033,8 +1036,9 @@
       align-items: center;
       flex-wrap: wrap;
       justify-content: center;
+      max-width: min(94vw, 880px);
       gap: 8px;
-      padding: 10px 14px;
+      padding: clamp(7px, 1vh, 10px) clamp(10px, 1.4vw, 14px);
       border-radius: 22px;
       background: rgba(16, 18, 26, 0.34);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1997,6 +2001,15 @@
     }
     html[data-theme="snow"] .ntw-m-btn.play:hover { background: #1e293b; }
     .ntw-m-btn.play svg { fill: currentColor; stroke: none; width: 18px; height: 18px; }
+    @media (max-height: 760px) {
+      .hero { gap: 14px; }
+      .dial { width: 42px; height: 42px; }
+      .dial-icon { width: 36px; height: 36px; }
+      .dial-icon img { width: 32px; height: 32px; }
+    }
+    @media (max-width: 960px) {
+      .nt-widget { width: min(210px, 34vw); padding: 10px 12px; }
+    }
   </style>
 </head>
 <body>
