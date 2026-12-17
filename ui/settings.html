@@ -806,16 +806,26 @@
     }
     .store-card-top { display: flex; align-items: flex-start; gap: 12px; }
     .store-ic {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
       color: #fff;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 18px rgba(0, 0, 0, 0.28);
     }
-    .store-ic svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .store-ic svg {
+      width: 23px;
+      height: 23px;
+      stroke: #fff;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.26));
+    }
     .store-meta { min-width: 0; flex: 1; }
     .store-name { font-size: 14px; font-weight: 700; color: var(--text-0); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .store-rec-pill {
@@ -827,7 +837,7 @@
       border: 1px solid rgba(251, 191, 36, 0.38);
       color: #fbbf24;
     }
-    .store-author { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+    .store-submeta { font-size: 11.4px; color: var(--text-2); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .store-desc { font-size: 12.2px; color: var(--text-1); line-height: 1.42; }
     .store-foot {
       display: flex;
@@ -837,8 +847,16 @@
       padding-top: 8px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .store-stats { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-2); }
-    .store-stars { color: #fbbf24; font-weight: 700; }
+    .store-stats { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-2); }
+    .store-type-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--icon-a) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--icon-a) 38%, transparent);
+      color: var(--text-0);
+    }
     .store-tag {
       font-size: 10.5px;
       padding: 2px 7px;
@@ -2139,7 +2157,7 @@
               <div class="store-hero-title">Каталог дополнений MopsX</div>
               <div class="store-hero-sub">Рекомендованные моды, защита от слежки и улучшение сайтов в один клик</div>
             </div>
-            <span class="store-stat-pill" id="store-stat-pill">0 установлено · 12 в каталоге</span>
+            <span class="store-stat-pill" id="store-stat-pill">0 установлено · 20 в каталоге</span>
           </div>
 
           <div class="card" data-keywords="магазин каталог плагины дополнения видео приватность темы">
@@ -3030,7 +3048,7 @@
         const items = STORE_CATALOG.filter((item) => {
           if (activeStoreCat === "Рекомендованные" && !item.recommended) return false;
           if (activeStoreCat !== "Все" && activeStoreCat !== "Рекомендованные" && item.category !== activeStoreCat) return false;
-          return !q || (item.name + " " + item.desc + " " + item.category + " " + item.author + " " + item.matches).toLowerCase().includes(q);
+          return !q || (item.name + " " + item.desc + " " + item.category + " " + item.matches).toLowerCase().includes(q);
         });
         grid.innerHTML = "";
         if (!items.length) {
@@ -3059,11 +3077,11 @@
             rp.textContent = "Рекомендуем";
             nm.appendChild(rp);
           }
-          const auth = document.createElement("div");
-          auth.className = "store-author";
-          auth.textContent = `от ${item.author || "MopsX"}`;
+          const sub = document.createElement("div");
+          sub.className = "store-submeta";
+          sub.textContent = (!item.matches || item.matches === "*") ? "Для всех сайтов" : `Сайты: ${item.matches}`;
           meta.appendChild(nm);
-          meta.appendChild(auth);
+          meta.appendChild(sub);
           top.appendChild(ic);
           top.appendChild(meta);
 
@@ -3075,8 +3093,10 @@
           foot.className = "store-foot";
           const st = document.createElement("div");
           st.className = "store-stats";
-          st.innerHTML = `<span class="store-stars">★ ${item.rating || "4.8"}</span><span>${item.users || "1.0K"}</span><span class="store-tag"></span>`;
+          const modKind = (item.css && item.js) ? "CSS + JS" : (item.css ? "CSS" : "JS");
+          st.innerHTML = `<span class="store-tag"></span><span class="store-type-badge"></span>`;
           st.querySelector(".store-tag").textContent = item.category || "Мод";
+          st.querySelector(".store-type-badge").textContent = modKind;
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "store-add-btn" + (installed ? " added" : "");

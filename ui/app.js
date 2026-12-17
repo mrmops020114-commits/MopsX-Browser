@@ -724,9 +724,8 @@
         ic.innerHTML = pluginIconSvg(item);
         const meta = document.createElement("div");
         meta.className = "plug-meta";
-        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-rating"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
+        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
         meta.querySelector(".plug-name").textContent = item.name;
-        meta.querySelector(".plug-rating").textContent = item.rating ? `★ ${item.rating}` : "";
         meta.querySelector(".plug-scope").textContent = item.category || (item.matches === "*" ? "Все сайты" : item.matches);
         meta.querySelector(".plug-desc").textContent = item.desc;
         const btn = document.createElement("button");
