@@ -15,6 +15,7 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <tlhelp32.h>
 #include <windowsx.h>
 #include <winhttp.h>
 #include <WebView2.h>
@@ -34,6 +35,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "adblock.hpp"
@@ -603,6 +605,7 @@ public:
     static constexpr UINT_PTR kTimerSaveSession = 1004;
     static constexpr UINT_PTR kTimerUpdatePoll = 1005;
     int default_check_ticks = 0;
+    ULONGLONG last_ws_trim_ms = 0;
 
     int last_media_tab_id = -1;
     ULONGLONG last_tab_media_ms = 0;
@@ -1949,10 +1952,10 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void InitWebView2Env() {
-        // GPU rasterization, zero-copy compositing, QUIC, shared per-site renderers for lower RAM, unmuted autoplay.
+        // Shared per-site renderers, capped process count, native window occlusion enabled to save GPU/RAM in background.
         SetEnvironmentVariableW(
             L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            L"--process-per-site --autoplay-policy=no-user-gesture-required --enable-gpu-rasterization --enable-zero-copy --enable-quic --enable-parallel-downloading --enable-features=ParallelDownloading --enable-smooth-scrolling --disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,DownloadBubble");
+            L"--process-per-site --renderer-process-limit=6 --autoplay-policy=no-user-gesture-required --enable-quic --enable-parallel-downloading --enable-features=ParallelDownloading --enable-smooth-scrolling --disable-features=msSmartScreenProtection,DownloadBubble");
 
         std::wstring profile_dir = is_incognito
             ? (data_dir + L"\\incognito_" + std::to_wstring(GetCurrentProcessId()))
@@ -2636,7 +2639,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void PrewarmSpareTab() {
-        if (!env || !prewarm_enabled || spare_tab) return;
+        if (!env || !prewarm_enabled || spare_tab || tabs.size() >= 6) return;
         auto tab = std::make_unique<Tab>();
         tab->id = 0;
         tab->url = kNewTabUrl;
@@ -3730,18 +3733,81 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         SwitchTab(tabs[next]->id);
     }
 
+    void TrimWebViewWorkingSets(bool force = false) {
+        ULONGLONG now = GetTickCount64();
+        if (!force && (now - last_ws_trim_ms) < 20000ULL) return;
+        last_ws_trim_ms = now;
+        SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
+        DWORD root_pid = GetCurrentProcessId();
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap == INVALID_HANDLE_VALUE) return;
+        std::vector<PROCESSENTRY32W> procs;
+        PROCESSENTRY32W pe{};
+        pe.dwSize = sizeof(pe);
+        if (Process32FirstW(snap, &pe)) {
+            do { procs.push_back(pe); } while (Process32NextW(snap, &pe));
+        }
+        CloseHandle(snap);
+        std::unordered_set<DWORD> tree;
+        tree.insert(root_pid);
+        bool added = true;
+        while (added) {
+            added = false;
+            for (const auto& p : procs) {
+                if (tree.count(p.th32ParentProcessID) && !tree.count(p.th32ProcessID) &&
+                    _wcsicmp(p.szExeFile, L"msedgewebview2.exe") == 0) {
+                    tree.insert(p.th32ProcessID);
+                    added = true;
+                }
+            }
+        }
+        for (DWORD pid : tree) {
+            if (pid == root_pid) continue;
+            HANDLE h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+            if (h) {
+                SetProcessWorkingSetSize(h, static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
+                CloseHandle(h);
+            }
+        }
+    }
+
+    void DiscardTabController(Tab* t) {
+        if (!t || t->id == active_tab_id || t->audio_playing || t->pinned || !t->controller || t->url == kSettingsUrl) return;
+        t->controller->put_IsVisible(FALSE);
+        t->controller->Close();
+        t->controller.reset();
+        t->webview.reset();
+        t->webview3.reset();
+        t->webview4.reset();
+        t->webview8.reset();
+        t->webview15.reset();
+        t->webview19.reset();
+        t->plugin_script_id.clear();
+        t->applied_bounds = { -1, -1, -1, -1 };
+        t->loading = false;
+        t->deferred_load = true;
+        t->suspended = true;
+        EmitTabUpdate(*t);
+        ScheduleSessionSave();
+    }
+
     void SuspendTab(Tab* t) {
         if (!t || !t->webview3 || t->id == active_tab_id || t->suspended) return;
         SetTabMemoryLow(t, true);
+        t->controller->put_IsVisible(FALSE);
         auto* cb = MakeCallback<ICoreWebView2TrySuspendCompletedHandler, HRESULT, BOOL>(IID_ICoreWebView2TrySuspendCompletedHandler, [this, id = t->id](HRESULT hr, BOOL ok) -> HRESULT {
                 Tab* tab = FindTab(id);
-                if (tab && SUCCEEDED(hr) && ok) {
+                if (!tab || tab->id == active_tab_id) return S_OK;
+                if (SUCCEEDED(hr) && ok) {
                     tab->suspended = true;
                     EmitTabUpdate(*tab);
+                    TrimWebViewWorkingSets();
+                } else if (!tab->pinned && !tab->audio_playing && tab->url != kSettingsUrl) {
+                    DiscardTabController(tab);
+                    TrimWebViewWorkingSets();
                 }
                 return S_OK;
             });
-        t->controller->put_IsVisible(FALSE);
         t->webview3->TrySuspend(cb);
         cb->Release();
     }
@@ -4896,6 +4962,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 if (wp == kTimerAutoSleep) {
                     ULONGLONG now = GetTickCount64();
+                    if (self->spare_tab && self->spare_tab->last_active_ms > 0 &&
+                        (now - self->spare_tab->last_active_ms) >= 90000ULL) {
+                        if (self->spare_tab->controller) self->spare_tab->controller->Close();
+                        self->spare_tab.reset();
+                    }
                     ULONGLONG cutoff = (self->auto_sleep_minutes > 0)
                         ? static_cast<ULONGLONG>(self->auto_sleep_minutes) * 60000ULL
                         : 0ULL;
@@ -4908,7 +4979,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             }
                         }
                     }
-                    SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
+                    self->TrimWebViewWorkingSets();
                     return 0;
                 }
                 break;

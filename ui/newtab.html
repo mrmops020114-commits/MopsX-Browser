@@ -47,18 +47,18 @@
       --icon-a: #fde047; --icon-b: #f59e0b; --icon-c: #fb7185; --icon-core: #fef08a; --icon-glow: rgba(245, 158, 11, 0.62);
     }
 
-    /* Full-bleed atmospheric wallpaper with slow cinematic breathing */
+    /* Static crisp wallpaper without continuous kenBurns GPU re-blurring */
     .bg-photo {
       position: fixed;
-      inset: -24px;
+      inset: 0;
       background-image: url("wallpapers/sunset.jpg");
       background-size: cover;
       background-position: center;
       filter: brightness(var(--bg-bright, 1)) blur(var(--bg-blur, 0px)) saturate(1.12);
-      animation: kenBurns 32s ease-in-out infinite alternate;
-      transition: background-image 500ms ease, filter 220ms ease;
+      transition: background-image 400ms ease, filter 220ms ease;
       z-index: 0;
     }
+    html.nt-hidden * { animation-play-state: paused !important; }
 
     .bg-vignette {
       position: fixed;
@@ -73,11 +73,6 @@
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(226, 232, 240, 0.22));
     }
     html[data-theme="snow"] { color: #0f172a; }
-
-    @keyframes kenBurns {
-      0% { transform: scale(1.0) translate(0, 0); }
-      100% { transform: scale(1.07) translate(-10px, -6px); }
-    }
 
     @keyframes riseIn {
       0% { opacity: 0; transform: translateY(16px) scale(0.98); }
@@ -3386,17 +3381,35 @@
       }
     });
 
+    let mediaPollTimer = 0;
+    function scheduleMediaPoll() {
+      clearTimeout(mediaPollTimer);
+      if (document.hidden || ntLayout.widgetMusic === false) return;
+      const delay = (mediaState.active && mediaState.playing) ? 1500 : 4000;
+      mediaPollTimer = setTimeout(() => {
+        pollMedia();
+        scheduleMediaPoll();
+      }, delay);
+    }
+
     setInterval(() => {
-      if (mediaState.active && mediaState.playing && !mediaScrubbing && mediaState.dur > 0) {
+      if (!document.hidden && mediaState.active && mediaState.playing && !mediaScrubbing && mediaState.dur > 0) {
         const est = mediaState.pos + (Date.now() - mediaState.updatedAt) / 1000;
         updateMediaTimelineUi(est, mediaState.dur);
       }
-    }, 250);
-    setInterval(pollMedia, 1000);
+    }, 500);
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") pollMedia();
+      document.documentElement.classList.toggle("nt-hidden", document.hidden);
+      if (document.visibilityState === "visible") {
+        pollMedia();
+        scheduleMediaPoll();
+      } else {
+        clearTimeout(mediaPollTimer);
+      }
     });
+    document.documentElement.classList.toggle("nt-hidden", document.hidden);
     pollMedia();
+    scheduleMediaPoll();
   </script>
 </body>
 </html>
