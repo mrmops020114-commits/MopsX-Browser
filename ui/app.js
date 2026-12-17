@@ -90,6 +90,7 @@
   const friendsPopover = $("friends-popover");
   const friendsDot = $("friends-dot");
   const frBody = $("fr-body");
+  const authOverlay = $("auth-overlay");
   const authModal = $("auth-modal");
   const updateModal = $("update-modal");
   const cpPopover = $("cp-popover");
@@ -139,8 +140,14 @@
   function reportPopover() {
     let activePop = null;
     let rad = 18;
-    if (state.authOpen && authModal && !authModal.classList.contains("hidden")) { activePop = authModal; rad = 24; }
-    else if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
+    if (state.authOpen) {
+      if (lastPopKey !== "0,0,0,0,0") {
+        lastPopKey = "0,0,0,0,0";
+        send({ action: "popover_rect", x: 0, y: 0, w: 0, h: 0, r: 18 });
+      }
+      return;
+    }
+    if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
     else if (state.bmOpen && bmPopover && !bmPopover.classList.contains("hidden")) activePop = bmPopover;
     else if (state.histOpen && histPopover && !histPopover.classList.contains("hidden")) activePop = histPopover;
     else if (state.dlOpen && dlPopover && !dlPopover.classList.contains("hidden")) activePop = dlPopover;
@@ -601,8 +608,7 @@
       friendsPopover?.classList.add("hidden");
     }
     if (except !== "auth" && state.authOpen) {
-      state.authOpen = false;
-      authModal?.classList.add("hidden");
+      closeAuthModal();
     }
     if (except !== "find" && state.findOpen) {
       state.findOpen = false;
@@ -3120,13 +3126,18 @@
     authMode = mode === "login" ? "login" : "reg";
     state.authOpen = true;
     closeAllPopovers("auth");
+    document.documentElement.classList.add("auth-blocking");
+    send({ action: "content_visible", visible: false });
     syncAuthModalUi();
-    authModal?.classList.remove("hidden");
+    authOverlay?.classList.remove("hidden");
     requestAnimationFrame(reportPopover);
   }
   function closeAuthModal() {
     state.authOpen = false;
-    authModal?.classList.add("hidden");
+    document.documentElement.classList.remove("auth-blocking");
+    authOverlay?.classList.add("hidden");
+    send({ action: "content_visible", visible: true });
+    requestAnimationFrame(reportLayout);
     requestAnimationFrame(reportPopover);
   }
   function syncAuthModalUi() {
@@ -3134,8 +3145,14 @@
       b.classList.toggle("active", b.dataset.amode === authMode);
     });
     const isReg = authMode === "reg";
-    $("auth-nick")?.classList.toggle("hidden", !isReg);
+    $("auth-nick-wrap")?.classList.toggle("hidden", !isReg);
     $("auth-ava-picker")?.classList.toggle("hidden", !isReg);
+    if ($("auth-heading")) $("auth-heading").textContent = isReg ? "Создай свой профиль" : "С возвращением!";
+    if ($("auth-sub")) {
+      $("auth-sub").textContent = isReg
+        ? "Добавляй друзей по почте или ID и смотри, на каком сайте они сейчас"
+        : "Войди по почте и паролю — профиль, ава и список друзей восстановятся сами";
+    }
     if ($("auth-submit")) $("auth-submit").textContent = isReg ? "Создать аккаунт" : "Войти";
     const errEl = $("auth-err");
     if (errEl) { errEl.classList.add("hidden"); errEl.textContent = ""; }
@@ -3499,6 +3516,11 @@
       if (errEl) { errEl.textContent = (err && err.message) || "Не удалось загрузить фото"; errEl.classList.remove("hidden"); }
     }
     e.target.value = "";
+  });
+  $("auth-pass-eye")?.addEventListener("click", () => {
+    const p = $("auth-pass");
+    if (!p) return;
+    p.type = p.type === "password" ? "text" : "password";
   });
   $("auth-skip")?.addEventListener("click", () => {
     friendsClient?.skipOnboarding();

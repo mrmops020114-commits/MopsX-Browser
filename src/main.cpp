@@ -653,6 +653,7 @@ public:
     bool session_ready = false;
     std::string plugins_json = "[]";
     std::string pending_settings_section;
+    bool content_hidden_by_ui = false;
 
     double GetDpiScale() const {
         if (!hwnd) return 1.0;
@@ -4228,6 +4229,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         if (!content_host || !chrome_host) return;
         RECT rc{};
         GetClientRect(hwnd, &rc);
+        if (content_hidden_by_ui) {
+            ShowWindow(chrome_host, SW_SHOWNA);
+            SetWindowPos(chrome_host, HWND_TOP, 0, 0, rc.right, rc.bottom, SWP_NOACTIVATE);
+            SetWindowRgn(chrome_host, nullptr, TRUE);
+            ShowWindow(content_host, SW_HIDE);
+            SetWindowRgn(content_host, nullptr, TRUE);
+            return;
+        }
         if (is_fullscreen) {
             ShowWindow(chrome_host, SW_HIDE);
             SetWindowPos(content_host, HWND_TOP, 0, 0, rc.right, rc.bottom, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -4473,12 +4482,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (action == "content_visible") {
             bool vis = JsonGetBool(json, "visible", true);
-            if (content_host) {
-                ShowWindow(content_host, vis ? SW_SHOWNA : SW_HIDE);
-            }
+            content_hidden_by_ui = !vis;
             if (auto* t = ActiveTab(); t && t->controller) {
                 t->controller->put_IsVisible(vis && !t->suspended);
             }
+            RaiseContentHost();
             return;
         }
         if (action == "tab_new" || action == "new_tab") {

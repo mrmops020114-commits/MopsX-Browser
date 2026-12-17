@@ -565,42 +565,61 @@
     </div>
   </section>
 
-  <!-- First-Run Account Registration / Sign-In Modal -->
-  <section id="auth-modal" class="upd-modal auth-modal hidden" role="dialog" aria-label="Аккаунт MopsX">
-    <div class="auth-head">
-      <div class="auth-ava-preview" id="auth-ava-prev"></div>
-      <div>
-        <h3>Аккаунт MopsX</h3>
-        <div class="auth-sub">Добавляй друзей и смотри, на каком сайте они сейчас</div>
+  <!-- Clean Studio First-Run Account Onboarding Screen -->
+  <div id="auth-overlay" class="auth-overlay hidden">
+    <section id="auth-modal" class="upd-modal auth-modal" role="dialog" aria-label="Аккаунт MopsX">
+      <div class="auth-hero">
+        <label class="auth-ava-preview" id="auth-ava-prev" title="Нажми, чтобы загрузить свою аву">
+          <span class="fr-ava-inner"></span>
+          <span class="auth-ava-cam">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+          <input id="auth-ava-file" type="file" accept="image/*" hidden />
+        </label>
+        <div class="auth-brand-tag">MopsX ID · P2P</div>
+        <h3 id="auth-heading">Создай свой профиль</h3>
+        <div class="auth-sub" id="auth-sub">Добавляй друзей по почте или ID и смотри, на каком сайте они сейчас</div>
       </div>
-    </div>
 
-    <div class="auth-tabs" id="auth-tabs">
-      <button type="button" class="auth-tab active" data-amode="reg">Создать аккаунт</button>
-      <button type="button" class="auth-tab" data-amode="login">Войти</button>
-    </div>
+      <div class="auth-tabs" id="auth-tabs">
+        <button type="button" class="auth-tab active" data-amode="reg">Создать аккаунт</button>
+        <button type="button" class="auth-tab" data-amode="login">Войти по почте</button>
+      </div>
 
-    <div id="auth-ava-picker" class="auth-ava-picker">
-      <div class="auth-presets" id="auth-presets"></div>
-      <label class="panel-btn auth-upload-lbl">
-        <span>Своя ава</span>
-        <input id="auth-ava-file" type="file" accept="image/*" hidden />
-      </label>
-    </div>
+      <div id="auth-ava-picker" class="auth-ava-picker">
+        <div class="auth-presets" id="auth-presets"></div>
+        <label class="panel-btn auth-upload-lbl" for="auth-ava-file">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Своя ава</span>
+        </label>
+      </div>
 
-    <div class="auth-fields">
-      <input id="auth-nick" type="text" class="bh-input" placeholder="Твой никнейм (например: Мопсик)" maxlength="24" />
-      <input id="auth-email" type="email" class="bh-input" placeholder="Почта (name@mail.com)" maxlength="64" />
-      <input id="auth-pass" type="password" class="bh-input" placeholder="Пароль (минимум 4 символа)" maxlength="64" />
-    </div>
+      <div class="auth-fields">
+        <div class="auth-field" id="auth-nick-wrap">
+          <span class="auth-fic"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+          <input id="auth-nick" type="text" class="auth-in" placeholder="Никнейм (например: Мопсик)" maxlength="24" />
+        </div>
+        <div class="auth-field">
+          <span class="auth-fic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><polyline points="22,6 12,13 2,6"/></svg></span>
+          <input id="auth-email" type="email" class="auth-in" placeholder="Почта (name@mail.com)" maxlength="64" />
+        </div>
+        <div class="auth-field">
+          <span class="auth-fic"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2.5"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <input id="auth-pass" type="password" class="auth-in" placeholder="Пароль (минимум 4 символа)" maxlength="64" />
+          <button id="auth-pass-eye" type="button" class="auth-eye-btn" title="Показать / скрыть пароль" tabindex="-1">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
 
-    <div id="auth-err" class="auth-err hidden"></div>
+      <div id="auth-err" class="auth-err hidden"></div>
 
-    <div class="upd-actions">
-      <button id="auth-skip" type="button" class="panel-btn">Позже</button>
-      <button id="auth-submit" type="button" class="panel-btn bh-btn-accent">Создать аккаунт</button>
-    </div>
-  </section>
+      <div class="auth-foot">
+        <button id="auth-skip" type="button" class="panel-btn">Позже</button>
+        <button id="auth-submit" type="button" class="auth-cta">Создать аккаунт</button>
+      </div>
+    </section>
+  </div>
 
   <!-- Frameless native resize grips (all 8 directions) -->
   <div class="resize-grip rg-top" data-edge="top"></div>
