@@ -2180,6 +2180,7 @@
     </defs>
   </svg>
 
+  <script src="i18n.js"></script>
   <script>
     const STORAGE_KEY = "mopsx_shortcuts_v1";
     const DEFAULT_SHORTCUTS = [
@@ -2865,8 +2866,10 @@
         const idx = Math.floor((now.getSeconds() / 60) * 8);
         ticksWrap.querySelectorAll("span").forEach((s, i) => s.classList.toggle("lit", i <= idx));
       }
-      greetEl.textContent = rawH < 6 ? "Доброй ночи" : rawH < 12 ? "Доброе утро" : rawH < 18 ? "Добрый день" : "Добрый вечер";
-      dateEl.textContent = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+      const gKey = rawH < 6 ? "Доброй ночи" : rawH < 12 ? "Доброе утро" : rawH < 18 ? "Добрый день" : "Добрый вечер";
+      greetEl.textContent = window.mopsI18n ? window.mopsI18n.t(gKey) : gKey;
+      const loc = window.mopsI18n ? window.mopsI18n.getLocale() : "ru-RU";
+      dateEl.textContent = now.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" });
     }
 
     const searchShell = document.getElementById("block-search");
@@ -2917,7 +2920,25 @@
         ntLayout = loadLayout();
         applyLayout();
       }
+      if (e.key === "mopsx_ui_lang" && window.mopsI18n) {
+        window.mopsI18n.applyDom(document.body);
+        updateClock();
+      }
     });
+    if (window.mopsI18n) {
+      window.mopsI18n.applyDom(document.body);
+      updateClock();
+    }
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.addEventListener("message", (ev) => {
+        const m = ev.data;
+        if (m && m.type === "lang_changed" && m.lang && window.mopsI18n) {
+          window.mopsI18n.setLang(m.lang);
+          window.mopsI18n.applyDom(document.body);
+          updateClock();
+        }
+      });
+    }
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
         ntLayout = loadLayout();

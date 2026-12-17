@@ -1180,6 +1180,17 @@
 
         <!-- 1. GENERAL -->
         <section class="section" data-sec="general">
+          <div class="card" data-keywords="язык language русский english deutsch україна">
+            <div class="card-title">Язык интерфейса</div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Язык браузера MopsX (20 языков)</div>
+                <div class="row-desc">Переводит меню, вкладки, новую вкладку и настройки без перезапуска</div>
+              </div>
+              <select id="sel-ui-lang"></select>
+            </div>
+          </div>
+
           <div class="card" data-keywords="основной браузер по умолчанию windows ссылки">
             <div class="card-title">
               <span>Браузер по умолчанию</span>
@@ -1759,7 +1770,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.2.0</span>
+              <span class="badge" id="upd-cur-ver">v1.3.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -1866,6 +1877,7 @@
     <div class="cp-presets" id="cp-presets"></div>
   </div>
 
+  <script src="i18n.js"></script>
   <script>
     (() => {
       const NEWTAB_URL = "https://aether.local/newtab.html";
@@ -2093,6 +2105,11 @@
       }
 
       function applySettingsState(msg) {
+        if (msg.uiLang && window.mopsI18n) {
+          window.mopsI18n.setLang(msg.uiLang);
+          window.mopsI18n.applyDom(document.body);
+          if ($("sel-ui-lang")) $("sel-ui-lang").value = window.mopsI18n.getLang();
+        }
         if (typeof msg.isDefaultBrowser === "boolean") updateDefaultStatus(msg.isDefaultBrowser);
         if (Array.isArray(msg.plugins)) {
           settingsPlugins = msg.plugins;
@@ -2735,10 +2752,33 @@
       });
 
       renderNtControls();
+      (() => {
+        const sel = $("sel-ui-lang");
+        if (sel && window.mopsI18n) {
+          sel.innerHTML = "";
+          window.mopsI18n.LANGS.forEach((l) => {
+            const opt = document.createElement("option");
+            opt.value = l.code;
+            opt.textContent = `${l.native} (${l.name})`;
+            sel.appendChild(opt);
+          });
+          sel.value = window.mopsI18n.getLang();
+          sel.addEventListener("change", () => {
+            const code = window.mopsI18n.setLang(sel.value);
+            window.mopsI18n.applyDom(document.body);
+            updateSetting("uiLang", code, sel.options[sel.selectedIndex]?.textContent || code);
+          });
+          window.mopsI18n.applyDom(document.body);
+        }
+      })();
       window.addEventListener("storage", (e) => {
         if (e.key === LAYOUT_KEY) {
           ntLayout = loadNtLayout();
           renderNtControls();
+        }
+        if (e.key === "mopsx_ui_lang" && window.mopsI18n) {
+          window.mopsI18n.applyDom(document.body);
+          if ($("sel-ui-lang")) $("sel-ui-lang").value = window.mopsI18n.getLang();
         }
       });
 
@@ -2749,6 +2789,11 @@
           if (msg.type === "settings_state") applySettingsState(msg);
           if (msg.type === "default_browser_status") updateDefaultStatus(!!msg.isDefault);
           if (msg.type === "theme_changed" && msg.theme) setThemeVisual(msg.theme);
+          if (msg.type === "lang_changed" && msg.lang && window.mopsI18n) {
+            window.mopsI18n.setLang(msg.lang);
+            window.mopsI18n.applyDom(document.body);
+            if ($("sel-ui-lang")) $("sel-ui-lang").value = window.mopsI18n.getLang();
+          }
           if (msg.type === "nt_layout_changed") {
             ntLayout = loadNtLayout();
             renderNtControls();

@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.2.0";
+static constexpr const char* kAppVersion = "1.3.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -640,6 +640,7 @@ public:
     WINDOWPLACEMENT saved_placement{};
     std::string search_engine = "ddg";
     std::string current_theme = "sunset";
+    std::string ui_lang = "ru";
 
     AdBlocker adblock;
     std::wstring exe_dir;
@@ -1183,7 +1184,7 @@ public:
             return false;
         }
         std::wstring req_path = (uc.dwUrlPathLength > 0) ? std::wstring(path, uc.dwUrlPathLength) : L"/";
-        HINTERNET hSession = WinHttpOpen(L"MopsX-Updater/1.2", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        HINTERNET hSession = WinHttpOpen(L"MopsX-Updater/1.3", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
         if (!hSession) { out_err = "WinHttpOpen failed"; return false; }
         WinHttpSetTimeouts(hSession, 5000, 7000, 7000, 30000);
         HINTERNET hConnect = WinHttpConnect(hSession, host, uc.nPort ? uc.nPort : (uc.nScheme == INTERNET_SCHEME_HTTPS ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT), 0);
@@ -2390,6 +2391,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
         std::string th = JsonGetString(s, "theme");
         if (!th.empty()) current_theme = th;
+        std::string lng = JsonGetString(s, "uiLang");
+        if (!lng.empty()) ui_lang = lng;
         std::string eng = JsonGetString(s, "searchEngine");
         if (!eng.empty()) search_engine = eng;
         std::string hm = JsonGetString(s, "homeUrl");
@@ -2481,6 +2484,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         std::ostringstream oss;
         oss << "{\n"
             << "  \"theme\": \"" << JsonEscape(current_theme) << "\",\n"
+            << "  \"uiLang\": \"" << JsonEscape(ui_lang) << "\",\n"
             << "  \"searchEngine\": \"" << JsonEscape(search_engine) << "\",\n"
             << "  \"homeUrl\": \"" << JsonEscape(home_url) << "\",\n"
             << "  \"restoreSession\": " << (restore_session ? "true" : "false") << ",\n"
@@ -2619,9 +2623,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.2.0" + tail;
+                        ua = head + L" MopsX/1.3.0" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.2.0";
+                        ua += L" MopsX/1.3.0";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }
@@ -3201,6 +3205,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             << ",\"isDefaultBrowser\":" << (IsDefaultBrowser() ? "true" : "false")
                             << ",\"openSection\":\"" << JsonEscape(pending_settings_section) << "\""
                             << ",\"appVersion\":\"" << kAppVersion << "\""
+                            << ",\"uiLang\":\"" << JsonEscape(ui_lang) << "\""
                             << ",\"updateUrl\":\"" << JsonEscape(update_feed_url) << "\""
                             << ",\"plugins\":" << plugins_json
                             << ",\"uiState\":" << extra
@@ -3214,6 +3219,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             if (!v.empty()) {
                                 current_theme = v;
                                 std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\"}";
+                                PostToChrome(ev);
+                                BroadcastToLocalPages(ev);
+                            }
+                        } else if (k == "uiLang") {
+                            std::string v = JsonGetString(j, "value");
+                            if (!v.empty()) {
+                                ui_lang = v;
+                                std::string ev = "{\"type\":\"lang_changed\",\"lang\":\"" + JsonEscape(ui_lang) + "\"}";
                                 PostToChrome(ev);
                                 BroadcastToLocalPages(ev);
                             }
@@ -4156,6 +4169,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 ",\"alwaysOnTop\":" + (always_on_top ? "true" : "false") +
                 ",\"isDefaultBrowser\":" + (IsDefaultBrowser() ? "true" : "false") +
                 ",\"appVersion\":\"" + std::string(kAppVersion) + "\"" +
+                ",\"uiLang\":\"" + JsonEscape(ui_lang) + "\"" +
                 ",\"updateUrl\":\"" + JsonEscape(update_feed_url) + "\"" +
                 ",\"defaultPromptDismissed\":" + (default_prompt_dismissed ? "true" : "false") +
                 "}}";
@@ -4505,6 +4519,17 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 current_theme = th;
                 SaveSessionAndSettingsSync();
                 BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\"}");
+            }
+            return;
+        }
+        if (action == "set_lang") {
+            std::string lng = JsonGetString(json, "lang");
+            if (!lng.empty()) {
+                ui_lang = lng;
+                SaveSessionAndSettingsSync();
+                std::string ev = "{\"type\":\"lang_changed\",\"lang\":\"" + JsonEscape(ui_lang) + "\"}";
+                PostToChrome(ev);
+                BroadcastToLocalPages(ev);
             }
             return;
         }

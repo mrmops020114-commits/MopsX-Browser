@@ -29,13 +29,13 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.2.0",
+    appVersion: "1.3.0",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
     updLatest: null,
     dlStats: null,
-    geoCountries: null,
+    usageStats: null,
     findOpen: false,
     findMatchCase: false,
     ctxTabId: -1,
@@ -1307,20 +1307,27 @@
           state.quickView === "themes" ? "Оформление" :
           state.quickView === "widgets" ? "Часы и макет" :
           state.quickView === "analytics" ? "Аналитика" :
-          state.quickView === "updates" ? "Обновления" : "Функции";
+          state.quickView === "updates" ? "Обновления" :
+          state.quickView === "language" ? "Язык интерфейса" : "Функции";
         backRow.appendChild(bBtn);
         backRow.appendChild(subLbl);
         panelBody.appendChild(backRow);
       }
 
-      const GH_REPO = "mrmops020114-commits/MopsX-Browser";
-      const DL_STATS_CACHE_KEY = "mopsx_dl_stats_cache_v1";
-      const GEO_URL_KEY = "mopsx_geo_endpoint_v1";
-      const SHARE_SETUP_URL = `https://github.com/${GH_REPO}/releases/latest/download/MopsX_Setup.exe`;
+      const tUi = (k) => (window.mopsI18n ? window.mopsI18n.t(k) : k);
+      const curLangObj = (window.mopsI18n ? window.mopsI18n.LANGS.find((l) => l.code === window.mopsI18n.getLang()) : null) || { code: "ru", native: "Русский", locale: "ru-RU" };
 
-      function readDlStatsCache() {
+      const GH_REPO = "mrmops020114-commits/MopsX-Browser";
+      const USAGE_CACHE_KEY = "mopsx_usage_stats_cache_v1";
+      const RELEASE_CACHE_KEY = "mopsx_release_cache_v1";
+      const SHARE_SETUP_URL = `https://github.com/${GH_REPO}/releases/latest/download/MopsX_Setup.exe`;
+      const HITS_BASE = "https://hitscounter.dev/api";
+      const STAT_NS = "https://mopsx.browser/v1";
+      const TRACKED_COUNTRIES = ["RU", "UA", "BY", "KZ", "DE", "PL", "US", "GB", "FR", "ES", "IT", "TR", "NL", "CZ", "SE", "FI", "CA", "BR", "IN", "JP", "KR", "CN", "OTHER"];
+
+      function readCache(key) {
         try {
-          const raw = localStorage.getItem(DL_STATS_CACHE_KEY);
+          const raw = localStorage.getItem(key);
           return raw ? JSON.parse(raw) : null;
         } catch { return null; }
       }
@@ -1332,71 +1339,69 @@
         }
         return 0;
       }
+      async function readCounterHistory(pathKey) {
+        try {
+          const r = await fetch(`${HITS_BASE}/history?url=${encodeURIComponent(`${STAT_NS}/${pathKey}`)}`, { cache: "no-store" });
+          if (!r.ok) return { total_hits: 0, today_hits: 0, history: [] };
+          return await r.json();
+        } catch {
+          return { total_hits: 0, today_hits: 0, history: [] };
+        }
+      }
       async function loadAnalyticsAndReleases(force = false) {
-        const cached = readDlStatsCache();
-        if (!force && cached && (Date.now() - Number(cached.fetchedAt || 0) < 45000)) {
-          state.dlStats = cached;
-          if (cached.latestRelease) state.updLatest = cached.latestRelease;
-          return;
+        const cachedUsage = readCache(USAGE_CACHE_KEY);
+        const cachedRel = readCache(RELEASE_CACHE_KEY);
+        if (!force && cachedUsage && (Date.now() - Number(cachedUsage.fetchedAt || 0) < 30000)) {
+          state.usageStats = cachedUsage;
+        } else {
+          try {
+            const [inst, dau, ...ccRes] = await Promise.all([
+              readCounterHistory("installs"),
+              readCounterHistory("dau"),
+              ...TRACKED_COUNTRIES.map((cc) => readCounterHistory(`cc/${cc}`).then((d) => ({ code: cc, count: Number(d.total_hits || 0) })))
+            ]);
+            const countries = ccRes.filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
+            const usage = {
+              totalUsers: Number(inst.total_hits || 0),
+              newToday: Number(inst.today_hits || 0),
+              activeToday: Number(dau.today_hits || 0),
+              totalLaunches: Number(dau.total_hits || 0),
+              history: Array.isArray(dau.history) ? dau.history : [],
+              countries,
+              fetchedAt: Date.now()
+            };
+            state.usageStats = usage;
+            try { localStorage.setItem(USAGE_CACHE_KEY, JSON.stringify(usage)); } catch {}
+          } catch {
+            if (force) showToast(tUi("Не удалось обновить данные"));
+          }
         }
-        try {
-          const headers = { Accept: "application/vnd.github+json" };
-          const [relRes, repoRes] = await Promise.all([
-            fetch(`https://api.github.com/repos/${GH_REPO}/releases?per_page=20`, { headers, cache: "no-store" }),
-            fetch(`https://api.github.com/repos/${GH_REPO}`, { headers, cache: "no-store" })
-          ]);
-          if (!relRes.ok) throw new Error(`HTTP ${relRes.status}`);
-          const relJson = await relRes.json();
-          const repoJson = repoRes.ok ? await repoRes.json() : {};
-          let total = 0;
-          const releases = [];
-          let latestRelease = null;
-          if (Array.isArray(relJson)) {
-            for (const r of relJson) {
-              const assets = Array.isArray(r.assets) ? r.assets : [];
+
+        if (!force && cachedRel && (Date.now() - Number(cachedRel.fetchedAt || 0) < 45000)) {
+          if (cachedRel.latestRelease) state.updLatest = cachedRel.latestRelease;
+        } else {
+          try {
+            const r = await fetch(`https://api.github.com/repos/${GH_REPO}/releases/latest`, {
+              headers: { Accept: "application/vnd.github+json" },
+              cache: "no-store"
+            });
+            if (r.ok) {
+              const rel = await r.json();
+              const assets = Array.isArray(rel.assets) ? rel.assets : [];
               const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || "")) || assets[0] || null;
-              const cnt = assets.reduce((s, a) => s + Number(a.download_count || 0), 0);
-              total += cnt;
-              const item = {
-                tag: r.tag_name || r.name || "release",
-                count: cnt,
-                date: r.published_at || r.created_at || "",
+              const latestRelease = {
+                tag: rel.tag_name || rel.name || "v1.3.0",
+                date: rel.published_at || rel.created_at || "",
                 sizeMb: exeAsset && exeAsset.size ? (exeAsset.size / (1024 * 1024)).toFixed(1) : "",
-                notes: (r.body || "").trim(),
+                notes: (rel.body || "").trim(),
                 dlUrl: (exeAsset && exeAsset.browser_download_url) || SHARE_SETUP_URL,
-                htmlUrl: r.html_url || `https://github.com/${GH_REPO}/releases`
+                htmlUrl: rel.html_url || `https://github.com/${GH_REPO}/releases`
               };
-              releases.push(item);
-              if (!latestRelease) latestRelease = item;
+              state.updLatest = latestRelease;
+              try { localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({ latestRelease, fetchedAt: Date.now() })); } catch {}
             }
-          }
-          const payload = {
-            total,
-            stars: Number(repoJson.stargazers_count || 0),
-            forks: Number(repoJson.forks_count || 0),
-            releases,
-            latestRelease,
-            fetchedAt: Date.now()
-          };
-          state.dlStats = payload;
-          state.updLatest = latestRelease;
-          try { localStorage.setItem(DL_STATS_CACHE_KEY, JSON.stringify(payload)); } catch {}
-        } catch (err) {
-          if (force) showToast("Не удалось обновить данные GitHub");
+          } catch {}
         }
-        try {
-          const geoUrl = (localStorage.getItem(GEO_URL_KEY) || "").trim();
-          if (geoUrl) {
-            const sep = geoUrl.includes("?") ? "&" : "?";
-            const needHit = !localStorage.getItem("mopsx_geo_pinged_v1");
-            const gRes = await fetch(geoUrl + (needHit ? `${sep}hit=1` : ""), { cache: "no-store" });
-            if (gRes.ok) {
-              if (needHit) try { localStorage.setItem("mopsx_geo_pinged_v1", "1"); } catch {}
-              const gJson = await gRes.json();
-              if (Array.isArray(gJson.countries)) state.geoCountries = gJson.countries;
-            }
-          }
-        } catch {}
         if (state.openPanel === "settings") renderPanel();
       }
 
@@ -1546,10 +1551,17 @@
           {
             label: "Аналитика и страны",
             icon: `<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
-            rightText: `Скач.: ${(state.dlStats || readDlStatsCache())?.total ?? "—"}`,
+            rightText: `${(state.usageStats || readCache(USAGE_CACHE_KEY))?.totalUsers ?? "—"}`,
             isBadge: true,
-            rightOn: ((state.dlStats || readDlStatsCache())?.total || 0) > 0,
+            rightOn: ((state.usageStats || readCache(USAGE_CACHE_KEY))?.totalUsers || 0) > 0,
             onClick: () => { state.quickView = "analytics"; renderPanel(); loadAnalyticsAndReleases(false); }
+          },
+          {
+            label: "Язык / Language",
+            icon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
+            rightText: curLangObj.native,
+            isBadge: true,
+            onClick: () => { state.quickView = "language"; renderPanel(); }
           },
           {
             label: "Обновления MopsX",
@@ -1991,54 +2003,54 @@
         panelBody.appendChild(layoutCard);
       } else if (state.quickView === "analytics") {
         panelTitle.textContent = "Аналитика";
-        const stats = state.dlStats || readDlStatsCache();
+        const uStats = state.usageStats || readCache(USAGE_CACHE_KEY);
         const dlCard = document.createElement("div");
         dlCard.className = "setting-card";
-        dlCard.innerHTML = `<div class="setting-label">Скачивания браузера (GitHub)</div>`;
+        dlCard.innerHTML = `<div class="setting-label">Сколько людей пользуются MopsX</div>`;
         const kpis = document.createElement("div");
         kpis.className = "stat-kpis";
         kpis.innerHTML = `
-          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.total : "…"}</div><div class="stat-kpi-lbl">Скачиваний</div></div>
-          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.stars : "…"}</div><div class="stat-kpi-lbl">Звёзд</div></div>
-          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.releases.length : "…"}</div><div class="stat-kpi-lbl">Релизов</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.totalUsers : "…"}</div><div class="stat-kpi-lbl">Пользователей</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.activeToday : "…"}</div><div class="stat-kpi-lbl">Сегодня</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.newToday : "…"}</div><div class="stat-kpi-lbl">Новых</div></div>
         `;
         dlCard.appendChild(kpis);
 
-        const barList = document.createElement("div");
-        barList.className = "stat-bar-list";
-        if (stats && Array.isArray(stats.releases) && stats.releases.length) {
-          const maxC = Math.max(1, ...stats.releases.map((r) => Number(r.count || 0)));
-          stats.releases.forEach((r) => {
-            const pct = Math.round((Number(r.count || 0) / maxC) * 100);
+        if (uStats && Array.isArray(uStats.history) && uStats.history.length > 0) {
+          const histLbl = document.createElement("div");
+          histLbl.className = "setting-desc";
+          histLbl.textContent = tUi("Активность по дням");
+          dlCard.appendChild(histLbl);
+          const barList = document.createElement("div");
+          barList.className = "stat-bar-list";
+          const recent = uStats.history.slice(-7).reverse();
+          const maxD = Math.max(1, ...recent.map((h) => Number(h.hit_count || 0)));
+          recent.forEach((h) => {
+            const cnt = Number(h.hit_count || 0);
+            const pct = Math.round((cnt / maxD) * 100);
             const row = document.createElement("div");
             row.className = "stat-bar-row";
-            const dStr = r.date ? new Date(r.date).toLocaleDateString("ru-RU") : "";
             row.innerHTML = `
-              <div class="stat-bar-head"><span>${r.tag}${r.sizeMb ? ` · ${r.sizeMb} МБ` : ""}${dStr ? ` · ${dStr}` : ""}</span><strong>${r.count}</strong></div>
-              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${r.count > 0 ? Math.max(6, pct) : 0}%"></div></div>
+              <div class="stat-bar-head"><span>${h.hit_date || ""}</span><strong>${cnt}</strong></div>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${cnt > 0 ? Math.max(8, pct) : 0}%"></div></div>
             `;
             barList.appendChild(row);
           });
-        } else {
-          const empty = document.createElement("div");
-          empty.className = "setting-desc";
-          empty.textContent = "Загружаю данные с GitHub Releases...";
-          barList.appendChild(empty);
+          dlCard.appendChild(barList);
         }
-        dlCard.appendChild(barList);
 
         const dlAct = document.createElement("div");
         dlAct.className = "action-grid";
         const refBtn = document.createElement("button");
         refBtn.type = "button"; refBtn.className = "panel-btn primary"; refBtn.textContent = "Обновить данные";
         refBtn.addEventListener("click", async () => {
-          refBtn.disabled = true; refBtn.textContent = "Загрузка...";
+          refBtn.disabled = true; refBtn.textContent = "…";
           await loadAnalyticsAndReleases(true);
         });
         const cpBtn = document.createElement("button");
-        cpBtn.type = "button"; cpBtn.className = "panel-btn"; cpBtn.textContent = "Ссылка для людей";
+        cpBtn.type = "button"; cpBtn.className = "panel-btn"; cpBtn.textContent = "Поделиться MopsX";
         cpBtn.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(SHARE_SETUP_URL); showToast("Ссылка релиза скопирована"); } catch {}
+          try { await navigator.clipboard.writeText(SHARE_SETUP_URL); showToast("Ссылка скопирована"); } catch {}
         });
         dlAct.appendChild(refBtn);
         dlAct.appendChild(cpBtn);
@@ -2047,70 +2059,75 @@
 
         const geoCard = document.createElement("div");
         geoCard.className = "setting-card";
-        geoCard.innerHTML = `<div class="setting-label">Страны установок и аудитория</div>`;
-        let savedGeoUrl = "";
-        try { savedGeoUrl = localStorage.getItem(GEO_URL_KEY) || ""; } catch {}
-        if (Array.isArray(state.geoCountries) && state.geoCountries.length > 0) {
-          const dn = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["ru"], { type: "region" }) : null;
-          const maxG = Math.max(1, ...state.geoCountries.map((c) => Number(c.count || 0)));
+        geoCard.innerHTML = `<div class="setting-label">Страны пользователей</div>`;
+        const cList = uStats && Array.isArray(uStats.countries) ? uStats.countries : [];
+        if (cList.length > 0) {
+          const dn = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames([curLangObj.code], { type: "region" }) : null;
+          const totalCc = Math.max(1, cList.reduce((s, c) => s + Number(c.count || 0), 0));
+          const maxG = Math.max(1, ...cList.map((c) => Number(c.count || 0)));
           const gList = document.createElement("div");
           gList.className = "stat-bar-list";
-          state.geoCountries.slice(0, 12).forEach((c) => {
-            const code = String(c.code || "??").toUpperCase();
-            let cName = c.name || code;
-            if (!c.name && dn && /^[A-Z]{2}$/.test(code)) {
+          cList.forEach((c) => {
+            const code = String(c.code || "OTHER").toUpperCase();
+            let cName = code === "OTHER" ? "Другие" : code;
+            if (code !== "OTHER" && dn && /^[A-Z]{2}$/.test(code)) {
               try { cName = dn.of(code) || code; } catch {}
             }
             const pct = Math.round((Number(c.count || 0) / maxG) * 100);
+            const share = Math.round((Number(c.count || 0) / totalCc) * 100);
             const row = document.createElement("div");
             row.className = "stat-bar-row";
             row.innerHTML = `
-              <div class="stat-bar-head"><span>${code} · ${cName}</span><strong>${c.count}</strong></div>
-              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${pct}%"></div></div>
+              <div class="stat-bar-head"><span>${code} · ${cName}</span><strong>${c.count} (${share}%)</strong></div>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.max(8, pct)}%"></div></div>
             `;
             gList.appendChild(row);
           });
           geoCard.appendChild(gList);
         } else {
-          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "—";
-          const lang = navigator.language || "—";
           const gNote = document.createElement("div");
           gNote.className = "setting-desc";
-          gNote.textContent = savedGeoUrl
-            ? "Сервер статистики стран подключён, данных по странам пока 0."
-            : `GitHub API не отдаёт страны скачавших. Ваш регион: ${lang} (${tz}). Чтобы собирать реальные страны установок, подключите Cloudflare Worker URL:`;
+          gNote.textContent = uStats ? "Пока собрано 0 стран — страны добавляются по мере запусков пользователей." : "Загрузка данных по странам...";
           geoCard.appendChild(gNote);
         }
-        const geoRow = document.createElement("div");
-        geoRow.className = "mini-input-row";
-        geoRow.innerHTML = `<input type="url" class="mini-input" id="mini-geo-url" placeholder="https://stats.your.workers.dev" /><button type="button" class="panel-btn" id="mini-geo-save" style="width:auto;padding:0 10px">ОК</button>`;
-        geoRow.querySelector("#mini-geo-url").value = savedGeoUrl;
-        geoRow.querySelector("#mini-geo-save").addEventListener("click", () => {
-          const v = geoRow.querySelector("#mini-geo-url").value.trim();
-          try { localStorage.setItem(GEO_URL_KEY, v); } catch {}
-          state.geoCountries = null;
-          showToast(v ? "URL аналитики стран сохранён" : "URL аналитики очищен");
-          loadAnalyticsAndReleases(true);
-        });
-        geoCard.appendChild(geoRow);
-        const wBtn = document.createElement("button");
-        wBtn.type = "button"; wBtn.className = "panel-btn"; wBtn.textContent = "Скопировать код Cloudflare Worker";
-        wBtn.addEventListener("click", async () => {
-          const wk = `export default {\n  async fetch(req, env) {\n    const url = new URL(req.url);\n    const c = req.cf?.country || "XX";\n    if (url.searchParams.get("hit") === "1") {\n      const cur = Number(await env.STATS.get("c:" + c) || 0) + 1;\n      await env.STATS.put("c:" + c, String(cur));\n    }\n    const keys = await env.STATS.list({ prefix: "c:" });\n    const countries = await Promise.all(keys.keys.map(async k => ({\n      code: k.name.slice(2),\n      count: Number(await env.STATS.get(k.name) || 0)\n    })));\n    countries.sort((a, b) => b.count - a.count);\n    return new Response(JSON.stringify({ countries }), {\n      headers: { "content-type": "application/json", "access-control-allow-origin": "*" }\n    });\n  }\n};`;
-          try { await navigator.clipboard.writeText(wk); showToast("Код Cloudflare Worker скопирован"); } catch {}
-        });
-        geoCard.appendChild(wBtn);
         panelBody.appendChild(geoCard);
 
         const locCard = document.createElement("div");
         locCard.className = "setting-card";
         locCard.innerHTML = `<div class="setting-label">Браузер на этом ПК</div>`;
         const sleepCnt = state.tabs.filter((t) => t.sleeping).length;
-        locCard.innerHTML += `<div class="perf-badge">Версия v${state.appVersion} · Вкладок: ${state.tabs.length} (спят: ${sleepCnt}) · Shield: ${state.totalBlocked}</div>`;
+        const myCc = (() => { try { return localStorage.getItem("mopsx_my_country_v1") || ""; } catch { return ""; } })();
+        locCard.innerHTML += `<div class="perf-badge">v${state.appVersion}${myCc ? ` · ${myCc}` : ""} · Вкладок: ${state.tabs.length} (${sleepCnt} спят) · Shield: ${state.totalBlocked}</div>`;
         panelBody.appendChild(locCard);
+      } else if (state.quickView === "language") {
+        panelTitle.textContent = "Язык интерфейса";
+        const lCard = document.createElement("div");
+        lCard.className = "setting-card";
+        lCard.innerHTML = `<div class="setting-label">Выберите язык (${window.mopsI18n ? window.mopsI18n.LANGS.length : 20})</div>`;
+        const lGrid = document.createElement("div");
+        lGrid.className = "action-grid";
+        const allLangs = window.mopsI18n ? window.mopsI18n.LANGS : [];
+        allLangs.forEach((l) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "panel-btn" + (curLangObj.code === l.code ? " primary" : "");
+          b.textContent = `${l.native} (${l.code.toUpperCase()})`;
+          b.addEventListener("click", () => {
+            if (window.mopsI18n) {
+              window.mopsI18n.setLang(l.code);
+              window.mopsI18n.applyDom(document.body);
+            }
+            send({ action: "set_lang", lang: l.code });
+            renderPanel();
+            showToast(`${l.native}`);
+          });
+          lGrid.appendChild(b);
+        });
+        lCard.appendChild(lGrid);
+        panelBody.appendChild(lCard);
       } else if (state.quickView === "updates") {
         panelTitle.textContent = "Обновления";
-        const latest = state.updLatest || (state.dlStats || readDlStatsCache())?.latestRelease || null;
+        const latest = state.updLatest || readCache(RELEASE_CACHE_KEY)?.latestRelease || null;
         const hasNew = !!(latest && compareSemver(latest.tag, state.appVersion) > 0);
         const updCard = document.createElement("div");
         updCard.className = "setting-card";
@@ -2335,6 +2352,10 @@
           state.history = []; saveState(); showToast("История очищена");
         });
         panelBody.appendChild(toolsCard);
+      }
+      if (window.mopsI18n) {
+        panelTitle.textContent = window.mopsI18n.t(panelTitle.textContent);
+        window.mopsI18n.applyDom(panelBody);
       }
     }
   }
@@ -3141,6 +3162,10 @@
             if (typeof msg.hostConfig.clearOnExit === "boolean") state.clearOnExit = msg.hostConfig.clearOnExit;
             if (typeof msg.hostConfig.alwaysOnTop === "boolean") state.alwaysOnTop = msg.hostConfig.alwaysOnTop;
             if (msg.hostConfig.appVersion) state.appVersion = msg.hostConfig.appVersion;
+            if (msg.hostConfig.uiLang && window.mopsI18n) {
+              window.mopsI18n.setLang(msg.hostConfig.uiLang);
+              window.mopsI18n.applyDom(document.body);
+            }
             if (typeof msg.hostConfig.updateUrl === "string") state.updateUrl = msg.hostConfig.updateUrl;
             if (msg.hostConfig.incognito === true) {
               state.isIncognito = true;
@@ -3445,6 +3470,13 @@
           applyCustomVisuals();
           if (state.openPanel === "settings") renderPanel();
           break;
+        case "lang_changed":
+          if (msg.lang && window.mopsI18n) {
+            window.mopsI18n.setLang(msg.lang);
+            window.mopsI18n.applyDom(document.body);
+            if (state.openPanel === "settings") renderPanel();
+          }
+          break;
 
         case "win_state": {
           const maxBtn = $("btn-win-max");
@@ -3537,8 +3569,45 @@
     if (cachedTheme) state.theme = cachedTheme;
   } catch {}
   applyTheme(state.theme, true);
+  if (window.mopsI18n) window.mopsI18n.applyDom(document.body);
   renderBookmarksBar();
   applyLayoutMode();
   requestAnimationFrame(reportLayout);
   send({ action: "ui_ready" });
+
+  (async () => {
+    const HITS = "https://hitscounter.dev/api/hit";
+    const NS = "https://mopsx.browser/v1";
+    const TRACKED = new Set(["RU","UA","BY","KZ","DE","PL","US","GB","FR","ES","IT","TR","NL","CZ","SE","FI","CA","BR","IN","JP","KR","CN"]);
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (!localStorage.getItem("mopsx_usage_inst_v1")) {
+        const r = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/installs`)}&output=json`, { cache: "no-store" });
+        if (r.ok) localStorage.setItem("mopsx_usage_inst_v1", "1");
+      }
+      if (localStorage.getItem("mopsx_usage_dau_v1") !== today) {
+        const r = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/dau`)}&output=json`, { cache: "no-store" });
+        if (r.ok) localStorage.setItem("mopsx_usage_dau_v1", today);
+      }
+      if (!localStorage.getItem("mopsx_usage_geo_v1")) {
+        let cc = "";
+        try {
+          const gr = await fetch("https://ipwho.is/?fields=success,country_code", { cache: "no-store" });
+          if (gr.ok) { const gj = await gr.json(); if (gj && gj.country_code) cc = String(gj.country_code).toUpperCase(); }
+        } catch {}
+        if (!cc) {
+          try {
+            const cr = await fetch("https://api.country.is/", { cache: "no-store" });
+            if (cr.ok) { const cj = await cr.json(); if (cj && cj.country) cc = String(cj.country).toUpperCase(); }
+          } catch {}
+        }
+        if (cc) {
+          try { localStorage.setItem("mopsx_my_country_v1", cc); } catch {}
+          const bucket = TRACKED.has(cc) ? cc : "OTHER";
+          const hr = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/cc/${bucket}`)}&output=json`, { cache: "no-store" });
+          if (hr.ok) localStorage.setItem("mopsx_usage_geo_v1", bucket);
+        }
+      }
+    } catch {}
+  })();
 })();
