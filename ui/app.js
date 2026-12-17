@@ -29,6 +29,13 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
+    appVersion: "1.2.0",
+    updateUrl: "",
+    updDownloading: false,
+    updPercent: 0,
+    updLatest: null,
+    dlStats: null,
+    geoCountries: null,
     findOpen: false,
     findMatchCase: false,
     ctxTabId: -1,
@@ -1296,10 +1303,101 @@
         });
         const subLbl = document.createElement("span");
         subLbl.className = "menu-sub-title";
-        subLbl.textContent = state.quickView === "themes" ? "Оформление" : state.quickView === "widgets" ? "Часы и макет" : "Функции";
+        subLbl.textContent =
+          state.quickView === "themes" ? "Оформление" :
+          state.quickView === "widgets" ? "Часы и макет" :
+          state.quickView === "analytics" ? "Аналитика" :
+          state.quickView === "updates" ? "Обновления" : "Функции";
         backRow.appendChild(bBtn);
         backRow.appendChild(subLbl);
         panelBody.appendChild(backRow);
+      }
+
+      const GH_REPO = "mrmops020114-commits/MopsX-Browser";
+      const DL_STATS_CACHE_KEY = "mopsx_dl_stats_cache_v1";
+      const GEO_URL_KEY = "mopsx_geo_endpoint_v1";
+      const SHARE_SETUP_URL = `https://github.com/${GH_REPO}/releases/latest/download/MopsX_Setup.exe`;
+
+      function readDlStatsCache() {
+        try {
+          const raw = localStorage.getItem(DL_STATS_CACHE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+      }
+      function compareSemver(a, b) {
+        const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+        for (let i = 0; i < 3; i++) {
+          if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+        }
+        return 0;
+      }
+      async function loadAnalyticsAndReleases(force = false) {
+        const cached = readDlStatsCache();
+        if (!force && cached && (Date.now() - Number(cached.fetchedAt || 0) < 45000)) {
+          state.dlStats = cached;
+          if (cached.latestRelease) state.updLatest = cached.latestRelease;
+          return;
+        }
+        try {
+          const headers = { Accept: "application/vnd.github+json" };
+          const [relRes, repoRes] = await Promise.all([
+            fetch(`https://api.github.com/repos/${GH_REPO}/releases?per_page=20`, { headers, cache: "no-store" }),
+            fetch(`https://api.github.com/repos/${GH_REPO}`, { headers, cache: "no-store" })
+          ]);
+          if (!relRes.ok) throw new Error(`HTTP ${relRes.status}`);
+          const relJson = await relRes.json();
+          const repoJson = repoRes.ok ? await repoRes.json() : {};
+          let total = 0;
+          const releases = [];
+          let latestRelease = null;
+          if (Array.isArray(relJson)) {
+            for (const r of relJson) {
+              const assets = Array.isArray(r.assets) ? r.assets : [];
+              const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || "")) || assets[0] || null;
+              const cnt = assets.reduce((s, a) => s + Number(a.download_count || 0), 0);
+              total += cnt;
+              const item = {
+                tag: r.tag_name || r.name || "release",
+                count: cnt,
+                date: r.published_at || r.created_at || "",
+                sizeMb: exeAsset && exeAsset.size ? (exeAsset.size / (1024 * 1024)).toFixed(1) : "",
+                notes: (r.body || "").trim(),
+                dlUrl: (exeAsset && exeAsset.browser_download_url) || SHARE_SETUP_URL,
+                htmlUrl: r.html_url || `https://github.com/${GH_REPO}/releases`
+              };
+              releases.push(item);
+              if (!latestRelease) latestRelease = item;
+            }
+          }
+          const payload = {
+            total,
+            stars: Number(repoJson.stargazers_count || 0),
+            forks: Number(repoJson.forks_count || 0),
+            releases,
+            latestRelease,
+            fetchedAt: Date.now()
+          };
+          state.dlStats = payload;
+          state.updLatest = latestRelease;
+          try { localStorage.setItem(DL_STATS_CACHE_KEY, JSON.stringify(payload)); } catch {}
+        } catch (err) {
+          if (force) showToast("Не удалось обновить данные GitHub");
+        }
+        try {
+          const geoUrl = (localStorage.getItem(GEO_URL_KEY) || "").trim();
+          if (geoUrl) {
+            const sep = geoUrl.includes("?") ? "&" : "?";
+            const needHit = !localStorage.getItem("mopsx_geo_pinged_v1");
+            const gRes = await fetch(geoUrl + (needHit ? `${sep}hit=1` : ""), { cache: "no-store" });
+            if (gRes.ok) {
+              if (needHit) try { localStorage.setItem("mopsx_geo_pinged_v1", "1"); } catch {}
+              const gJson = await gRes.json();
+              if (Array.isArray(gJson.countries)) state.geoCountries = gJson.countries;
+            }
+          }
+        } catch {}
+        if (state.openPanel === "settings") renderPanel();
       }
 
       if (state.quickView === "main") {
@@ -1444,6 +1542,24 @@
             rightText: "Инструменты",
             isBadge: true,
             onClick: () => { state.quickView = "more"; renderPanel(); }
+          },
+          {
+            label: "Аналитика и страны",
+            icon: `<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+            rightText: `Скач.: ${(state.dlStats || readDlStatsCache())?.total ?? "—"}`,
+            isBadge: true,
+            rightOn: ((state.dlStats || readDlStatsCache())?.total || 0) > 0,
+            onClick: () => { state.quickView = "analytics"; renderPanel(); loadAnalyticsAndReleases(false); }
+          },
+          {
+            label: "Обновления MopsX",
+            icon: `<svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
+            rightText: (state.updLatest && compareSemver(state.updLatest.tag, state.appVersion) > 0)
+              ? `${state.updLatest.tag}!`
+              : `v${state.appVersion}`,
+            isBadge: true,
+            rightOn: !!(state.updLatest && compareSemver(state.updLatest.tag, state.appVersion) > 0),
+            onClick: () => { state.quickView = "updates"; renderPanel(); loadAnalyticsAndReleases(false); }
           },
           {
             label: "Все настройки",
@@ -1873,6 +1989,210 @@
         layoutActions.appendChild(resetLayoutBtn);
         layoutCard.appendChild(layoutActions);
         panelBody.appendChild(layoutCard);
+      } else if (state.quickView === "analytics") {
+        panelTitle.textContent = "Аналитика";
+        const stats = state.dlStats || readDlStatsCache();
+        const dlCard = document.createElement("div");
+        dlCard.className = "setting-card";
+        dlCard.innerHTML = `<div class="setting-label">Скачивания браузера (GitHub)</div>`;
+        const kpis = document.createElement("div");
+        kpis.className = "stat-kpis";
+        kpis.innerHTML = `
+          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.total : "…"}</div><div class="stat-kpi-lbl">Скачиваний</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.stars : "…"}</div><div class="stat-kpi-lbl">Звёзд</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${stats ? stats.releases.length : "…"}</div><div class="stat-kpi-lbl">Релизов</div></div>
+        `;
+        dlCard.appendChild(kpis);
+
+        const barList = document.createElement("div");
+        barList.className = "stat-bar-list";
+        if (stats && Array.isArray(stats.releases) && stats.releases.length) {
+          const maxC = Math.max(1, ...stats.releases.map((r) => Number(r.count || 0)));
+          stats.releases.forEach((r) => {
+            const pct = Math.round((Number(r.count || 0) / maxC) * 100);
+            const row = document.createElement("div");
+            row.className = "stat-bar-row";
+            const dStr = r.date ? new Date(r.date).toLocaleDateString("ru-RU") : "";
+            row.innerHTML = `
+              <div class="stat-bar-head"><span>${r.tag}${r.sizeMb ? ` · ${r.sizeMb} МБ` : ""}${dStr ? ` · ${dStr}` : ""}</span><strong>${r.count}</strong></div>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${r.count > 0 ? Math.max(6, pct) : 0}%"></div></div>
+            `;
+            barList.appendChild(row);
+          });
+        } else {
+          const empty = document.createElement("div");
+          empty.className = "setting-desc";
+          empty.textContent = "Загружаю данные с GitHub Releases...";
+          barList.appendChild(empty);
+        }
+        dlCard.appendChild(barList);
+
+        const dlAct = document.createElement("div");
+        dlAct.className = "action-grid";
+        const refBtn = document.createElement("button");
+        refBtn.type = "button"; refBtn.className = "panel-btn primary"; refBtn.textContent = "Обновить данные";
+        refBtn.addEventListener("click", async () => {
+          refBtn.disabled = true; refBtn.textContent = "Загрузка...";
+          await loadAnalyticsAndReleases(true);
+        });
+        const cpBtn = document.createElement("button");
+        cpBtn.type = "button"; cpBtn.className = "panel-btn"; cpBtn.textContent = "Ссылка для людей";
+        cpBtn.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(SHARE_SETUP_URL); showToast("Ссылка релиза скопирована"); } catch {}
+        });
+        dlAct.appendChild(refBtn);
+        dlAct.appendChild(cpBtn);
+        dlCard.appendChild(dlAct);
+        panelBody.appendChild(dlCard);
+
+        const geoCard = document.createElement("div");
+        geoCard.className = "setting-card";
+        geoCard.innerHTML = `<div class="setting-label">Страны установок и аудитория</div>`;
+        let savedGeoUrl = "";
+        try { savedGeoUrl = localStorage.getItem(GEO_URL_KEY) || ""; } catch {}
+        if (Array.isArray(state.geoCountries) && state.geoCountries.length > 0) {
+          const dn = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["ru"], { type: "region" }) : null;
+          const maxG = Math.max(1, ...state.geoCountries.map((c) => Number(c.count || 0)));
+          const gList = document.createElement("div");
+          gList.className = "stat-bar-list";
+          state.geoCountries.slice(0, 12).forEach((c) => {
+            const code = String(c.code || "??").toUpperCase();
+            let cName = c.name || code;
+            if (!c.name && dn && /^[A-Z]{2}$/.test(code)) {
+              try { cName = dn.of(code) || code; } catch {}
+            }
+            const pct = Math.round((Number(c.count || 0) / maxG) * 100);
+            const row = document.createElement("div");
+            row.className = "stat-bar-row";
+            row.innerHTML = `
+              <div class="stat-bar-head"><span>${code} · ${cName}</span><strong>${c.count}</strong></div>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${pct}%"></div></div>
+            `;
+            gList.appendChild(row);
+          });
+          geoCard.appendChild(gList);
+        } else {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "—";
+          const lang = navigator.language || "—";
+          const gNote = document.createElement("div");
+          gNote.className = "setting-desc";
+          gNote.textContent = savedGeoUrl
+            ? "Сервер статистики стран подключён, данных по странам пока 0."
+            : `GitHub API не отдаёт страны скачавших. Ваш регион: ${lang} (${tz}). Чтобы собирать реальные страны установок, подключите Cloudflare Worker URL:`;
+          geoCard.appendChild(gNote);
+        }
+        const geoRow = document.createElement("div");
+        geoRow.className = "mini-input-row";
+        geoRow.innerHTML = `<input type="url" class="mini-input" id="mini-geo-url" placeholder="https://stats.your.workers.dev" /><button type="button" class="panel-btn" id="mini-geo-save" style="width:auto;padding:0 10px">ОК</button>`;
+        geoRow.querySelector("#mini-geo-url").value = savedGeoUrl;
+        geoRow.querySelector("#mini-geo-save").addEventListener("click", () => {
+          const v = geoRow.querySelector("#mini-geo-url").value.trim();
+          try { localStorage.setItem(GEO_URL_KEY, v); } catch {}
+          state.geoCountries = null;
+          showToast(v ? "URL аналитики стран сохранён" : "URL аналитики очищен");
+          loadAnalyticsAndReleases(true);
+        });
+        geoCard.appendChild(geoRow);
+        const wBtn = document.createElement("button");
+        wBtn.type = "button"; wBtn.className = "panel-btn"; wBtn.textContent = "Скопировать код Cloudflare Worker";
+        wBtn.addEventListener("click", async () => {
+          const wk = `export default {\n  async fetch(req, env) {\n    const url = new URL(req.url);\n    const c = req.cf?.country || "XX";\n    if (url.searchParams.get("hit") === "1") {\n      const cur = Number(await env.STATS.get("c:" + c) || 0) + 1;\n      await env.STATS.put("c:" + c, String(cur));\n    }\n    const keys = await env.STATS.list({ prefix: "c:" });\n    const countries = await Promise.all(keys.keys.map(async k => ({\n      code: k.name.slice(2),\n      count: Number(await env.STATS.get(k.name) || 0)\n    })));\n    countries.sort((a, b) => b.count - a.count);\n    return new Response(JSON.stringify({ countries }), {\n      headers: { "content-type": "application/json", "access-control-allow-origin": "*" }\n    });\n  }\n};`;
+          try { await navigator.clipboard.writeText(wk); showToast("Код Cloudflare Worker скопирован"); } catch {}
+        });
+        geoCard.appendChild(wBtn);
+        panelBody.appendChild(geoCard);
+
+        const locCard = document.createElement("div");
+        locCard.className = "setting-card";
+        locCard.innerHTML = `<div class="setting-label">Браузер на этом ПК</div>`;
+        const sleepCnt = state.tabs.filter((t) => t.sleeping).length;
+        locCard.innerHTML += `<div class="perf-badge">Версия v${state.appVersion} · Вкладок: ${state.tabs.length} (спят: ${sleepCnt}) · Shield: ${state.totalBlocked}</div>`;
+        panelBody.appendChild(locCard);
+      } else if (state.quickView === "updates") {
+        panelTitle.textContent = "Обновления";
+        const latest = state.updLatest || (state.dlStats || readDlStatsCache())?.latestRelease || null;
+        const hasNew = !!(latest && compareSemver(latest.tag, state.appVersion) > 0);
+        const updCard = document.createElement("div");
+        updCard.className = "setting-card";
+        updCard.innerHTML = `<div class="setting-label">Статус обновлений MopsX</div>`;
+        const statusBadge = document.createElement("div");
+        statusBadge.className = "perf-badge";
+        statusBadge.textContent = latest
+          ? (hasNew ? `Доступно обновление ${latest.tag} (у вас v${state.appVersion})` : `Установлена актуальная v${state.appVersion} (GitHub: ${latest.tag})`)
+          : `Текущая версия: v${state.appVersion} · Проверяем GitHub...`;
+        updCard.appendChild(statusBadge);
+
+        if (latest) {
+          const meta = document.createElement("div");
+          meta.className = "setting-desc";
+          const dt = latest.date ? new Date(latest.date).toLocaleString("ru-RU", { dateStyle: "medium", timeStyle: "short" }) : "";
+          meta.textContent = `${dt ? "Релиз от " + dt : ""}${latest.sizeMb ? " · MopsX_Setup.exe (" + latest.sizeMb + " МБ)" : ""}`;
+          updCard.appendChild(meta);
+          if (latest.notes) {
+            const notes = document.createElement("div");
+            notes.className = "setting-desc";
+            notes.style.whiteSpace = "pre-wrap";
+            notes.textContent = latest.notes.slice(0, 260);
+            updCard.appendChild(notes);
+          }
+        }
+
+        const progWrap = document.createElement("div");
+        progWrap.id = "mini-upd-prog-wrap";
+        progWrap.className = "upd-mini-progress" + (state.updDownloading ? "" : " hidden");
+        progWrap.innerHTML = `<div class="upd-mini-track"><div class="upd-mini-bar" id="mini-upd-prog-bar" style="width:${state.updPercent || 0}%"></div></div><span class="menu-kbd" id="mini-upd-prog-txt">${state.updPercent || 0}%</span>`;
+        updCard.appendChild(progWrap);
+
+        const actGrid = document.createElement("div");
+        actGrid.className = "action-grid";
+        const chkBtn = document.createElement("button");
+        chkBtn.type = "button"; chkBtn.className = "panel-btn"; chkBtn.textContent = "Проверить";
+        chkBtn.addEventListener("click", async () => {
+          chkBtn.disabled = true; chkBtn.textContent = "Проверка...";
+          await loadAnalyticsAndReleases(true);
+          if (state.updateUrl) send({ action: "update_check_now" });
+          showToast("Статус обновлений обновлён");
+        });
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button"; dlBtn.id = "mini-upd-dl-btn";
+        dlBtn.className = "panel-btn primary";
+        dlBtn.disabled = state.updDownloading;
+        dlBtn.textContent = state.updDownloading
+          ? `Загрузка ${state.updPercent || 0}%`
+          : (hasNew ? `Обновить до ${latest.tag}` : `Скачать и обновить`);
+        dlBtn.addEventListener("click", () => {
+          const targetUrl = (latest && latest.dlUrl) || SHARE_SETUP_URL;
+          state.updDownloading = true;
+          state.updPercent = 0;
+          dlBtn.disabled = true;
+          dlBtn.textContent = "Скачивание...";
+          progWrap.classList.remove("hidden");
+          send({ action: "update_download", url: targetUrl });
+        });
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button"; saveBtn.className = "panel-btn"; saveBtn.textContent = "Скачать .exe в Загрузки";
+        saveBtn.addEventListener("click", () => {
+          const targetUrl = (latest && latest.dlUrl) || SHARE_SETUP_URL;
+          const a = document.createElement("a");
+          a.href = targetUrl;
+          a.download = "MopsX_Setup.exe";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast("Загружаю MopsX_Setup.exe...");
+        });
+        const relPageBtn = document.createElement("button");
+        relPageBtn.type = "button"; relPageBtn.className = "panel-btn"; relPageBtn.textContent = "Открыть GitHub";
+        relPageBtn.addEventListener("click", () => {
+          togglePanel("settings");
+          send({ action: "tab_new", url: (latest && latest.htmlUrl) || `https://github.com/${GH_REPO}/releases` });
+        });
+        actGrid.appendChild(chkBtn);
+        actGrid.appendChild(dlBtn);
+        actGrid.appendChild(saveBtn);
+        actGrid.appendChild(relPageBtn);
+        updCard.appendChild(actGrid);
+        panelBody.appendChild(updCard);
       } else {
         panelTitle.textContent = "Функции";
         const uiCard = document.createElement("div");
@@ -2820,6 +3140,8 @@
             if (typeof msg.hostConfig.httpsOnly === "boolean") state.httpsOnly = msg.hostConfig.httpsOnly;
             if (typeof msg.hostConfig.clearOnExit === "boolean") state.clearOnExit = msg.hostConfig.clearOnExit;
             if (typeof msg.hostConfig.alwaysOnTop === "boolean") state.alwaysOnTop = msg.hostConfig.alwaysOnTop;
+            if (msg.hostConfig.appVersion) state.appVersion = msg.hostConfig.appVersion;
+            if (typeof msg.hostConfig.updateUrl === "string") state.updateUrl = msg.hostConfig.updateUrl;
             if (msg.hostConfig.incognito === true) {
               state.isIncognito = true;
               document.documentElement.classList.add("incognito");
@@ -3012,16 +3334,25 @@
           break;
 
         case "update_progress":
+          state.updDownloading = !msg.done;
           if ($("upd-prog-wrap")) $("upd-prog-wrap").classList.remove("hidden");
+          if ($("mini-upd-prog-wrap")) $("mini-upd-prog-wrap").classList.remove("hidden");
           if (typeof msg.percent === "number") {
+            state.updPercent = msg.percent;
             if ($("upd-prog-bar")) $("upd-prog-bar").style.width = `${msg.percent}%`;
             if ($("upd-prog-txt")) $("upd-prog-txt").textContent = `${msg.percent}%`;
+            if ($("mini-upd-prog-bar")) $("mini-upd-prog-bar").style.width = `${msg.percent}%`;
+            if ($("mini-upd-prog-txt")) $("mini-upd-prog-txt").textContent = `${msg.percent}%`;
+            if ($("mini-upd-dl-btn") && !msg.done) $("mini-upd-dl-btn").textContent = `Загрузка ${msg.percent}%`;
           }
           if (msg.done) {
+            state.updDownloading = false;
             if (msg.ok) {
               if ($("upd-install")) $("upd-install").textContent = "Перезапуск...";
+              if ($("mini-upd-dl-btn")) $("mini-upd-dl-btn").textContent = "Перезапуск...";
             } else {
               if ($("upd-install")) { $("upd-install").disabled = false; $("upd-install").textContent = "Повторить"; }
+              if ($("mini-upd-dl-btn")) { $("mini-upd-dl-btn").disabled = false; $("mini-upd-dl-btn").textContent = "Повторить"; }
               if ($("upd-later")) $("upd-later").disabled = false;
               showToast(msg.error || "Ошибка обновления");
             }

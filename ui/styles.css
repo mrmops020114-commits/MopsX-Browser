@@ -1693,6 +1693,115 @@ html[data-theme="snow"] .switch { background: rgba(15, 23, 42, 0.16); }
   border-color: color-mix(in srgb, var(--icon-a) 55%, transparent);
   color: var(--text-0);
 }
+.panel-btn.primary {
+  background: linear-gradient(135deg, var(--icon-a), var(--icon-c));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+.panel-btn.primary:hover {
+  filter: brightness(1.08);
+  color: #fff;
+}
+.panel-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.stat-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.stat-kpi {
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.stat-kpi-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-0);
+  line-height: 1.2;
+}
+.stat-kpi-lbl {
+  font-size: 10.2px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.stat-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+.stat-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.stat-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.4px;
+  color: var(--text-1);
+}
+.stat-bar-head strong { color: var(--text-0); font-weight: 600; }
+.stat-bar-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-1);
+  overflow: hidden;
+}
+.stat-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--icon-a), var(--icon-c));
+  transition: width 260ms ease;
+}
+.mini-input-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.mini-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  color: var(--text-0);
+  font-family: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+.mini-input:focus { border-color: var(--icon-a); }
+.upd-mini-progress {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.upd-mini-progress.hidden { display: none; }
+.upd-mini-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-1);
+  overflow: hidden;
+}
+.upd-mini-bar {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--icon-a), var(--icon-c));
+  transition: width 150ms ease;
+}
 
 /* Visual 2-column Clock Variation Cards (Refined Showcase) */
 .clock-style-grid {

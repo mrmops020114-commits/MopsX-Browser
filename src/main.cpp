@@ -4485,6 +4485,10 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "update_download") {
+            std::string u = Trim(JsonGetString(json, "url"));
+            if (!u.empty() && u.starts_with("https://")) {
+                update_latest_url = u;
+            }
             StartUpdateDownload();
             return;
         }
