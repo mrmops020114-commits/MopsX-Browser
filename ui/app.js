@@ -685,7 +685,7 @@
     if (plugFilterTab === "store") {
       const chipsRow = document.createElement("div");
       chipsRow.className = "plug-cat-chips";
-      ["Все", "Рекомендованные", "Приватность", "YouTube и Видео", "Удобство", "Оформление"].forEach((cat) => {
+      ["Все", "Рекомендованные", "Помощники", "Приватность", "YouTube и Видео", "Удобство", "Оформление"].forEach((cat) => {
         const ch = document.createElement("button");
         ch.type = "button";
         ch.className = "plug-cat-chip" + (plugStoreCat === cat ? " active" : "");

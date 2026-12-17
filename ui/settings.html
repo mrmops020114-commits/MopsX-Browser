@@ -528,6 +528,10 @@
       display: flex;
       flex-direction: column;
       gap: 24px;
+      transition: max-width var(--fast);
+    }
+    .container:has(.section[data-sec="plugins"]:not(.hidden)) {
+      max-width: 1080px;
     }
 
     .page-header {
@@ -782,8 +786,14 @@
     }
     .store-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
+    }
+    @media (max-width: 960px) {
+      .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .store-grid { grid-template-columns: 1fr; }
     }
     .store-card {
       display: flex;
@@ -2157,15 +2167,16 @@
               <div class="store-hero-title">Каталог дополнений MopsX</div>
               <div class="store-hero-sub">Рекомендованные моды, защита от слежки и улучшение сайтов в один клик</div>
             </div>
-            <span class="store-stat-pill" id="store-stat-pill">0 установлено · 20 в каталоге</span>
+            <span class="store-stat-pill" id="store-stat-pill">0 установлено · 30 в каталоге</span>
           </div>
 
           <div class="card" data-keywords="магазин каталог плагины дополнения видео приватность темы">
             <div class="store-bar">
-              <input type="search" class="text-input" id="store-search" placeholder="Найти дополнение в каталоге (например: видео, cookie, YouTube)..." />
+              <input type="search" class="text-input" id="store-search" placeholder="Найти дополнение в каталоге (например: видео, chess, cookie, YouTube)..." />
               <div class="store-cats" id="store-cats">
                 <button type="button" class="store-cat-btn active" data-scat="Все">Все</button>
                 <button type="button" class="store-cat-btn" data-scat="Рекомендованные">Рекомендованные</button>
+                <button type="button" class="store-cat-btn" data-scat="Помощники">Помощники</button>
                 <button type="button" class="store-cat-btn" data-scat="YouTube и Видео">YouTube и Видео</button>
                 <button type="button" class="store-cat-btn" data-scat="Приватность">Приватность</button>
                 <button type="button" class="store-cat-btn" data-scat="Удобство">Удобство</button>

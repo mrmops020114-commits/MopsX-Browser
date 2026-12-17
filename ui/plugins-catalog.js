@@ -1,5 +1,133 @@
 (() => {
+  const CHESS_ASSIST_JS = `if(!window.__mopsxChessAssist){window.__mopsxChessAssist=true;
+const PVAL={p:100,n:320,b:330,r:500,q:900,k:20000};
+const PST_P=[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,27,27,10,5,5,0,0,0,24,24,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-22,-22,10,10,5,0,0,0,0,0,0,0,0];
+const PST_N=[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50];
+const PST_B=[-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20];
+const PST_Q=[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20];
+const isW=(c)=>c>='A'&&c<='Z';
+const colOf=(c)=>c?(isW(c)?'w':'b'):'';
+const sqName=(r,c)=>String.fromCharCode(97+c)+(8-r);
+const evalBoard=(b)=>{let s=0;for(let i=0;i<64;i++){const c=b[i];if(!c)continue;const l=c.toLowerCase(),w=isW(c);const pi=w?i:((7-(i>>3))*8+(i&7));let pv=0;if(l==='p')pv=PST_P[pi];else if(l==='n')pv=PST_N[pi];else if(l==='b')pv=PST_B[pi];else if(l==='q')pv=PST_Q[pi];const v=(PVAL[l]||0)+pv;s+=w?v:-v;}return s;};
+const findKing=(b,side)=>{const k=side==='w'?'K':'k';return b.indexOf(k);};
+const attacked=(b,sq,bySide)=>{const r=sq>>3,c=sq&7,enemyW=bySide==='w';
+const pr=enemyW?r+1:r-1;
+if(pr>=0&&pr<8){const p=enemyW?'P':'p';if(c>0&&b[pr*8+c-1]===p)return true;if(c<7&&b[pr*8+c+1]===p)return true;}
+const kn=enemyW?'N':'n',kk=enemyW?'K':'k',kb=enemyW?'B':'b',kr=enemyW?'R':'r',kq=enemyW?'Q':'q';
+const nd=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+for(const [dr,dc] of nd){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr*8+nc]===kn)return true;}
+for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr*8+nc]===kk)return true;}
+for(const [dr,dc] of [[1,1],[1,-1],[-1,1],[-1,-1]]){let nr=r+dr,nc=c+dc;while(nr>=0&&nr<8&&nc>=0&&nc<8){const pc=b[nr*8+nc];if(pc){if(pc===kb||pc===kq)return true;break;}nr+=dr;nc+=dc;}}
+for(const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){let nr=r+dr,nc=c+dc;while(nr>=0&&nr<8&&nc>=0&&nc<8){const pc=b[nr*8+nc];if(pc){if(pc===kr||pc===kq)return true;break;}nr+=dr;nc+=dc;}}
+return false;};
+const genMoves=(b,side)=>{const res=[],w=side==='w',opp=w?'b':'w';
+for(let i=0;i<64;i++){const pc=b[i];if(!pc||colOf(pc)!==side)continue;
+const r=i>>3,c=i&7,l=pc.toLowerCase();
+const add=(to,prom)=>{const nb=b.slice();nb[to]=prom||(pc);nb[i]='';const ks=findKing(nb,side);if(ks>=0&&!attacked(nb,ks,opp)){const cap=b[to];const score=(cap?(PVAL[cap.toLowerCase()]||0)*10-(PVAL[l]||0):0)+(prom?900:0);res.push({f:i,t:to,p:prom||'',b:nb,sc:score});}};
+if(l==='p'){const dir=w?-1:1,nr=r+dir;if(nr>=0&&nr<8){const prom=(nr===0||nr===7)?(w?'Q':'q'):'';
+if(!b[nr*8+c]){add(nr*8+c,prom);if((w&&r===6)||(!w&&r===1)){const nr2=r+2*dir;if(!b[nr2*8+c])add(nr2*8+c,'');}}
+for(const dc of [-1,1]){const nc=c+dc;if(nc>=0&&nc<8){const tg=b[nr*8+nc];if(tg&&colOf(tg)===opp)add(nr*8+nc,prom);}}}
+}else if(l==='n'){for(const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8){const tg=b[nr*8+nc];if(!tg||colOf(tg)===opp)add(nr*8+nc,'');}}
+}else if(l==='k'){for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const nr=r+dr,nc=c+dc;if(nr>=0&&nr<8&&nc>=0&&nc<8){const tg=b[nr*8+nc];if(!tg||colOf(tg)===opp)add(nr*8+nc,'');}}
+}else{const dirs=l==='b'?[[1,1],[1,-1],[-1,1],[-1,-1]]:(l==='r'?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]);
+for(const [dr,dc] of dirs){let nr=r+dr,nc=c+dc;while(nr>=0&&nr<8&&nc>=0&&nc<8){const tg=b[nr*8+nc];if(!tg){add(nr*8+nc,'');}else{if(colOf(tg)===opp)add(nr*8+nc,'');break;}nr+=dr;nc+=dc;}}}}
+res.sort((a,x)=>x.sc-a.sc);return res;};
+const negamax=(b,depth,alpha,beta,side,ply)=>{const ms=genMoves(b,side);const opp=side==='w'?'b':'w';
+if(!ms.length){const ks=findKing(b,side);return ks>=0&&attacked(b,ks,opp)?-(90000-ply):0;}
+if(depth<=0){return (side==='w'?1:-1)*evalBoard(b);}
+let best=-99999;for(const m of ms){const v=-negamax(m.b,depth-1,-beta,-alpha,opp,ply+1);if(v>best)best=v;if(v>alpha)alpha=v;if(alpha>=beta)break;}return best;};
+const analyzeLocal=(b,side)=>{const ms=genMoves(b,side);const opp=side==='w'?'b':'w';const scored=[];
+for(const m of ms){const v=-negamax(m.b,2,-99999,99999,opp,1);const wp=side==='w'?v:-v;scored.push({from:sqName(m.f>>3,m.f&7),to:sqName(m.t>>3,m.t&7),f:m.f,t:m.t,piece:b[m.f],cp:wp,uci:sqName(m.f>>3,m.f&7)+sqName(m.t>>3,m.t&7)+(m.p?m.p.toLowerCase():'')});}
+scored.sort((a,x)=>side==='w'?(x.cp-a.cp):(a.cp-x.cp));return scored.slice(0,3);};
+const toFen=(b,side)=>{let out='';for(let r=0;r<8;r++){let em=0;for(let c=0;c<8;c++){const pc=b[r*8+c];if(!pc)em++;else{if(em){out+=em;em=0;}out+=pc;}}if(em)out+=em;if(r<7)out+='/';}return out+' '+side+' - - 0 1';};
+const readDomBoard=()=>{
+  const cc=document.querySelector('wc-chess-board, chess-board');
+  if(cc){const r=cc.getBoundingClientRect();if(r.width>120){const flipped=cc.classList.contains('flipped');const b=Array(64).fill('');let count=0,lastCol='';
+  const hi=new Set([...cc.querySelectorAll('.highlight')].map(el=>{const m=el.className.match(/square-(\\d)(\\d)/);return m?((8-Number(m[2]))*8+(Number(m[1])-1)):-1;}).filter(x=>x>=0));
+  cc.querySelectorAll('.piece').forEach(el=>{const pm=el.className.match(/\\b([wb][pnbrqk])\\b/);const sm=el.className.match(/\\bsquare-(\\d)(\\d)\\b/);if(!pm||!sm)return;
+  const rank=Number(sm[2]),file=Number(sm[1]);if(rank<1||rank>8||file<1||file>8)return;
+  const idx=(8-rank)*8+(file-1);const ch=pm[1][0]==='w'?pm[1][1].toUpperCase():pm[1][1].toLowerCase();b[idx]=ch;count++;if(hi.has(idx))lastCol=pm[1][0];});
+  if(count>1)return{board:b,rect:r,flipped,lastMoved:lastCol,site:'Chess.com'};}}
+  const lc=document.querySelector('cg-board');
+  if(lc){const r=lc.getBoundingClientRect();if(r.width>120){const wrap=lc.closest('.cg-wrap');const flipped=!!(wrap&&wrap.classList.contains('orientation-black'));const b=Array(64).fill('');const sq=r.width/8;let count=0,lastCol='';
+  const mapT={pawn:'p',knight:'n',bishop:'b',rook:'r',queen:'q',king:'k'};
+  const hi=new Set([...lc.querySelectorAll('square.last-move')].map(el=>{const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return -1;const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;return(row>=0&&row<8&&col>=0&&col<8)?(row*8+col):-1;}).filter(x=>x>=0));
+  lc.querySelectorAll('piece').forEach(el=>{const cls=el.className||'';const isWh=/\\bwhite\\b/.test(cls),isBl=/\\bblack\\b/.test(cls);if(!isWh&&!isBl)return;
+  const tk=Object.keys(mapT).find(k=>cls.includes(k));if(!tk)return;const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return;
+  const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;
+  if(row<0||row>7||col<0||col>7)return;const idx=row*8+col;b[idx]=isWh?mapT[tk].toUpperCase():mapT[tk];count++;if(hi.has(idx))lastCol=isWh?'w':'b';});
+  if(count>1)return{board:b,rect:r,flipped,lastMoved:lastCol,site:'Lichess'};}}
+  return null;};
+const hud=document.createElement('div');
+hud.id='mopsx-chess-hud';
+hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:248px;padding:11px 12px;border-radius:14px;background:rgba(13,17,28,0.88);backdrop-filter:blur(16px);border:1px solid rgba(99,102,241,0.45);color:#f1f5f9;font:500 12px system-ui,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,0.45);user-select:none;';
+hud.innerHTML='<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;cursor:move;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1)"><strong style="font-size:12.5px;letter-spacing:-0.01em">Chess Ассистент</strong><div style="display:flex;gap:5px"><button id="mx-ch-arrbtn" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.16);color:#7dd3fc;font:600 10.5px inherit;cursor:pointer">Стрелка</button><button id="mx-ch-min" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font:600 10.5px inherit;cursor:pointer">—</button></div></div><div id="mx-ch-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px"><button id="mx-ch-turn" style="padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font:600 11px inherit;cursor:pointer">Ход: Белые</button><span id="mx-ch-eval" style="padding:3px 8px;border-radius:8px;background:rgba(34,197,94,0.18);color:#86efac;font:700 11.5px monospace">+0.00</span></div><div id="mx-ch-status" style="font-size:11px;color:#94a3b8;margin-bottom:6px">Ожидание доски...</div><div id="mx-ch-moves" style="display:flex;flex-direction:column;gap:4px"></div></div>';
+document.documentElement.appendChild(hud);
+const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ov.id='mopsx-chess-arrow-layer';
+ov.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
+ov.innerHTML='<defs><marker id="mx-arr-head" markerWidth="4.5" markerHeight="4.5" refX="2.8" refY="2.25" orient="auto"><polygon points="0 0.3, 4.2 2.25, 0 4.2" fill="#22d3ee"/></marker></defs><rect id="mx-sq-from" rx="4" fill="rgba(34,211,238,0.26)" stroke="rgba(34,211,238,0.75)" stroke-width="2" visibility="hidden"/><rect id="mx-sq-to" rx="4" fill="rgba(74,222,128,0.28)" stroke="rgba(74,222,128,0.85)" stroke-width="2" visibility="hidden"/><line id="mx-best-line" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" stroke-opacity="0.86" marker-end="url(#mx-arr-head)" visibility="hidden"/>';
+document.documentElement.appendChild(ov);
+let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null;
+const dragBar=hud.querySelector('#mx-ch-drag');
+dragBar.addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;const r=hud.getBoundingClientRect();dragSt={dx:e.clientX-r.left,dy:e.clientY-r.top};});
+window.addEventListener('mousemove',e=>{if(!dragSt)return;hud.style.right='auto';hud.style.left=Math.max(6,Math.min(window.innerWidth-hud.offsetWidth-6,e.clientX-dragSt.dx))+'px';hud.style.top=Math.max(6,Math.min(window.innerHeight-40,e.clientY-dragSt.dy))+'px';});
+window.addEventListener('mouseup',()=>{dragSt=null;});
+hud.querySelector('#mx-ch-min').onclick=()=>{collapsed=!collapsed;hud.querySelector('#mx-ch-body').style.display=collapsed?'none':'block';};
+hud.querySelector('#mx-ch-arrbtn').onclick=()=>{showArrow=!showArrow;hud.querySelector('#mx-ch-arrbtn').style.opacity=showArrow?'1':'0.45';drawArrow(curTopMoves[0],curInfo);};
+hud.querySelector('#mx-ch-turn').onclick=()=>{manualTurn=(manualTurn==='w'?'b':'w');lastKey='';tick();};
+const sqCenter=(idx,info)=>{const r=idx>>3,c=idx&7;const rv=info.flipped?(7-r):r,cv=info.flipped?(7-c):c;const sq=info.rect.width/8;return{x:info.rect.left+cv*sq+sq/2,y:info.rect.top+rv*sq+sq/2,left:info.rect.left+cv*sq,top:info.rect.top+rv*sq,sq};};
+const drawArrow=(mv,info)=>{
+  const sf=ov.querySelector('#mx-sq-from'),st=ov.querySelector('#mx-sq-to'),ln=ov.querySelector('#mx-best-line');
+  if(!showArrow||!mv||!info){sf.setAttribute('visibility','hidden');st.setAttribute('visibility','hidden');ln.setAttribute('visibility','hidden');return;}
+  const a=sqCenter(mv.f,info),b=sqCenter(mv.t,info);
+  const pad=2;
+  sf.setAttribute('x',a.left+pad);sf.setAttribute('y',a.top+pad);sf.setAttribute('width',a.sq-pad*2);sf.setAttribute('height',a.sq-pad*2);sf.setAttribute('visibility','visible');
+  st.setAttribute('x',b.left+pad);st.setAttribute('y',b.top+pad);st.setAttribute('width',b.sq-pad*2);st.setAttribute('height',b.sq-pad*2);st.setAttribute('visibility','visible');
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,trim=a.sq*0.24;
+  ln.setAttribute('x1',a.x);ln.setAttribute('y1',a.y);ln.setAttribute('x2',b.x-dx/len*trim);ln.setAttribute('y2',b.y-dy/len*trim);ln.setAttribute('visibility','visible');
+};
+const fmtCp=(cp)=>Math.abs(cp)>80000?(cp>0?'+Мат':'-Мат'):((cp>=0?'+':'')+(cp/100).toFixed(2));
+const uciToIdx=(s)=>(8-Number(s[1]))*8+(s.charCodeAt(0)-97);
+const renderMoves=(moves,info,tag)=>{
+  curTopMoves=moves;curInfo=info;
+  const box=hud.querySelector('#mx-ch-moves');box.innerHTML='';
+  if(!moves.length){hud.querySelector('#mx-ch-eval').textContent='—';drawArrow(null,null);return;}
+  hud.querySelector('#mx-ch-eval').textContent=fmtCp(moves[0].cp);
+  hud.querySelector('#mx-ch-status').textContent=(info.site||'Доска')+' · '+tag;
+  moves.forEach((m,i)=>{const b=document.createElement('button');b.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;border:1px solid '+(i===0?'rgba(34,211,238,0.45)':'rgba(255,255,255,0.1)')+';background:'+(i===0?'rgba(34,211,238,0.14)':'rgba(255,255,255,0.04)')+';color:#f8fafc;font:600 11.5px inherit;cursor:pointer';
+  b.innerHTML='<span>'+(i+1)+'. '+m.from+' → '+m.to+'</span><span style="font-family:monospace;color:#7dd3fc">'+fmtCp(m.cp)+'</span>';
+  b.onclick=()=>{drawArrow(m,info);};box.appendChild(b);});
+  drawArrow(moves[0],info);
+};
+const tick=async()=>{const info=readDomBoard();if(!info){hud.querySelector('#mx-ch-status').textContent='Откройте партию на chess.com или lichess.org';drawArrow(null,null);return;}
+  const side=manualTurn||(info.lastMoved==='w'?'b':(info.lastMoved==='b'?'w':'w'));
+  hud.querySelector('#mx-ch-turn').textContent='Ход: '+(side==='w'?'Белые':'Чёрные');
+  const fen=toFen(info.board,side);const k=fen+'|'+info.flipped+'|'+Math.round(info.rect.left);
+  if(k===lastKey){if(curTopMoves[0])drawArrow(curTopMoves[0],info);return;}
+  lastKey=k;
+  const local=analyzeLocal(info.board,side);
+  renderMoves(local,info,'Локальный анализ');
+  try{const ac=new AbortController();setTimeout(()=>ac.abort(),1800);const resp=await fetch('https://chess-api.com/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fen,depth:12}),signal:ac.signal});
+  if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
+  const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish');}}}catch{}
+};
+setInterval(tick,700);window.addEventListener('scroll',()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());},true);window.addEventListener('resize',()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());});tick();
+}`;
+
   window.MOPSX_PLUGIN_CATALOG = [
+    {
+      id: "cat-chess-assist",
+      name: "Chess Ассистент",
+      category: "Помощники",
+      recommended: true,
+      colorA: "#059669",
+      colorB: "#22d3ee",
+      desc: "Анализ позиции, топ-3 хода, оценка в реальном времени и стрелка лучшего хода поверх доски.",
+      matches: "chess.com, lichess.org",
+      css: "",
+      js: CHESS_ASSIST_JS
+    },
     {
       id: "cat-hide-cookies",
       name: "Cookie-Щит",
@@ -49,6 +177,18 @@
       js: "if(!window.__mopsxGainInit){window.__mopsxGainInit=true;window.__mopsxGainVal=1;const ctx=new(window.AudioContext||window.webkitAudioContext)();const wired=new WeakSet();const hook=()=>{document.querySelectorAll('video,audio').forEach(m=>{if(wired.has(m))return;try{const s=ctx.createMediaElementSource(m);const g=ctx.createGain();g.gain.value=window.__mopsxGainVal;s.connect(g);g.connect(ctx.destination);m.__mxGain=g;wired.add(m);}catch{}});};window.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();if(ctx.state==='suspended')ctx.resume();hook();window.__mopsxGainVal=Math.min(3,Math.max(0.5,window.__mopsxGainVal+(e.key==='ArrowUp'?0.25:-0.25)));document.querySelectorAll('video,audio').forEach(m=>{if(m.__mxGain)m.__mxGain.gain.value=window.__mopsxGainVal;});});}"
     },
     {
+      id: "cat-code-copy",
+      name: "Копировать код в 1 клик",
+      category: "Удобство",
+      recommended: true,
+      colorA: "#0d9488",
+      colorB: "#06b6d4",
+      desc: "Добавляет кнопку Copy на блоки <pre> на документациях, GitHub и форумах.",
+      matches: "*",
+      css: "pre{position:relative!important;}",
+      js: "if(!window.__mopsxPreCopy){window.__mopsxPreCopy=true;const add=()=>{document.querySelectorAll('pre').forEach(p=>{if(p.dataset.mxCp)return;p.dataset.mxCp='1';const b=document.createElement('button');b.textContent='Copy';b.style.cssText='position:absolute;top:7px;right:7px;z-index:5;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,23,42,0.72);color:#e2e8f0;font:600 10.5px system-ui,sans-serif;cursor:pointer';b.onclick=(e)=>{e.stopPropagation();navigator.clipboard?.writeText(p.innerText);b.textContent='OK!';setTimeout(()=>b.textContent='Copy',1200);};p.appendChild(b);});};add();setInterval(add,2200);}"
+    },
+    {
       id: "cat-yt-ambient",
       name: "YouTube: Чистый кинозал",
       category: "YouTube и Видео",
@@ -71,6 +211,30 @@
       matches: "youtube.com",
       css: "ytd-reel-shelf-renderer,ytd-rich-shelf-renderer[is-shorts],ytd-guide-entry-renderer a[title='Shorts'],ytd-mini-guide-entry-renderer[aria-label='Shorts']{display:none!important;}",
       js: ""
+    },
+    {
+      id: "cat-yt-frame-shot",
+      name: "YouTube: Скриншот кадра",
+      category: "YouTube и Видео",
+      recommended: false,
+      colorA: "#be123c",
+      colorB: "#fb7185",
+      desc: "Кнопка Alt+S сохраняет текущий кадр видео в PNG без элементов интерфейса плеера.",
+      matches: "youtube.com, youtu.be",
+      css: "",
+      js: "if(!window.__mopsxFrameShot){window.__mopsxFrameShot=true;window.addEventListener('keydown',e=>{if(!e.altKey||e.code!=='KeyS')return;const v=[...document.querySelectorAll('video')].find(x=>x.videoWidth>0);if(!v)return;e.preventDefault();try{const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const a=document.createElement('a');a.download='mopsx-frame-'+Date.now()+'.png';a.href=c.toDataURL('image/png');a.click();}catch{}});}"
+    },
+    {
+      id: "cat-media-loop",
+      name: "Повтор видео отрезка A–B",
+      category: "YouTube и Видео",
+      recommended: false,
+      colorA: "#8b5cf6",
+      colorB: "#ec4899",
+      desc: "Alt+[ ставит точку A, Alt+] ставит точку B для зацикливания отрезка видео, Alt+\\ сбрасывает.",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxLoopAB){window.__mopsxLoopAB=true;let a=null,b=null;window.addEventListener('keydown',e=>{if(!e.altKey)return;const v=[...document.querySelectorAll('video')].find(x=>x.readyState>0);if(!v)return;if(e.key==='['){a=v.currentTime;}else if(e.key===']'){b=v.currentTime;}else if(e.key==='\\\\'){a=null;b=null;}});setInterval(()=>{if(a===null||b===null||b<=a)return;const v=[...document.querySelectorAll('video')].find(x=>!x.paused);if(v&&v.currentTime>=b)v.currentTime=a;},180);}"
     },
     {
       id: "cat-auto-pause-tab",
@@ -133,16 +297,52 @@
       js: ""
     },
     {
-      id: "cat-code-copy",
-      name: "Копировать код в 1 клик",
-      category: "Удобство",
-      recommended: true,
-      colorA: "#0d9488",
-      colorB: "#06b6d4",
-      desc: "Добавляет кнопку Copy на блоки <pre> на документациях, GitHub и форумах.",
+      id: "cat-blur-spoilers",
+      name: "Быстрый блюр экрана (Alt+B)",
+      category: "Приватность",
+      recommended: false,
+      colorA: "#0f766e",
+      colorB: "#0284c7",
+      desc: "Клавиша Alt+B мгновенно размывает картинки и видео на странице и снимает блюр обратно.",
       matches: "*",
-      css: "pre{position:relative!important;}",
-      js: "if(!window.__mopsxPreCopy){window.__mopsxPreCopy=true;const add=()=>{document.querySelectorAll('pre').forEach(p=>{if(p.dataset.mxCp)return;p.dataset.mxCp='1';const b=document.createElement('button');b.textContent='Copy';b.style.cssText='position:absolute;top:7px;right:7px;z-index:5;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.22);background:rgba(15,23,42,0.72);color:#e2e8f0;font:600 10.5px system-ui,sans-serif;cursor:pointer';b.onclick=(e)=>{e.stopPropagation();navigator.clipboard?.writeText(p.innerText);b.textContent='OK!';setTimeout(()=>b.textContent='Copy',1200);};p.appendChild(b);});};add();setInterval(add,2200);}"
+      css: "html.mx-blur-media img,html.mx-blur-media video{filter:blur(22px)!important;transition:filter 120ms!important;}",
+      js: "if(!window.__mopsxBlurMed){window.__mopsxBlurMed=true;window.addEventListener('keydown',e=>{if(e.altKey&&e.code==='KeyB'){e.preventDefault();document.documentElement.classList.toggle('mx-blur-media');}});}"
+    },
+    {
+      id: "cat-color-picker",
+      name: "Пипетка цветов (Alt+P)",
+      category: "Помощники",
+      recommended: true,
+      colorA: "#f43f5e",
+      colorB: "#8b5cf6",
+      desc: "Клавиша Alt+P запускает системную пипетку цвета и сразу копирует #HEX в буфер.",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxPickClr){window.__mopsxPickClr=true;window.addEventListener('keydown',async e=>{if(!e.altKey||e.code!=='KeyP'||!window.EyeDropper)return;e.preventDefault();try{const r=await new EyeDropper().open();if(r&&r.sRGBHex){await navigator.clipboard?.writeText(r.sRGBHex);const t=document.createElement('div');t.textContent='Скопировано: '+r.sRGBHex;t.style.cssText='position:fixed;bottom:20px;right:20px;z-index:2147483645;padding:7px 12px;border-radius:10px;background:rgba(15,18,30,0.9);color:#fff;font:600 12px system-ui;border:1px solid rgba(255,255,255,0.2)';document.documentElement.appendChild(t);setTimeout(()=>t.remove(),1600);}}catch{}});}"
+    },
+    {
+      id: "cat-word-counter",
+      name: "Счётчик слов при выделении",
+      category: "Помощники",
+      recommended: false,
+      colorA: "#0ea5e9",
+      colorB: "#22d3ee",
+      desc: "При выделении фрагмента текста показывает количество слов, символов и время чтения.",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxWordCnt){window.__mopsxWordCnt=true;const pill=document.createElement('div');pill.style.cssText='position:fixed;bottom:16px;right:18px;z-index:2147483644;padding:5px 10px;border-radius:9px;background:rgba(12,16,28,0.86);color:#e2e8f0;font:600 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,0.16);pointer-events:none;opacity:0;transition:opacity 120ms';document.documentElement.appendChild(pill);document.addEventListener('selectionchange',()=>{const s=(window.getSelection()?.toString()||'').trim();if(s.length<8){pill.style.opacity='0';return;}const w=s.split(/\\s+/).filter(Boolean).length;const sec=Math.max(1,Math.round(w/3.2));pill.textContent=w+' слов · '+s.length+' симв · ~'+sec+'с';pill.style.opacity='1';});}"
+    },
+    {
+      id: "cat-pomodoro",
+      name: "Фокус-таймер 25 минут",
+      category: "Помощники",
+      recommended: false,
+      colorA: "#ef4444",
+      colorB: "#f59e0b",
+      desc: "Компактный таймер в углу (Alt+F — показать/скрыть, клик — старт/пауза) со звуковым сигналом.",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxPomo){window.__mopsxPomo=true;let left=1500,on=false,vis=false;const el=document.createElement('div');el.style.cssText='position:fixed;bottom:18px;left:18px;z-index:2147483643;padding:6px 12px;border-radius:999px;background:rgba(15,20,34,0.88);color:#fff;font:700 12.5px monospace;border:1px solid rgba(248,113,113,0.45);cursor:pointer;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.4)';const draw=()=>{const m=String(Math.floor(left/60)).padStart(2,'0'),s=String(left%60).padStart(2,'0');el.textContent=(on?'▶ ':'⏸ ')+m+':'+s;};draw();el.onclick=()=>{if(left<=0)left=1500;on=!on;draw();};el.ondblclick=()=>{on=false;left=1500;draw();};document.documentElement.appendChild(el);window.addEventListener('keydown',e=>{if(e.altKey&&e.code==='KeyF'){e.preventDefault();vis=!vis;el.style.display=vis?'block':'none';}});setInterval(()=>{if(!on)return;if(left>0){left--;draw();}else{on=false;draw();}},1000);}"
     },
     {
       id: "cat-focus-read",
@@ -179,6 +379,30 @@
       matches: "*",
       css: "",
       js: "if(!window.__mopsxDraftInit){window.__mopsxDraftInit=true;const key=(el)=>'mx_dr:'+location.pathname+':'+(el.id||el.name||el.placeholder||'ta');document.querySelectorAll('textarea').forEach(el=>{try{const v=sessionStorage.getItem(key(el));if(v&&!el.value)el.value=v;}catch{}});document.addEventListener('input',e=>{const el=e.target;if(el&&el.tagName==='TEXTAREA'){try{sessionStorage.setItem(key(el),el.value);}catch{}}});}"
+    },
+    {
+      id: "cat-img-lightbox",
+      name: "Просмотр фото (Alt+Клик)",
+      category: "Удобство",
+      recommended: false,
+      colorA: "#06b6d4",
+      colorB: "#6366f1",
+      desc: "Alt + клик по любой картинке открывает её во весь экран на тёмном фоне без перехода по ссылке.",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxLb){window.__mopsxLb=true;document.addEventListener('click',e=>{if(!e.altKey)return;const im=e.target&&e.target.closest?e.target.closest('img'):null;if(!im||!im.src)return;e.preventDefault();e.stopPropagation();const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;z-index:2147483646;background:rgba(5,8,16,0.9);backdrop-filter:blur(8px);display:grid;place-items:center;cursor:zoom-out';const pic=document.createElement('img');pic.src=im.currentSrc||im.src;pic.style.cssText='max-width:92vw;max-height:92vh;border-radius:12px;box-shadow:0 24px 64px rgba(0,0,0,0.6)';ov.appendChild(pic);ov.onclick=()=>ov.remove();document.documentElement.appendChild(ov);},true);}"
+    },
+    {
+      id: "cat-clean-print",
+      name: "Чистый вид для печати и PDF",
+      category: "Удобство",
+      recommended: false,
+      colorA: "#475569",
+      colorB: "#64748b",
+      desc: "При печати (Ctrl+P) скрывает верхние шапки, футеры, боковые панели и лишние баннеры.",
+      matches: "*",
+      css: "@media print{header,footer,nav,aside,[class*='sidebar' i],[class*='banner' i],[id*='comments' i]{display:none!important;}main,article{width:100%!important;max-width:none!important;margin:0!important;}}",
+      js: ""
     },
     {
       id: "cat-unlock-scroll",
@@ -239,11 +463,26 @@
       matches: "*",
       css: "img{filter:brightness(0.82)!important;transition:filter 160ms ease!important;}img:hover{filter:brightness(1)!important;}",
       js: ""
+    },
+    {
+      id: "cat-custom-font",
+      name: "Ровный шрифт для чтения",
+      category: "Оформление",
+      recommended: false,
+      colorA: "#1d4ed8",
+      colorB: "#38bdf8",
+      desc: "Выравнивает рендеринг шрифтов и межстрочный интервал в длинных статьях.",
+      matches: "wikipedia.org, habr.com, medium.com",
+      css: "article,p,li{font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;-webkit-font-smoothing:antialiased!important;letter-spacing:-0.005em!important;}",
+      js: ""
     }
   ];
 
   window.mopsxPlugIconSvg = function mopsxPlugIconSvg(pl) {
     const id = (pl && pl.id) || "";
+    if (id.includes("chess")) {
+      return `<svg viewBox="0 0 24 24"><path d="M8.5 19h7v2h-7z" fill="currentColor" fill-opacity="0.35"/><path d="M7 19l1.2-3.5c-1.8-.8-2.7-2.6-2.4-4.7.3-2.5 2.4-5.2 6.2-6.8l.8-1.5 2.2 1.2c2.1.5 3.6 2 3.8 4.1.2 1.6-.6 3.1-2 3.8l-1.5-.8c-.5 1.3-.3 2.8.7 4.7L17 19H7z" fill="currentColor" fill-opacity="0.24"/><circle cx="11.5" cy="7.8" r="0.9" fill="currentColor" stroke="none"/></svg>`;
+    }
     if (id.includes("cookie")) {
       return `<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5" fill="currentColor" fill-opacity="0.18"/><circle cx="8.5" cy="11.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="11.5" cy="16.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.5" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg>`;
     }
@@ -258,6 +497,12 @@
     }
     if (id.includes("shorts")) {
       return `<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3" fill="currentColor" fill-opacity="0.16"/><polygon points="10.5 9.5 15 12 10.5 14.5 10.5 9.5" fill="currentColor"/><line x1="4" y1="4" x2="20" y2="20"/></svg>`;
+    }
+    if (id.includes("frame-shot")) {
+      return `<svg viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.6-2h4.8L16 6h1.5A2.5 2.5 0 0 1 20 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-9z" fill="currentColor" fill-opacity="0.18"/><circle cx="12" cy="13" r="3.4" fill="currentColor" fill-opacity="0.28"/></svg>`;
+    }
+    if (id.includes("loop")) {
+      return `<svg viewBox="0 0 24 24"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>`;
     }
     if (id.includes("auto-pause")) {
       return `<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="currentColor" fill-opacity="0.16"/><line x1="10" y1="9" x2="10" y2="15" stroke-width="2.4"/><line x1="14" y1="9" x2="14" y2="15" stroke-width="2.4"/></svg>`;
@@ -277,10 +522,22 @@
     if (id.includes("chat")) {
       return `<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H9l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-8z" fill="currentColor" fill-opacity="0.16"/><line x1="4" y1="4" x2="20" y2="20"/></svg>`;
     }
+    if (id.includes("blur")) {
+      return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.15"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" fill-opacity="0.28"/><line x1="4" y1="4" x2="20" y2="20"/></svg>`;
+    }
+    if (id.includes("color-picker")) {
+      return `<svg viewBox="0 0 24 24"><path d="M19.5 4.5a2.8 2.8 0 0 0-4 0l-2 2-1.5-1.5-1.5 1.5 1.5 1.5L5.5 14.5 4 20l5.5-1.5L16 12l1.5 1.5 1.5-1.5-1.5-1.5 2-2a2.8 2.8 0 0 0 0-4z" fill="currentColor" fill-opacity="0.24"/></svg>`;
+    }
+    if (id.includes("word-counter")) {
+      return `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.16"/><path d="M7 9h4M7 13h10M7 17h7"/></svg>`;
+    }
+    if (id.includes("pomodoro")) {
+      return `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="currentColor" fill-opacity="0.18"/><polyline points="12 9 12 13 15 15"/><line x1="9.5" y1="2.5" x2="14.5" y2="2.5"/></svg>`;
+    }
     if (id.includes("copy")) {
       return `<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" fill="currentColor" fill-opacity="0.24"/><path d="M5.5 15.5h-1A2 2 0 0 1 2.5 13.5v-9a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><polyline points="12 14.5 14 16.5 18 12.5"/></svg>`;
     }
-    if (id.includes("read")) {
+    if (id.includes("read") || id.includes("font")) {
       return `<svg viewBox="0 0 24 24"><path d="M2 4h6.5a3.5 3.5 0 0 1 3.5 3.5V20a2.5 2.5 0 0 0-2.5-2.5H2z" fill="currentColor" fill-opacity="0.2"/><path d="M22 4h-6.5A3.5 3.5 0 0 0 12 7.5V20a2.5 2.5 0 0 1 2.5-2.5H22z" fill="currentColor" fill-opacity="0.12"/><line x1="5" y1="9" x2="9" y2="9"/><line x1="15" y1="9" x2="19" y2="9"/></svg>`;
     }
     if (id.includes("highlight")) {
@@ -288,6 +545,12 @@
     }
     if (id.includes("draft")) {
       return `<svg viewBox="0 0 24 24"><path d="M14 2.5H6.5A2.5 2.5 0 0 0 4 5v14a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 19V8.5z" fill="currentColor" fill-opacity="0.18"/><polyline points="14 2.5 14 8.5 20 8.5"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`;
+    }
+    if (id.includes("lightbox")) {
+      return `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.16"/><polyline points="15 8 18 8 18 11"/><polyline points="9 16 6 16 6 13"/></svg>`;
+    }
+    if (id.includes("print")) {
+      return `<svg viewBox="0 0 24 24"><polyline points="6 9 6 3 18 3 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="currentColor" fill-opacity="0.16"/><rect x="6" y="14" width="12" height="7" rx="1" fill="currentColor" fill-opacity="0.24"/></svg>`;
     }
     if (id.includes("unlock")) {
       return `<svg viewBox="0 0 24 24"><rect x="4.5" y="11" width="15" height="10" rx="2.5" fill="currentColor" fill-opacity="0.22"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/><polyline points="12 14 12 18"/></svg>`;
