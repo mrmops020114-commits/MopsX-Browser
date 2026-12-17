@@ -1318,19 +1318,9 @@
       const curLangObj = (window.mopsI18n ? window.mopsI18n.LANGS.find((l) => l.code === window.mopsI18n.getLang()) : null) || { code: "ru", native: "Русский", locale: "ru-RU" };
 
       const GH_REPO = "mrmops020114-commits/MopsX-Browser";
-      const USAGE_CACHE_KEY = "mopsx_usage_stats_cache_v1";
-      const RELEASE_CACHE_KEY = "mopsx_release_cache_v1";
-      const SHARE_SETUP_URL = `https://github.com/${GH_REPO}/releases/latest/download/MopsX_Setup.exe`;
-      const HITS_BASE = "https://hitscounter.dev/api";
-      const STAT_NS = "https://mopsx.browser/v1";
-      const TRACKED_COUNTRIES = ["RU", "UA", "BY", "KZ", "DE", "PL", "US", "GB", "FR", "ES", "IT", "TR", "NL", "CZ", "SE", "FI", "CA", "BR", "IN", "JP", "KR", "CN", "OTHER"];
+      const SHARE_SETUP_URL = window.mopsStats ? window.mopsStats.SHARE_URL : `https://github.com/${GH_REPO}/releases/latest/download/MopsX_Setup.exe`;
+      const readCombinedCache = () => (window.mopsStats ? window.mopsStats.readCache() : null);
 
-      function readCache(key) {
-        try {
-          const raw = localStorage.getItem(key);
-          return raw ? JSON.parse(raw) : null;
-        } catch { return null; }
-      }
       function compareSemver(a, b) {
         const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
         const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -1339,68 +1329,15 @@
         }
         return 0;
       }
-      async function readCounterHistory(pathKey) {
-        try {
-          const r = await fetch(`${HITS_BASE}/history?url=${encodeURIComponent(`${STAT_NS}/${pathKey}`)}`, { cache: "no-store" });
-          if (!r.ok) return { total_hits: 0, today_hits: 0, history: [] };
-          return await r.json();
-        } catch {
-          return { total_hits: 0, today_hits: 0, history: [] };
-        }
-      }
       async function loadAnalyticsAndReleases(force = false) {
-        const cachedUsage = readCache(USAGE_CACHE_KEY);
-        const cachedRel = readCache(RELEASE_CACHE_KEY);
-        if (!force && cachedUsage && (Date.now() - Number(cachedUsage.fetchedAt || 0) < 30000)) {
-          state.usageStats = cachedUsage;
-        } else {
-          try {
-            const [inst, dau, ...ccRes] = await Promise.all([
-              readCounterHistory("installs"),
-              readCounterHistory("dau"),
-              ...TRACKED_COUNTRIES.map((cc) => readCounterHistory(`cc/${cc}`).then((d) => ({ code: cc, count: Number(d.total_hits || 0) })))
-            ]);
-            const countries = ccRes.filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
-            const usage = {
-              totalUsers: Number(inst.total_hits || 0),
-              newToday: Number(inst.today_hits || 0),
-              activeToday: Number(dau.today_hits || 0),
-              totalLaunches: Number(dau.total_hits || 0),
-              history: Array.isArray(dau.history) ? dau.history : [],
-              countries,
-              fetchedAt: Date.now()
-            };
-            state.usageStats = usage;
-            try { localStorage.setItem(USAGE_CACHE_KEY, JSON.stringify(usage)); } catch {}
-          } catch {
-            if (force) showToast(tUi("Не удалось обновить данные"));
-          }
-        }
-
-        if (!force && cachedRel && (Date.now() - Number(cachedRel.fetchedAt || 0) < 45000)) {
-          if (cachedRel.latestRelease) state.updLatest = cachedRel.latestRelease;
-        } else {
-          try {
-            const r = await fetch(`https://api.github.com/repos/${GH_REPO}/releases/latest`, {
-              headers: { Accept: "application/vnd.github+json" },
-              cache: "no-store"
-            });
-            if (r.ok) {
-              const rel = await r.json();
-              const assets = Array.isArray(rel.assets) ? rel.assets : [];
-              const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || "")) || assets[0] || null;
-              const latestRelease = {
-                tag: rel.tag_name || rel.name || "v1.3.0",
-                date: rel.published_at || rel.created_at || "",
-                sizeMb: exeAsset && exeAsset.size ? (exeAsset.size / (1024 * 1024)).toFixed(1) : "",
-                notes: (rel.body || "").trim(),
-                dlUrl: (exeAsset && exeAsset.browser_download_url) || SHARE_SETUP_URL,
-                htmlUrl: rel.html_url || `https://github.com/${GH_REPO}/releases`
-              };
-              state.updLatest = latestRelease;
-              try { localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({ latestRelease, fetchedAt: Date.now() })); } catch {}
-            }
-          } catch {}
+        try {
+          if (!window.mopsStats) return;
+          const res = await window.mopsStats.loadAll(force);
+          state.usageStats = res.usage;
+          state.dlStats = res.gh;
+          if (res.gh && res.gh.latestRelease) state.updLatest = res.gh.latestRelease;
+        } catch {
+          if (force) showToast(tUi("Не удалось обновить данные"));
         }
         if (state.openPanel === "settings") renderPanel();
       }
@@ -1551,9 +1488,14 @@
           {
             label: "Аналитика и страны",
             icon: `<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
-            rightText: `${(state.usageStats || readCache(USAGE_CACHE_KEY))?.totalUsers ?? "—"}`,
+            rightText: (() => {
+              const c = readCombinedCache();
+              const u = state.usageStats || c?.usage;
+              const g = state.dlStats || c?.gh;
+              return `${u ? u.totalUsers : "—"} / ${g ? g.totalDownloads : "—"}`;
+            })(),
             isBadge: true,
-            rightOn: ((state.usageStats || readCache(USAGE_CACHE_KEY))?.totalUsers || 0) > 0,
+            rightOn: ((state.usageStats || readCombinedCache()?.usage)?.totalUsers || 0) > 0,
             onClick: () => { state.quickView = "analytics"; renderPanel(); loadAnalyticsAndReleases(false); }
           },
           {
@@ -2003,18 +1945,43 @@
         panelBody.appendChild(layoutCard);
       } else if (state.quickView === "analytics") {
         panelTitle.textContent = "Аналитика";
-        const uStats = state.usageStats || readCache(USAGE_CACHE_KEY);
+        const cAll = readCombinedCache();
+        const uStats = state.usageStats || cAll?.usage || null;
+        const ghStats = state.dlStats || cAll?.gh || null;
+
         const dlCard = document.createElement("div");
         dlCard.className = "setting-card";
-        dlCard.innerHTML = `<div class="setting-label">Сколько людей пользуются MopsX</div>`;
+        dlCard.innerHTML = `<div class="setting-label">Скачали и пользуются MopsX</div>`;
         const kpis = document.createElement("div");
         kpis.className = "stat-kpis";
         kpis.innerHTML = `
-          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.totalUsers : "…"}</div><div class="stat-kpi-lbl">Пользователей</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${ghStats ? ghStats.totalDownloads : "…"}</div><div class="stat-kpi-lbl">Скачали (GitHub)</div></div>
+          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.totalUsers : "…"}</div><div class="stat-kpi-lbl">Пользуются</div></div>
           <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.activeToday : "…"}</div><div class="stat-kpi-lbl">Сегодня</div></div>
-          <div class="stat-kpi"><div class="stat-kpi-val">${uStats ? uStats.newToday : "…"}</div><div class="stat-kpi-lbl">Новых</div></div>
         `;
         dlCard.appendChild(kpis);
+
+        if (ghStats && Array.isArray(ghStats.releases) && ghStats.releases.length > 0) {
+          const relLbl = document.createElement("div");
+          relLbl.className = "setting-desc";
+          relLbl.textContent = `Скачивания по релизам · Новых сегодня: ${uStats ? uStats.newToday : 0} · Звёзд: ${ghStats.stars}`;
+          dlCard.appendChild(relLbl);
+          const relBars = document.createElement("div");
+          relBars.className = "stat-bar-list";
+          const maxR = Math.max(1, ...ghStats.releases.map((r) => Number(r.count || 0)));
+          ghStats.releases.forEach((r) => {
+            const cnt = Number(r.count || 0);
+            const pct = Math.round((cnt / maxR) * 100);
+            const row = document.createElement("div");
+            row.className = "stat-bar-row";
+            row.innerHTML = `
+              <div class="stat-bar-head"><span>${r.tag}${r.sizeMb ? ` · ${r.sizeMb} МБ` : ""}</span><strong>${cnt}</strong></div>
+              <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${cnt > 0 ? Math.max(8, pct) : 0}%"></div></div>
+            `;
+            relBars.appendChild(row);
+          });
+          dlCard.appendChild(relBars);
+        }
 
         if (uStats && Array.isArray(uStats.history) && uStats.history.length > 0) {
           const histLbl = document.createElement("div");
@@ -2127,7 +2094,7 @@
         panelBody.appendChild(lCard);
       } else if (state.quickView === "updates") {
         panelTitle.textContent = "Обновления";
-        const latest = state.updLatest || readCache(RELEASE_CACHE_KEY)?.latestRelease || null;
+        const latest = state.updLatest || readCombinedCache()?.gh?.latestRelease || null;
         const hasNew = !!(latest && compareSemver(latest.tag, state.appVersion) > 0);
         const updCard = document.createElement("div");
         updCard.className = "setting-card";
