@@ -185,6 +185,9 @@
     bgBlur: 0,
     bgDim: 0,
     bgLight: 100,
+    liveWall: true,
+    liveStyle: "auto",
+    livePower: 100,
     iconGradMode: "auto",
     iconColorA: "#ff7b54",
     iconColorC: "#ffd166",
@@ -1628,6 +1631,50 @@
         }));
         themeCard.appendChild(makeRangeRow("Размытие обоев", nt.bgBlur ?? 0, 0, 16, " px", (v) => {
           nt = loadQuickNt(); nt.bgBlur = v; saveQuickNt();
+        }));
+        themeCard.appendChild(makeToggleRow("Живые обои", "Анимация под любую тему и свои фото", nt.liveWall !== false && nt.liveStyle !== "off", () => {
+          nt = loadQuickNt();
+          const currentlyOn = (nt.liveWall !== false && nt.liveStyle !== "off");
+          nt.liveWall = !currentlyOn;
+          if (nt.liveWall && nt.liveStyle === "off") nt.liveStyle = "auto";
+          saveQuickNt(nt.liveWall ? "Живые обои включены" : "Живые обои выключены");
+          renderPanel();
+        }));
+        const liveLbl = document.createElement("div");
+        liveLbl.className = "setting-desc";
+        liveLbl.textContent = "Эффект живых обоев";
+        themeCard.appendChild(liveLbl);
+        const liveGrid = document.createElement("div");
+        liveGrid.className = "engine-chip-grid";
+        const curLiveSt = (nt.liveWall === false) ? "off" : (nt.liveStyle || "auto");
+        [
+          ["auto", "Авто к теме"],
+          ["aurora", "Сияние"],
+          ["particles", "Светлячки"],
+          ["petals", "Лепестки"],
+          ["snow", "Снегопад"],
+          ["stars", "Звёзды"],
+          ["cyber", "Кибер-поток"],
+          ["embers", "Искры"],
+          ["drift", "Дыхание"],
+          ["off", "Статичные"]
+        ].forEach(([lid, llbl]) => {
+          const lb = document.createElement("button");
+          lb.type = "button";
+          lb.className = "engine-chip-btn" + (curLiveSt === lid ? " active" : "");
+          lb.textContent = llbl;
+          lb.addEventListener("click", () => {
+            nt = loadQuickNt();
+            nt.liveStyle = lid;
+            nt.liveWall = (lid !== "off");
+            saveQuickNt(`Живые обои: ${llbl}`);
+            renderPanel();
+          });
+          liveGrid.appendChild(lb);
+        });
+        themeCard.appendChild(liveGrid);
+        themeCard.appendChild(makeRangeRow("Сила живых обоев", nt.livePower ?? 100, 30, 150, "%", (v) => {
+          nt = loadQuickNt(); nt.livePower = v; saveQuickNt();
         }));
         themeCard.appendChild(makeToggleRow("Жидкое стекло", "Преломляющие 3D-линзы и блики поверх темы", !!nt.liquidGlass, () => {
           nt = loadQuickNt(); nt.liquidGlass = !nt.liquidGlass;

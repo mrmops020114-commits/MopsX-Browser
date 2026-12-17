@@ -47,7 +47,6 @@
       --icon-a: #fde047; --icon-b: #f59e0b; --icon-c: #fb7185; --icon-core: #fef08a; --icon-glow: rgba(245, 158, 11, 0.62);
     }
 
-    /* Static crisp wallpaper without continuous kenBurns GPU re-blurring */
     .bg-photo {
       position: fixed;
       inset: 0;
@@ -57,6 +56,24 @@
       filter: brightness(var(--bg-bright, 1)) blur(var(--bg-blur, 0px)) saturate(1.12);
       transition: background-image 400ms ease, filter 220ms ease;
       z-index: 0;
+    }
+    .bg-photo.is-drifting {
+      inset: -18px;
+      animation: kenBurns 28s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes kenBurns {
+      0% { transform: scale(1.0) translate(0, 0); }
+      100% { transform: scale(1.06) translate(-8px, -5px); }
+    }
+    .live-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      transition: opacity 280ms ease;
     }
     html.nt-hidden * { animation-play-state: paused !important; }
 
@@ -1885,6 +1902,7 @@
 </head>
 <body>
   <div id="bg-photo" class="bg-photo"></div>
+  <canvas id="live-bg-canvas" class="live-bg-canvas" aria-hidden="true"></canvas>
   <div class="bg-vignette"></div>
   <div id="edit-crosshair" class="edit-crosshair"></div>
   <div class="center-pip">Центр 50%</div>
@@ -2437,6 +2455,7 @@
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       bgPhoto.style.backgroundImage = customBg ? `url('${customBg}')` : `url('${THEME_WALLPAPERS[t]}')`;
       try { localStorage.setItem("mopsx_theme_cache", t); } catch {}
+      if (typeof liveCanvas !== "undefined" && typeof syncLiveWallpaper === "function") syncLiveWallpaper();
     }
 
     try {
@@ -2454,6 +2473,9 @@
       bgBlur: 0,
       bgDim: 0,
       bgLight: 100,
+      liveWall: true,
+      liveStyle: "auto",
+      livePower: 100,
       iconGradMode: "auto",
       iconColorA: "#ff7b54",
       iconColorC: "#ffd166",
@@ -2608,6 +2630,7 @@
       document.documentElement.style.setProperty("--mascot-scale", String((ntLayout.mascotScale || 100) / 100));
       document.documentElement.classList.toggle("liquid-glass", !!ntLayout.liquidGlass);
       document.documentElement.classList.toggle("quiet-ui", !!ntLayout.quietUi);
+      syncLiveWallpaper();
       blockGreeting.classList.toggle("hidden-widget", !ntLayout.showGreeting);
       blockMascot.classList.toggle("hidden-widget", !ntLayout.showMascot);
       blockSearch.classList.toggle("hidden-widget", !ntLayout.showSearch);
@@ -2901,6 +2924,256 @@
       qGoBtn.addEventListener("click", () => go(qEl.value));
     }
     syncSearchTextState();
+
+    function resolveLiveMode() {
+      if (ntLayout.liveWall === false || ntLayout.quietUi || ntLayout.liveStyle === "off") return "off";
+      const st = ntLayout.liveStyle || "auto";
+      if (st !== "auto") return st;
+      let hasCustom = false;
+      try { hasCustom = !!localStorage.getItem("mopsx_custom_bg_v1"); } catch {}
+      if (hasCustom) return "particles";
+      const th = document.documentElement.getAttribute("data-theme") || "sunset";
+      const autoMap = {
+        sunset: "particles",
+        obsidian: "stars",
+        nord: "snow",
+        emerald: "particles",
+        snow: "snow",
+        cyberpunk: "cyber",
+        sakura: "petals",
+        aurora: "aurora",
+        crimson: "embers",
+        desert: "embers"
+      };
+      return autoMap[th] || "particles";
+    }
+
+    const liveCanvas = document.getElementById("live-bg-canvas");
+    const liveCtx = liveCanvas ? liveCanvas.getContext("2d", { alpha: true }) : null;
+    let liveRafId = 0;
+    let liveLastMs = 0;
+    let liveActiveMode = "off";
+    let liveItems = [];
+    let livePhase = 0;
+    let liveMeteor = null;
+
+    function readLiveColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const a = (cs.getPropertyValue("--icon-a") || "#ff7b54").trim();
+      const b = (cs.getPropertyValue("--icon-b") || a).trim();
+      const c = (cs.getPropertyValue("--icon-c") || "#ffd166").trim();
+      return [a, b, c];
+    }
+
+    function sizeLiveCanvas() {
+      if (!liveCanvas) return;
+      const w = Math.min(1280, Math.max(320, Math.round(window.innerWidth * 0.65)));
+      const h = Math.min(720, Math.max(200, Math.round(window.innerHeight * 0.65)));
+      if (liveCanvas.width !== w || liveCanvas.height !== h) {
+        liveCanvas.width = w;
+        liveCanvas.height = h;
+      }
+    }
+
+    function seedLiveItems(mode) {
+      if (!liveCanvas) return;
+      const w = liveCanvas.width || 960;
+      const h = liveCanvas.height || 540;
+      const power = Math.max(0.3, Math.min(1.5, Number(ntLayout.livePower ?? 100) / 100));
+      const baseCount =
+        mode === "stars" ? 75 :
+        mode === "snow" ? 55 :
+        mode === "petals" ? 32 :
+        mode === "cyber" ? 42 :
+        mode === "embers" ? 45 :
+        mode === "particles" ? 38 : 0;
+      const count = Math.round(baseCount * power);
+      liveItems = [];
+      for (let i = 0; i < count; i++) {
+        liveItems.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * (mode === "snow" ? 0.5 : 0.35),
+          vy: mode === "snow" || mode === "petals" ? (0.45 + Math.random() * 1.1)
+            : mode === "embers" ? -(0.45 + Math.random() * 1.15)
+            : mode === "cyber" ? (1.8 + Math.random() * 3.2)
+            : (Math.random() - 0.5) * 0.45,
+          r: mode === "particles" ? (1.8 + Math.random() * 4.5)
+            : mode === "stars" ? (0.6 + Math.random() * 1.7)
+            : mode === "petals" ? (2.6 + Math.random() * 3.8)
+            : mode === "cyber" ? (12 + Math.random() * 26)
+            : (1.2 + Math.random() * 2.6),
+          a: 0.25 + Math.random() * 0.65,
+          ph: Math.random() * Math.PI * 2,
+          ci: i % 3
+        });
+      }
+      liveMeteor = null;
+    }
+
+    function drawLiveFrame(ts) {
+      liveRafId = 0;
+      if (document.hidden || liveActiveMode === "off" || liveActiveMode === "drift" || !liveCtx || !liveCanvas) return;
+      liveRafId = requestAnimationFrame(drawLiveFrame);
+      if (ts - liveLastMs < 35) return; // ~28 fps cap for low GPU/CPU
+      const dt = Math.min(0.08, Math.max(0.016, (ts - (liveLastMs || ts)) / 1000));
+      liveLastMs = ts;
+      livePhase += dt;
+
+      const w = liveCanvas.width;
+      const h = liveCanvas.height;
+      const power = Math.max(0.3, Math.min(1.5, Number(ntLayout.livePower ?? 100) / 100));
+      const cols = readLiveColors();
+      const th = document.documentElement.getAttribute("data-theme") || "sunset";
+      liveCtx.clearRect(0, 0, w, h);
+
+      if (liveActiveMode === "aurora") {
+        for (let band = 0; band < 3; band++) {
+          liveCtx.save();
+          liveCtx.globalAlpha = Math.min(0.5, 0.16 * power);
+          const g = liveCtx.createLinearGradient(0, h * (0.1 + band * 0.14), w, h * (0.55 + band * 0.12));
+          g.addColorStop(0, cols[band % 3]);
+          g.addColorStop(0.55, cols[(band + 1) % 3]);
+          g.addColorStop(1, "transparent");
+          liveCtx.fillStyle = g;
+          liveCtx.beginPath();
+          const baseY = h * (0.24 + band * 0.14);
+          liveCtx.moveTo(0, baseY);
+          for (let x = 0; x <= w; x += 60) {
+            const y = baseY + Math.sin(x * 0.0055 + livePhase * (0.45 + band * 0.18) + band * 2) * (34 + band * 12) * power;
+            liveCtx.lineTo(x, y);
+          }
+          liveCtx.lineTo(w, h);
+          liveCtx.lineTo(0, h);
+          liveCtx.closePath();
+          liveCtx.fill();
+          liveCtx.restore();
+        }
+        return;
+      }
+
+      for (const p of liveItems) {
+        p.ph += dt * 1.8;
+        if (liveActiveMode === "snow" || liveActiveMode === "petals") {
+          p.x += p.vx + Math.sin(p.ph) * 0.45;
+          p.y += p.vy * power;
+          if (p.y > h + 10) { p.y = -8; p.x = Math.random() * w; }
+          if (p.x > w + 10) p.x = -8;
+          if (p.x < -10) p.x = w + 8;
+        } else if (liveActiveMode === "embers") {
+          p.x += p.vx + Math.sin(p.ph * 1.4) * 0.4;
+          p.y += p.vy * power;
+          if (p.y < -10) { p.y = h + 8; p.x = Math.random() * w; }
+        } else if (liveActiveMode === "cyber") {
+          p.y += p.vy * power;
+          if (p.y > h + p.r) { p.y = -p.r; p.x = Math.random() * w; }
+        } else if (liveActiveMode === "stars") {
+          p.x += p.vx * 0.25;
+          if (p.x > w + 4) p.x = -4;
+          if (p.x < -4) p.x = w + 4;
+        } else {
+          p.x += p.vx + Math.cos(p.ph * 0.6) * 0.22;
+          p.y += p.vy + Math.sin(p.ph * 0.5) * 0.22;
+          if (p.x > w + 14) p.x = -12; else if (p.x < -14) p.x = w + 12;
+          if (p.y > h + 14) p.y = -12; else if (p.y < -14) p.y = h + 12;
+        }
+
+        const pulse = 0.55 + 0.45 * Math.sin(p.ph);
+        liveCtx.save();
+        if (liveActiveMode === "cyber") {
+          liveCtx.globalAlpha = Math.min(0.85, p.a * 0.55 * power);
+          liveCtx.strokeStyle = cols[p.ci];
+          liveCtx.lineWidth = 1.6;
+          liveCtx.beginPath();
+          liveCtx.moveTo(p.x, p.y);
+          liveCtx.lineTo(p.x, p.y - p.r);
+          liveCtx.stroke();
+        } else if (liveActiveMode === "petals") {
+          liveCtx.globalAlpha = Math.min(0.85, p.a * 0.72 * power);
+          liveCtx.translate(p.x, p.y);
+          liveCtx.rotate(p.ph * 0.7);
+          liveCtx.fillStyle = p.ci === 2 ? "#ffd6e7" : cols[p.ci];
+          liveCtx.beginPath();
+          liveCtx.ellipse(0, 0, p.r, p.r * 0.58, 0, 0, Math.PI * 2);
+          liveCtx.fill();
+        } else if (liveActiveMode === "snow") {
+          liveCtx.globalAlpha = Math.min(0.9, p.a * 0.72 * power);
+          liveCtx.fillStyle = th === "snow" ? cols[p.ci] : "#ffffff";
+          liveCtx.beginPath();
+          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          liveCtx.fill();
+        } else if (liveActiveMode === "stars") {
+          liveCtx.globalAlpha = Math.min(0.95, p.a * pulse * power);
+          liveCtx.fillStyle = p.ci === 0 ? "#ffffff" : cols[p.ci];
+          liveCtx.beginPath();
+          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          liveCtx.fill();
+        } else {
+          liveCtx.globalAlpha = Math.min(0.8, p.a * pulse * 0.58 * power);
+          liveCtx.fillStyle = cols[p.ci];
+          liveCtx.beginPath();
+          liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          liveCtx.fill();
+        }
+        liveCtx.restore();
+      }
+
+      if (liveActiveMode === "stars") {
+        if (!liveMeteor && Math.random() < 0.015 * power) {
+          liveMeteor = { x: Math.random() * w * 0.7, y: Math.random() * h * 0.35, vx: 7.5, vy: 3.4, life: 1.0 };
+        }
+        if (liveMeteor) {
+          liveCtx.save();
+          liveCtx.globalAlpha = Math.max(0, liveMeteor.life * 0.8);
+          liveCtx.strokeStyle = cols[2] || "#ffffff";
+          liveCtx.lineWidth = 1.8;
+          liveCtx.beginPath();
+          liveCtx.moveTo(liveMeteor.x, liveMeteor.y);
+          liveCtx.lineTo(liveMeteor.x - liveMeteor.vx * 5, liveMeteor.y - liveMeteor.vy * 5);
+          liveCtx.stroke();
+          liveCtx.restore();
+          liveMeteor.x += liveMeteor.vx;
+          liveMeteor.y += liveMeteor.vy;
+          liveMeteor.life -= dt * 1.9;
+          if (liveMeteor.life <= 0) liveMeteor = null;
+        }
+      }
+    }
+
+    function syncLiveWallpaper() {
+      const nextMode = resolveLiveMode();
+      bgPhoto.classList.toggle("is-drifting", nextMode === "drift");
+      if (nextMode === "off" || nextMode === "drift" || document.hidden) {
+        liveActiveMode = nextMode;
+        if (liveRafId) { cancelAnimationFrame(liveRafId); liveRafId = 0; }
+        if (liveCanvas) {
+          liveCanvas.style.opacity = "0";
+          if (liveCtx && nextMode !== "drift") liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+        }
+        return;
+      }
+      sizeLiveCanvas();
+      const powerKey = `${nextMode}:${ntLayout.livePower ?? 100}`;
+      if (liveActiveMode !== nextMode || liveCanvas.dataset.powerKey !== powerKey) {
+        liveCanvas.dataset.powerKey = powerKey;
+        liveActiveMode = nextMode;
+        seedLiveItems(nextMode);
+      } else {
+        liveActiveMode = nextMode;
+      }
+      liveCanvas.style.opacity = "1";
+      if (!liveRafId) {
+        liveLastMs = 0;
+        liveRafId = requestAnimationFrame(drawLiveFrame);
+      }
+    }
+
+    window.addEventListener("resize", () => {
+      if (liveActiveMode !== "off" && liveActiveMode !== "drift") {
+        sizeLiveCanvas();
+        seedLiveItems(liveActiveMode);
+      }
+    }, { passive: true });
 
     renderDials();
     applyLayout();
@@ -3427,6 +3700,7 @@
       } else {
         clearTimeout(mediaPollTimer);
       }
+      syncLiveWallpaper();
     });
     document.documentElement.classList.toggle("nt-hidden", document.hidden);
     pollMedia();

@@ -1344,6 +1344,41 @@
             </div>
             <div class="row">
               <div class="row-info">
+                <div class="row-label">Живые обои</div>
+                <div class="row-desc">Эффект подстраивается под выбранную тему и ставится на паузу в фоне</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="chk-live-wall" /><span class="slider"></span></label>
+            </div>
+            <div class="row row-col">
+              <div class="row-info">
+                <div class="row-label">Эффект живых обоев</div>
+                <div class="row-desc">Выберите стиль анимации поверх обоев или «Авто к обоям»</div>
+              </div>
+              <div class="seg" id="nt-live-style-seg" style="flex-wrap:wrap;gap:6px">
+                <button data-lstyle="auto">Авто к обоям</button>
+                <button data-lstyle="aurora">Сияние</button>
+                <button data-lstyle="particles">Светлячки</button>
+                <button data-lstyle="petals">Лепестки</button>
+                <button data-lstyle="snow">Снегопад</button>
+                <button data-lstyle="stars">Звёзды</button>
+                <button data-lstyle="cyber">Кибер-поток</button>
+                <button data-lstyle="embers">Искры</button>
+                <button data-lstyle="drift">Дыхание</button>
+                <button data-lstyle="off">Статичные</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
+                <div class="row-label">Интенсивность живых обоев</div>
+                <div class="row-desc">Плотность и яркость частиц, лепестков, снега или волн</div>
+              </div>
+              <div class="range-wrap">
+                <input class="range-input" type="range" min="30" max="150" step="10" id="rng-live-power" />
+                <span class="range-val" id="val-live-power">100%</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-info">
                 <div class="row-label">Режим «Жидкое стекло»</div>
                 <div class="row-desc">Преломляющие 3D-линзы, зеркальные кромки и живые блики поверх любой темы</div>
               </div>
@@ -2175,6 +2210,9 @@
         bgBlur: 0,
         bgDim: 0,
         bgLight: 100,
+        liveWall: true,
+        liveStyle: "auto",
+        livePower: 100,
         iconGradMode: "auto",
         iconColorA: "#ff7b54",
         iconColorC: "#ffd166",
@@ -2303,6 +2341,15 @@
         $("val-bg-light").textContent = `${curLight}%`;
         $("rng-bg-blur").value = String(ntLayout.bgBlur ?? 0);
         $("val-bg-blur").textContent = `${ntLayout.bgBlur ?? 0} px`;
+        if ($("chk-live-wall")) $("chk-live-wall").checked = ntLayout.liveWall !== false && ntLayout.liveStyle !== "off";
+        const curLiveStyle = (ntLayout.liveWall === false) ? "off" : (ntLayout.liveStyle || "auto");
+        document.querySelectorAll("#nt-live-style-seg button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lstyle === curLiveStyle);
+        });
+        if ($("rng-live-power")) {
+          $("rng-live-power").value = String(ntLayout.livePower ?? 100);
+          if ($("val-live-power")) $("val-live-power").textContent = `${ntLayout.livePower ?? 100}%`;
+        }
         if ($("chk-liquid-glass")) $("chk-liquid-glass").checked = !!ntLayout.liquidGlass;
         if ($("chk-quiet-ui")) $("chk-quiet-ui").checked = !!ntLayout.quietUi;
         const cA = (ntLayout.iconColorA || "#ff7b54").toUpperCase();
@@ -2628,6 +2675,25 @@
       $("chk-w-stats")?.addEventListener("change", (e) => { ntLayout.widgetStats = e.target.checked; commitNtLayout("Монитор MopsX обновлён"); });
       $("chk-w-music")?.addEventListener("change", (e) => { ntLayout.widgetMusic = e.target.checked; commitNtLayout("Музыкальный плеер обновлён"); });
       $("inp-w-city")?.addEventListener("change", (e) => { ntLayout.weatherCity = e.target.value.trim(); commitNtLayout("Город для погоды обновлён"); });
+      $("chk-live-wall")?.addEventListener("change", (e) => {
+        ntLayout.liveWall = e.target.checked;
+        if (ntLayout.liveWall && ntLayout.liveStyle === "off") ntLayout.liveStyle = "auto";
+        renderNtControls();
+        commitNtLayout(ntLayout.liveWall ? "Живые обои включены" : "Живые обои выключены");
+      });
+      $("nt-live-style-seg")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        ntLayout.liveStyle = btn.dataset.lstyle || "auto";
+        ntLayout.liveWall = ntLayout.liveStyle !== "off";
+        renderNtControls();
+        commitNtLayout(`Эффект живых обоев: ${btn.textContent}`);
+      });
+      $("rng-live-power")?.addEventListener("input", (e) => {
+        ntLayout.livePower = Number(e.target.value);
+        if ($("val-live-power")) $("val-live-power").textContent = `${ntLayout.livePower}%`;
+        commitNtLayout();
+      });
       $("chk-liquid-glass")?.addEventListener("change", (e) => {
         ntLayout.liquidGlass = e.target.checked;
         renderNtControls();
