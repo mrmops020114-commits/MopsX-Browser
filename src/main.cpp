@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.3.0";
+static constexpr const char* kAppVersion = "1.4.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -2789,9 +2789,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.3.0" + tail;
+                        ua = head + L" MopsX/1.4.0" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.3.0";
+                        ua += L" MopsX/1.4.0";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }

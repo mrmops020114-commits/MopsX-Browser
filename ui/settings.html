@@ -723,6 +723,153 @@
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
+    /* Add-ons Store (AMO-style grid & hero) */
+    .store-hero {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 22px;
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--icon-c) 32%, transparent), transparent 55%),
+        linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 22%, var(--card-bg)), color-mix(in srgb, var(--icon-b) 16%, var(--card-bg)));
+      border: 1px solid color-mix(in srgb, var(--icon-a) 45%, var(--border));
+      overflow: hidden;
+    }
+    .store-hero-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-0); margin-bottom: 4px; }
+    .store-hero-sub { font-size: 13px; color: var(--text-1); opacity: 0.9; }
+    .store-stat-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-0);
+      white-space: nowrap;
+    }
+    .store-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+    .store-cats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .store-cat-btn {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-inner);
+      color: var(--text-1);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--fast), border-color var(--fast), color var(--fast);
+    }
+    .store-cat-btn:hover { background: var(--bg-hover); color: var(--text-0); }
+    .store-cat-btn.active {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 30%, transparent), color-mix(in srgb, var(--icon-c) 24%, transparent));
+      border-color: color-mix(in srgb, var(--icon-a) 68%, transparent);
+      color: #fff;
+    }
+    .store-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .store-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 11px;
+      padding: 15px;
+      border-radius: 15px;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      transition: transform var(--fast), border-color var(--fast), background var(--fast);
+    }
+    .store-card:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--icon-a) 55%, var(--border));
+      background: var(--bg-hover);
+    }
+    .store-card.is-installed {
+      border-color: rgba(74, 222, 128, 0.36);
+    }
+    .store-card-top { display: flex; align-items: flex-start; gap: 12px; }
+    .store-ic {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+    }
+    .store-ic svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .store-meta { min-width: 0; flex: 1; }
+    .store-name { font-size: 14px; font-weight: 700; color: var(--text-0); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .store-rec-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      color: #fbbf24;
+    }
+    .store-author { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+    .store-desc { font-size: 12.2px; color: var(--text-1); line-height: 1.42; }
+    .store-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .store-stats { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-2); }
+    .store-stars { color: #fbbf24; font-weight: 700; }
+    .store-tag {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-1);
+    }
+    .store-add-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid color-mix(in srgb, var(--icon-a) 62%, transparent);
+      background: linear-gradient(135deg, var(--icon-a), var(--icon-b));
+      color: #fff;
+      font-family: inherit;
+      font-size: 11.8px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: filter var(--fast), transform var(--fast);
+    }
+    .store-add-btn:hover { filter: brightness(1.09); transform: translateY(-1px); }
+    .store-add-btn.added {
+      background: rgba(74, 222, 128, 0.16);
+      border-color: rgba(74, 222, 128, 0.44);
+      color: #4ade80;
+      cursor: default;
+      transform: none;
+      filter: none;
+    }
+
     /* Stepper / segmented controls */
     .stepper {
       display: inline-flex;
@@ -1204,14 +1351,14 @@
               </linearGradient>
               <mask id="setIconMask">
                 <rect width="100" height="100" fill="#fff"/>
-                <ellipse class="clyde-eye ce-l" cx="38" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/>
-                <ellipse class="clyde-eye ce-r" cx="62" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/>
+                <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
               </mask>
             </defs>
             <g class="clyde-body">
-              <path class="clyde-ear cear-l" d="M25.5 27.5C15.5 26 9 34 8.5 47.5C8 58 12.5 64.5 19 63.5C23 63 25 56 25 45.5Z" fill="url(#setIconG)" fill-opacity="0.86"/>
-              <path class="clyde-ear cear-r" d="M74.5 27.5C84.5 26 91 34 91.5 47.5C92 58 87.5 64.5 81 63.5C77 63 75 56 75 45.5Z" fill="url(#setIconG)" fill-opacity="0.86"/>
-              <path mask="url(#setIconMask)" d="M24 31C26 20 35 17 50 17C65 17 74 20 76 31C79 44 79 59 73 70C67.5 80 58.5 84 50 84C41.5 84 32.5 80 27 70C21 59 21 44 24 31Z" fill="url(#setIconG)"/>
+              <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#setIconG)" fill-opacity="0.86"/>
+              <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#setIconG)" fill-opacity="0.86"/>
+              <path mask="url(#setIconMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#setIconG)"/>
             </g>
           </svg>
           <img class="mascot-plush brand-pug-img" src="mascot-pug.png" alt="MopsX" />
@@ -1925,7 +2072,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.3.0</span>
+              <span class="badge" id="upd-cur-ver">v1.4.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -1987,7 +2134,30 @@
 
         <!-- 6. PLUGINS -->
         <section class="section hidden" data-sec="plugins">
-          <div class="card" data-keywords="плагины расширения скрипты css моды">
+          <div class="store-hero" data-keywords="каталог магазин плагины дополнения расширения рекомендованные">
+            <div>
+              <div class="store-hero-title">Каталог дополнений MopsX</div>
+              <div class="store-hero-sub">Рекомендованные моды, защита от слежки и улучшение сайтов в один клик</div>
+            </div>
+            <span class="store-stat-pill" id="store-stat-pill">0 установлено · 12 в каталоге</span>
+          </div>
+
+          <div class="card" data-keywords="магазин каталог плагины дополнения видео приватность темы">
+            <div class="store-bar">
+              <input type="search" class="text-input" id="store-search" placeholder="Найти дополнение в каталоге (например: видео, cookie, YouTube)..." />
+              <div class="store-cats" id="store-cats">
+                <button type="button" class="store-cat-btn active" data-scat="Все">Все</button>
+                <button type="button" class="store-cat-btn" data-scat="Рекомендованные">Рекомендованные</button>
+                <button type="button" class="store-cat-btn" data-scat="YouTube и Видео">YouTube и Видео</button>
+                <button type="button" class="store-cat-btn" data-scat="Приватность">Приватность</button>
+                <button type="button" class="store-cat-btn" data-scat="Удобство">Удобство</button>
+                <button type="button" class="store-cat-btn" data-scat="Оформление">Оформление</button>
+              </div>
+            </div>
+            <div class="store-grid" id="sp-store-grid"></div>
+          </div>
+
+          <div class="card" data-keywords="плагины расширения скрипты css моды установленные">
             <div class="card-title">
               <span>Установленные плагины</span>
               <div style="display:flex;gap:8px;align-items:center">
@@ -1999,7 +2169,7 @@
           </div>
 
           <div class="card" data-keywords="создать свой плагин код js css расширение">
-            <div class="card-title">Создать или отредактировать плагин</div>
+            <div class="card-title">Создать или отредактировать свой плагин</div>
             <div class="row" style="flex-direction:column;align-items:stretch;gap:10px">
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <input type="text" class="text-input" id="sp-name" placeholder="Название (например, Широкий GitHub)" />
@@ -2035,6 +2205,7 @@
   <script src="i18n.js"></script>
   <script src="stats.js"></script>
   <script src="snow.js"></script>
+  <script src="plugins-catalog.js"></script>
   <script>
     (() => {
       const NEWTAB_URL = "https://aether.local/newtab.html";
@@ -2832,16 +3003,113 @@
       $("btn-imp-chrome")?.addEventListener("click", () => { post({ action: "import_browser", source: "chrome" }); toast("Импортируем из Chrome..."); });
       $("btn-imp-edge")?.addEventListener("click", () => { post({ action: "import_browser", source: "edge" }); toast("Импортируем из Edge..."); });
 
-      // --- Settings Plugins Manager ---
+      // --- Settings Plugins Manager & Add-ons Store ---
+      const STORE_CATALOG = Array.isArray(window.MOPSX_PLUGIN_CATALOG) ? window.MOPSX_PLUGIN_CATALOG : [];
       let settingsPlugins = [];
       let editingPlugId = "";
+      let activeStoreCat = "Все";
+      let storeSearchQ = "";
+
       function savePluginsFromSettings(list, msg) {
         settingsPlugins = list;
+        renderAddonStore();
         renderSettingsPlugins();
         post({ action: "plugins_save", pluginsJson: JSON.stringify(list) });
         if (msg) toast(msg);
       }
+
+      function renderAddonStore() {
+        const grid = $("sp-store-grid");
+        const pill = $("store-stat-pill");
+        if (pill) pill.textContent = `${settingsPlugins.length} установлено · ${STORE_CATALOG.length} в каталоге`;
+        if (!grid) return;
+        document.querySelectorAll("#store-cats .store-cat-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.scat === activeStoreCat);
+        });
+        const q = storeSearchQ.trim().toLowerCase();
+        const items = STORE_CATALOG.filter((item) => {
+          if (activeStoreCat === "Рекомендованные" && !item.recommended) return false;
+          if (activeStoreCat !== "Все" && activeStoreCat !== "Рекомендованные" && item.category !== activeStoreCat) return false;
+          return !q || (item.name + " " + item.desc + " " + item.category + " " + item.author + " " + item.matches).toLowerCase().includes(q);
+        });
+        grid.innerHTML = "";
+        if (!items.length) {
+          grid.innerHTML = `<div class="row-desc" style="padding:14px 4px">Ничего не найдено — попробуйте другую категорию или запрос.</div>`;
+          return;
+        }
+        const iconFn = window.mopsxPlugIconSvg || (() => `<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`);
+        items.forEach((item) => {
+          const installed = settingsPlugins.some((p) => p && p.id === item.id);
+          const card = document.createElement("div");
+          card.className = "store-card" + (installed ? " is-installed" : "");
+          const top = document.createElement("div");
+          top.className = "store-card-top";
+          const ic = document.createElement("div");
+          ic.className = "store-ic";
+          ic.style.background = `linear-gradient(135deg, ${item.colorA || "var(--icon-a)"}, ${item.colorB || "var(--icon-c)"})`;
+          ic.innerHTML = iconFn(item);
+          const meta = document.createElement("div");
+          meta.className = "store-meta";
+          const nm = document.createElement("div");
+          nm.className = "store-name";
+          nm.textContent = item.name;
+          if (item.recommended) {
+            const rp = document.createElement("span");
+            rp.className = "store-rec-pill";
+            rp.textContent = "Рекомендуем";
+            nm.appendChild(rp);
+          }
+          const auth = document.createElement("div");
+          auth.className = "store-author";
+          auth.textContent = `от ${item.author || "MopsX"}`;
+          meta.appendChild(nm);
+          meta.appendChild(auth);
+          top.appendChild(ic);
+          top.appendChild(meta);
+
+          const desc = document.createElement("div");
+          desc.className = "store-desc";
+          desc.textContent = item.desc;
+
+          const foot = document.createElement("div");
+          foot.className = "store-foot";
+          const st = document.createElement("div");
+          st.className = "store-stats";
+          st.innerHTML = `<span class="store-stars">★ ${item.rating || "4.8"}</span><span>${item.users || "1.0K"}</span><span class="store-tag"></span>`;
+          st.querySelector(".store-tag").textContent = item.category || "Мод";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "store-add-btn" + (installed ? " added" : "");
+          btn.textContent = installed ? "✓ Установлено" : "+ Добавить";
+          btn.disabled = installed;
+          btn.addEventListener("click", () => {
+            if (settingsPlugins.some((p) => p && p.id === item.id)) return;
+            const next = [...settingsPlugins, { ...item, enabled: true, builtin: false }];
+            savePluginsFromSettings(next, `Установлено дополнение: ${item.name}`);
+          });
+          foot.appendChild(st);
+          foot.appendChild(btn);
+
+          card.appendChild(top);
+          card.appendChild(desc);
+          card.appendChild(foot);
+          grid.appendChild(card);
+        });
+      }
+
+      $("store-search")?.addEventListener("input", (e) => {
+        storeSearchQ = e.target.value || "";
+        renderAddonStore();
+      });
+      $("store-cats")?.addEventListener("click", (e) => {
+        const b = e.target.closest(".store-cat-btn");
+        if (!b) return;
+        activeStoreCat = b.dataset.scat || "Все";
+        renderAddonStore();
+      });
+
       function renderSettingsPlugins() {
+        renderAddonStore();
         const listEl = $("sp-list");
         const badge = $("sp-count-badge");
         if (!listEl) return;
@@ -3021,10 +3289,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "1.3.0",
+          version: "1.4.0",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 1.3.0",
+          title: "Вышло обновление MopsX 1.4.0",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);

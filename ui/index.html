@@ -20,14 +20,14 @@
               </linearGradient>
               <mask id="hdIconMask">
                 <rect width="100" height="100" fill="#fff"/>
-                <ellipse class="clyde-eye ce-l" cx="38" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/>
-                <ellipse class="clyde-eye ce-r" cx="62" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/>
+                <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
               </mask>
             </defs>
             <g class="clyde-body">
-              <path class="clyde-ear cear-l" d="M25.5 27.5C15.5 26 9 34 8.5 47.5C8 58 12.5 64.5 19 63.5C23 63 25 56 25 45.5Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
-              <path class="clyde-ear cear-r" d="M74.5 27.5C84.5 26 91 34 91.5 47.5C92 58 87.5 64.5 81 63.5C77 63 75 56 75 45.5Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
-              <path mask="url(#hdIconMask)" d="M24 31C26 20 35 17 50 17C65 17 74 20 76 31C79 44 79 59 73 70C67.5 80 58.5 84 50 84C41.5 84 32.5 80 27 70C21 59 21 44 24 31Z" fill="url(#hdIconG)"/>
+              <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
+              <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
+              <path mask="url(#hdIconMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#hdIconG)"/>
             </g>
           </svg>
           <img class="mascot-plush brand-pug" src="mascot-pug.png" alt="MopsX" />
@@ -443,6 +443,13 @@
       </div>
     </div>
     <div id="plugp-body" class="dlp-body bhp-body"></div>
+    <div class="plug-footer">
+      <button id="plugp-open-store" type="button" class="plug-store-foot-btn">
+        <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Открыть полный магазин дополнений</span>
+        <span>→</span>
+      </button>
+    </div>
   </section>
 
   <!-- Custom Dark Glass Color Picker Popover -->
@@ -477,7 +484,7 @@
         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </div>
       <div class="upd-meta">
-        <span class="upd-ver" id="upd-ver">v1.3.0</span>
+        <span class="upd-ver" id="upd-ver">v1.4.0</span>
         <h3 id="upd-title">Доступно обновление MopsX</h3>
       </div>
     </div>
@@ -557,6 +564,7 @@
   <script src="i18n.js"></script>
   <script src="stats.js"></script>
   <script src="snow.js"></script>
+  <script src="plugins-catalog.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

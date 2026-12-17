@@ -4053,6 +4053,69 @@ html.liquid-glass .bookmark-chip:active {
   color: #4ade80;
   cursor: default;
 }
+.plug-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.plug-cat-chip {
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plug-cat-chip.active {
+  background: color-mix(in srgb, var(--icon-a) 22%, transparent);
+  border-color: color-mix(in srgb, var(--icon-a) 62%, transparent);
+  color: var(--text-0);
+}
+.plug-rating {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+.plug-footer {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+}
+.plug-store-foot-btn {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--icon-a) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 18%, transparent), color-mix(in srgb, var(--icon-c) 14%, transparent));
+  color: var(--text-0);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background var(--fast), transform var(--fast);
+}
+.plug-store-foot-btn:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 30%, transparent), color-mix(in srgb, var(--icon-c) 24%, transparent));
+  transform: translateY(-1px);
+}
+.plug-store-foot-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--icon-a);
+  fill: none;
+  stroke-width: 2;
+}
 .plug-code {
   width: 100%;
   resize: vertical;
@@ -4075,7 +4138,70 @@ html.liquid-glass .bookmark-chip:active {
 html[data-theme="snow"] .plug-card { background: rgba(15, 23, 42, 0.04); }
 html[data-theme="snow"] .plug-scope { background: rgba(15, 23, 42, 0.08); }
 html[data-theme="snow"] .plug-form { background: rgba(15, 23, 42, 0.04); }
-html[data-theme="snow"] .plug-code { background: rgba(255, 255, 255, 0.85); color: #0f172a; }
+html[data-theme="snow"] .plug-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.plug-cat-chip {
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plug-cat-chip.active {
+  background: color-mix(in srgb, var(--icon-a) 22%, transparent);
+  border-color: color-mix(in srgb, var(--icon-a) 62%, transparent);
+  color: var(--text-0);
+}
+.plug-rating {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+.plug-footer {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.12);
+}
+.plug-store-foot-btn {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--icon-a) 45%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 18%, transparent), color-mix(in srgb, var(--icon-c) 14%, transparent));
+  color: var(--text-0);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background var(--fast), transform var(--fast);
+}
+.plug-store-foot-btn:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 30%, transparent), color-mix(in srgb, var(--icon-c) 24%, transparent));
+  transform: translateY(-1px);
+}
+.plug-store-foot-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--icon-a);
+  fill: none;
+  stroke-width: 2;
+}
+.plug-code { background: rgba(255, 255, 255, 0.85); color: #0f172a; }
 
 /* Live Real-Time Update Modal (centered over content) */
 .upd-modal {
