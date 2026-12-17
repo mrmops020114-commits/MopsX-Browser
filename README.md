@@ -1,15 +1,15 @@
-# MopsX Browser
+# MopsX Browser (v1.3.0)
 
 ![Downloads](https://img.shields.io/github/downloads/mrmops020114-commits/MopsX-Browser/total?label=Downloads&color=60a5fa&style=for-the-badge)
-![Latest Release](https://img.shields.io/github/v/release/mrmops020114-commits/MopsX-Browser?label=Version&color=c084fc&style=for-the-badge)
+![Latest Release](https://img.shields.io/badge/Version-v1.3.0-c084fc?style=for-the-badge)
 
 Быстрый, легкий браузер для Windows 10/11 (x64) на базе C++20 Win32 + Microsoft Edge WebView2.
 
-## Скачать установщик
+## Скачать установщик (v1.3.0)
 
-> **[Скачать MopsX_Setup.exe (Windows 10/11 x64)](https://github.com/mrmops020114-commits/MopsX-Browser/releases/latest/download/MopsX_Setup.exe)**
+> **[Скачать MopsX_Setup.exe v1.3.0 (Windows 10/11 x64)](https://github.com/mrmops020114-commits/MopsX-Browser/releases/download/v1.3.0/MopsX_Setup.exe)**
 
-Или выберите нужную версию на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases). Установка проходит в `AppData` без прав администратора, при отсутствии WebView2 Runtime установщик подтянет его автоматически.
+Все релизы доступны на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases). Установка проходит в `AppData` без прав администратора, при отсутствии WebView2 Runtime установщик подтянет его автоматически.
 
 ## Сообщество
 
@@ -24,7 +24,8 @@
 
 - **Стеклянный интерфейс без рамок**: темы Obsidian, Snow и пользовательские палитры, опциональный режим Liquid Glass.
 - **Модульная новая вкладка**: свободное перетаскивание блоков, погода, быстрые заметки, фокус-таймер и живой музыкальный виджет (вкладки браузера + Windows Media Session).
-- **Экономия ОЗУ**: отложенное восстановление неактивных вкладок, снижение памяти фона (`COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`), сон вкладок и общие процессы на сайт (`--process-per-site`).
+- **Экономия ОЗУ и GPU**: отложенное восстановление неактивных вкладок, жёсткая выгрузка незаснувших фоновых вкладок, снижение памяти фона (`COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`), сон вкладок и общие процессы на сайт (`--process-per-site`).
+- **20 языков интерфейса и живая аналитика**: переключение языков (включая RTL) прямо в боковом меню или настройках, встроенная статистика активных пользователей, стран и прямое обновление до актуальной версии.
 - **Встроенные инструменты и защита**: фильтр MopsX Shield, защита UI-оболочки от DevTools/навигации извне, блокировка опасных протоколов (`ms-msdt:`, `search-ms:`, `shell:`), контроль всплывающих окон и разрешений сайтов (камера, микрофон, буфер обмена), подтверждение исполняемых загрузок, а также `DEP`, `ASLR` и защита от подмены DLL (`SetDefaultDllDirectories`).
 
 ## Сборка из исходников (Windows x64, MinGW-w64 + CMake + Ninja)
