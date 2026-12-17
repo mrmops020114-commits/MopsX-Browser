@@ -3222,19 +3222,22 @@
             float f2 = smoothstep(0.88, 0.99, noise(vec2(uv.x * 62.0 - t * 1.2, uv.y * 44.0 - t * 2.2)));
             col += vec3(0.88, 0.94, 1.0) * (f1 * 0.52 + f2 * 0.36) * pw;
           } else if (u_mode == 8) {
-            // Obsidian circular orbital glass ribbon flow (no fog)
-            vec2 cVec = uv - vec2(0.50, 0.56);
-            float dist = length(cVec);
+            // Smooth continuous orbital ribbon flow (dual-phase advection, zero warping)
+            vec2 cVec = uv - vec2(0.50, 0.58);
+            float dist = max(0.06, length(cVec));
+            vec2 tanDir = vec2(-cVec.y, cVec.x) / dist;
+            float ph1 = fract(t * 0.08);
+            float ph2 = fract(ph1 + 0.5);
+            float blend = abs(ph1 * 2.0 - 1.0);
+            float amp = 0.026 * pw;
+            vec3 s1 = texture2D(u_tex, safeUv(uv - tanDir * ((ph1 - 0.5) * amp) + par)).rgb;
+            vec3 s2 = texture2D(u_tex, safeUv(uv - tanDir * ((ph2 - 0.5) * amp) + par)).rgb;
+            col = mix(s1, s2, blend);
+            float curLuma = dot(col, vec3(0.299, 0.587, 0.114));
+            float ribbonGlow = smoothstep(0.08, 0.42, curLuma);
             float ang = atan(cVec.y, cVec.x);
-            float ribbonMask = smoothstep(0.05, 0.34, luma);
-            vec2 tanDir = (dist > 0.001) ? vec2(-cVec.y, cVec.x) / dist : vec2(0.0);
-            vec2 radDir = (dist > 0.001) ? (cVec / dist) : vec2(0.0);
-            float orbitWave = sin(ang * 3.0 - t * 1.15 + dist * 5.2);
-            float crossWave = cos(ang * 2.0 + t * 0.85 - dist * 4.0);
-            vec2 flowDisp = (tanDir * (orbitWave * 0.014) + radDir * (crossWave * 0.008)) * ribbonMask * pw + par;
-            col = texture2D(u_tex, safeUv(uv + flowDisp)).rgb;
-            float sheen = 0.5 + 0.5 * sin(ang * 2.0 - t * 1.6 + dist * 6.5);
-            col += col * (pow(sheen, 3.0) * ribbonMask * 0.42 * pw);
+            float sheen = 0.5 + 0.5 * cos(ang * 2.0 - t * 1.15);
+            col += col * (pow(sheen, 3.0) * ribbonGlow * 0.34 * pw);
           } else if (u_mode == 9) {
             // Snowy night cabin in forest: gentle spruce wind + warm cottage window & sky stars shimmer
             float foliage = smoothstep(0.08, 0.85, uv.y) * smoothstep(0.10, 0.65, orig.g + orig.r * 0.3);
