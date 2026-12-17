@@ -616,21 +616,174 @@
     }
   }
 
+  const PLUG_CATALOG = [
+    {
+      id: "cat-hide-cookies",
+      name: "Скрыть Cookie-баннеры",
+      desc: "Прячет всплывающие окна с cookie на большинстве сайтов",
+      matches: "*",
+      css: "[id*='cookie' i],[class*='cookie-banner' i],[class*='cookie-consent' i],[class*='gdpr' i],#onetrust-banner-sdk,.cc-window{display:none!important;}",
+      js: ""
+    },
+    {
+      id: "cat-vid-speed",
+      name: "Скорость видео [ / ]",
+      desc: "Клавиши ] и [ ускоряют или замедляют любое HTML5-видео",
+      matches: "*",
+      css: "",
+      js: "if(!window.__mopsxVidSpd){window.__mopsxVidSpd=1;window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(e.key===']'||e.key==='['||e.key==='\\\\'){const d=e.key===']'?0.25:(e.key==='['?-0.25:0);window.__mopsxVidSpd=e.key==='\\\\'?1:Math.min(4,Math.max(0.25,window.__mopsxVidSpd+d));document.querySelectorAll('video').forEach(v=>{v.playbackRate=window.__mopsxVidSpd;});}});}"
+    },
+    {
+      id: "cat-unlock-scroll",
+      name: "Разблокировать скролл",
+      desc: "Снимает принудительную блокировку прокрутки на страницах",
+      matches: "*",
+      css: "html,body{overflow:auto!important;}",
+      js: ""
+    },
+    {
+      id: "cat-sleek-scroll",
+      name: "Стильный скроллбар",
+      desc: "Тонкая полупрозрачная полоса прокрутки вместо стандартной",
+      matches: "*",
+      css: "::-webkit-scrollbar{width:7px;height:7px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(124,140,255,0.42);border-radius:99px}::-webkit-scrollbar-thumb:hover{background:rgba(124,140,255,0.75)}",
+      js: ""
+    },
+    {
+      id: "cat-focus-read",
+      name: "Комфортное чтение",
+      desc: "Ограничивает ширину статей на Wikipedia и Habr для лёгкого чтения",
+      matches: "wikipedia.org, habr.com",
+      css: "body{line-height:1.68!important;}#content,.tm-article-presenter{max-width:960px!important;margin-left:auto!important;margin-right:auto!important;}",
+      js: ""
+    }
+  ];
+
+  let plugFilterTab = "all";
+  let plugSearchQ = "";
+  let plugEditId = "";
+
+  function getActiveHost() {
+    const t = getActiveTab();
+    if (!t || !t.url) return "";
+    try { return (new URL(t.url)).hostname.toLowerCase(); } catch { return ""; }
+  }
+
+  function pluginMatchesHost(matchesStr, host) {
+    const p = (matchesStr || "*").trim();
+    if (!p || p === "*" || p === "<all_urls>") return true;
+    if (!host) return false;
+    return p.split(/[,\s;]+/).some((tok) => {
+      const clean = tok.replace(/^\*+:\/\//, "").replace(/^\*\./, "").replace(/\/\*.*$/, "").trim().toLowerCase();
+      return clean && (host === clean || host.endsWith("." + clean));
+    });
+  }
+
+  function pluginIconSvg(pl) {
+    const id = (pl && pl.id) || "";
+    if (id.includes("clean")) return `<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+    if (id.includes("dark")) return `<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+    if (id.includes("copy")) return `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    if (id.includes("yt") || id.includes("vid")) return `<svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+    if (id.includes("scroll")) return `<svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/><line x1="12" y1="9" x2="12" y2="21"/></svg>`;
+    if (id.includes("zoom")) return `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`;
+    if (id.includes("cookie")) return `<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
+    return `<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+  }
+
+  function openPlugEditor(pl) {
+    plugEditId = pl ? pl.id : "";
+    if ($("plugf-mode-lbl")) $("plugf-mode-lbl").textContent = pl ? `Редактирование: ${pl.name}` : "Новый плагин";
+    if ($("plugf-name")) $("plugf-name").value = pl ? (pl.name || "") : "";
+    if ($("plugf-matches")) $("plugf-matches").value = pl ? (pl.matches || "*") : "";
+    if ($("plugf-css")) $("plugf-css").value = pl ? (pl.css || "") : "";
+    if ($("plugf-js")) $("plugf-js").value = pl ? (pl.js || "") : "";
+    if ($("plugf-save")) $("plugf-save").textContent = pl ? "Обновить плагин" : "Сохранить плагин";
+    plugpForm?.classList.remove("hidden");
+    requestAnimationFrame(reportPopover);
+  }
+
   function renderPlugPopover() {
     if (!plugpBody) return;
     plugpBody.innerHTML = "";
+    const host = getActiveHost();
     const active = state.plugins.filter((p) => p && p.enabled).length;
+    const hereOn = host ? state.plugins.filter((p) => p && p.enabled && pluginMatchesHost(p.matches, host)).length : 0;
     if (plugpSub) {
-      plugpSub.textContent = `Активно: ${active} из ${state.plugins.length}`;
+      plugpSub.textContent = host
+        ? `Вкл: ${active}/${state.plugins.length} · На ${host}: ${hereOn}`
+        : `Активно: ${active} из ${state.plugins.length}`;
     }
-    if (!state.plugins.length) {
-      plugpBody.innerHTML = `<div class="bh-empty"><div>Плагинов пока нет</div><span>Нажмите + чтобы создать свой мод или скрипт</span></div>`;
+
+    document.querySelectorAll("#plugp-tabs .plug-tab").forEach((tb) => {
+      tb.classList.toggle("active", tb.dataset.ptab === plugFilterTab);
+    });
+
+    const q = plugSearchQ.trim().toLowerCase();
+
+    if (plugFilterTab === "store") {
+      const lbl = document.createElement("div");
+      lbl.className = "plug-sec-lbl";
+      lbl.textContent = "Готовые плагины в 1 клик";
+      plugpBody.appendChild(lbl);
+      const items = PLUG_CATALOG.filter((item) => !q || (item.name + " " + item.desc + " " + item.matches).toLowerCase().includes(q));
+      if (!items.length) {
+        plugpBody.innerHTML += `<div class="bh-empty"><div>Ничего не найдено</div><span>Попробуйте другой запрос</span></div>`;
+      }
+      items.forEach((item) => {
+        const installed = state.plugins.some((p) => p && p.id === item.id);
+        const card = document.createElement("div");
+        card.className = "plug-card" + (installed ? " is-on" : "");
+        const ic = document.createElement("div");
+        ic.className = "plug-card-ic";
+        ic.innerHTML = pluginIconSvg(item);
+        const meta = document.createElement("div");
+        meta.className = "plug-meta";
+        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
+        meta.querySelector(".plug-name").textContent = item.name;
+        meta.querySelector(".plug-scope").textContent = item.matches === "*" ? "Все сайты" : item.matches;
+        meta.querySelector(".plug-desc").textContent = item.desc;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "plug-install-btn" + (installed ? " installed" : "");
+        btn.textContent = installed ? "Установлен" : "Добавить";
+        btn.disabled = installed;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (state.plugins.some((p) => p && p.id === item.id)) return;
+          const next = [...state.plugins, { ...item, enabled: true, builtin: false }];
+          savePluginsList(next, `Установлен: ${item.name}`);
+        });
+        card.appendChild(ic);
+        card.appendChild(meta);
+        card.appendChild(btn);
+        plugpBody.appendChild(card);
+      });
       requestAnimationFrame(reportPopover);
       return;
     }
-    state.plugins.forEach((pl, idx) => {
+
+    let list = state.plugins.map((pl, idx) => ({ pl, idx, here: !!(host && pluginMatchesHost(pl.matches, host)) }));
+    if (plugFilterTab === "on") list = list.filter((x) => x.pl && x.pl.enabled);
+    if (plugFilterTab === "site") list = list.filter((x) => x.here);
+    if (q) {
+      list = list.filter((x) => ((x.pl.name || "") + " " + (x.pl.desc || "") + " " + (x.pl.matches || "")).toLowerCase().includes(q));
+    }
+    list.sort((a, b) => Number(b.here && b.pl.enabled) - Number(a.here && a.pl.enabled) || Number(b.pl.enabled) - Number(a.pl.enabled));
+
+    if (!list.length) {
+      plugpBody.innerHTML = `<div class="bh-empty"><div>Подходящих плагинов нет</div><span>Загляните во вкладку «Каталог» или нажмите +</span></div>`;
+      requestAnimationFrame(reportPopover);
+      return;
+    }
+
+    list.forEach(({ pl, idx, here }) => {
       const card = document.createElement("div");
-      card.className = "plug-card";
+      card.className = "plug-card" + (pl.enabled ? " is-on" : "");
+      const ic = document.createElement("div");
+      ic.className = "plug-card-ic";
+      ic.innerHTML = pluginIconSvg(pl);
+
       const meta = document.createElement("div");
       meta.className = "plug-meta";
       const trow = document.createElement("div");
@@ -644,6 +797,12 @@
       sc.title = sc.textContent;
       trow.appendChild(nm);
       trow.appendChild(sc);
+      if (here && pl.enabled) {
+        const hp = document.createElement("span");
+        hp.className = "plug-here-pill";
+        hp.textContent = "Активен";
+        trow.appendChild(hp);
+      }
       const desc = document.createElement("div");
       desc.className = "plug-desc";
       desc.textContent = pl.desc || (pl.js && pl.css ? "JS + CSS мод" : pl.css ? "CSS-тема" : "JS-скрипт");
@@ -653,6 +812,17 @@
       const acts = document.createElement("div");
       acts.className = "plug-actions";
       if (!pl.builtin) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "icon-btn mini";
+        editBtn.title = "Редактировать плагин";
+        editBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openPlugEditor(pl);
+        });
+        acts.appendChild(editBtn);
+
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "icon-btn mini";
@@ -675,6 +845,7 @@
         savePluginsList(next, `${pl.name}: ${!pl.enabled ? "включён" : "выключен"}`);
       });
       acts.appendChild(sw);
+      card.appendChild(ic);
       card.appendChild(meta);
       card.appendChild(acts);
       plugpBody.appendChild(card);
@@ -1726,7 +1897,7 @@
         gRow.className = "grad-row";
         const pugPrev = document.createElement("div");
         pugPrev.className = "pug-mini-preview";
-        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsIconG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><mask id="qsIconM"><rect width="100" height="100" fill="#fff"/><ellipse cx="36.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/><ellipse cx="63.5" cy="51.5" rx="7.8" ry="9.6" fill="#000"/></mask></defs><path d="M25 26C14 27 8 36 8 51C8 60 14 65 21 60L25 39Z" fill="url(#qsIconG)" fill-opacity="0.88"/><path d="M75 26C86 27 92 36 92 51C92 60 86 65 79 60L75 39Z" fill="url(#qsIconG)" fill-opacity="0.88"/><path mask="url(#qsIconM)" d="M23 30C25 20 35 16 50 16C65 16 75 20 77 30C80 42 80 57 76 68C71 78 61 83 50 83C39 83 29 78 24 68C20 57 20 42 23 30Z" fill="url(#qsIconG)"/></svg>`;
+        pugPrev.innerHTML = `<svg viewBox="0 0 100 100" fill="none"><defs><linearGradient id="qsIconG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--icon-a)"/><stop offset="100%" style="stop-color:var(--icon-c)"/></linearGradient><mask id="qsIconM"><rect width="100" height="100" fill="#fff"/><ellipse cx="38" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/><ellipse cx="62" cy="51.5" rx="7.4" ry="9.3" fill="#000" fill-opacity="0.82"/></mask></defs><path d="M25.5 27.5C15.5 26 9 34 8.5 47.5C8 58 12.5 64.5 19 63.5C23 63 25 56 25 45.5Z" fill="url(#qsIconG)" fill-opacity="0.86"/><path d="M74.5 27.5C84.5 26 91 34 91.5 47.5C92 58 87.5 64.5 81 63.5C77 63 75 56 75 45.5Z" fill="url(#qsIconG)" fill-opacity="0.86"/><path mask="url(#qsIconM)" d="M24 31C26 20 35 17 50 17C65 17 74 20 76 31C79 44 79 59 73 70C67.5 80 58.5 84 50 84C41.5 84 32.5 80 27 70C21 59 21 44 24 31Z" fill="url(#qsIconG)"/></svg>`;
         const pair = document.createElement("div");
         pair.className = "color-pick-pair";
         const colA = (nt.iconColorA || "#ff7b54").toUpperCase();
@@ -2843,12 +3014,35 @@
     send({ action: "open_settings_plugins" });
   });
   $("plugp-add-btn")?.addEventListener("click", () => {
-    plugpForm?.classList.toggle("hidden");
-    requestAnimationFrame(reportPopover);
+    if (!plugpForm?.classList.contains("hidden") && !plugEditId) {
+      plugpForm.classList.add("hidden");
+      requestAnimationFrame(reportPopover);
+    } else {
+      openPlugEditor(null);
+    }
   });
   $("plugf-cancel")?.addEventListener("click", () => {
+    plugEditId = "";
     plugpForm?.classList.add("hidden");
     requestAnimationFrame(reportPopover);
+  });
+  $("plugp-search")?.addEventListener("input", (e) => {
+    plugSearchQ = e.target.value || "";
+    renderPlugPopover();
+  });
+  $("plugp-tabs")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".plug-tab");
+    if (!btn) return;
+    plugFilterTab = btn.dataset.ptab || "all";
+    renderPlugPopover();
+  });
+  $("plugf-snip-css")?.addEventListener("click", () => {
+    const el = $("plugf-css");
+    if (el && !el.value.trim()) el.value = "/* Скрыть или подкрасить элементы */\nbody { }";
+  });
+  $("plugf-snip-js")?.addEventListener("click", () => {
+    const el = $("plugf-js");
+    if (el && !el.value.trim()) el.value = "// Выполнится на выбранных сайтах\nconsole.log('MopsX plugin active');";
   });
   $("plugf-save")?.addEventListener("click", () => {
     const name = ($("plugf-name")?.value || "").trim();
@@ -2857,14 +3051,23 @@
     const js = $("plugf-js")?.value || "";
     if (!name) { showToast("Введите название плагина"); return; }
     if (!css.trim() && !js.trim()) { showToast("Добавьте CSS или JS код"); return; }
-    const id = "usr-" + Date.now().toString(36);
-    const next = [...state.plugins, { id, name, desc: "Пользовательский плагин", matches, enabled: true, builtin: false, css, js }];
+    let next;
+    let msgTxt;
+    if (plugEditId) {
+      next = state.plugins.map((item) => item && item.id === plugEditId ? { ...item, name, matches, css, js } : item);
+      msgTxt = `Плагин «${name}» обновлён`;
+    } else {
+      const id = "usr-" + Date.now().toString(36);
+      next = [...state.plugins, { id, name, desc: "Пользовательский плагин", matches, enabled: true, builtin: false, css, js }];
+      msgTxt = `Плагин «${name}» установлен`;
+    }
+    plugEditId = "";
     if ($("plugf-name")) $("plugf-name").value = "";
     if ($("plugf-matches")) $("plugf-matches").value = "";
     if ($("plugf-css")) $("plugf-css").value = "";
     if ($("plugf-js")) $("plugf-js").value = "";
     plugpForm?.classList.add("hidden");
-    savePluginsList(next, `Плагин «${name}» установлен`);
+    savePluginsList(next, msgTxt);
   });
   document.addEventListener("click", (e) => {
     if (!e.target || !e.target.isConnected) return;
