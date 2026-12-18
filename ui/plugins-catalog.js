@@ -58,21 +58,27 @@ const readDomBoard=()=>{
   if(row<0||row>7||col<0||col>7)return;const idx=row*8+col;b[idx]=isWh?mapT[tk].toUpperCase():mapT[tk];count++;if(hi.has(idx))lastCol=isWh?'w':'b';});
   if(count>1)return{board:b,rect:r,flipped,lastMoved:lastCol,site:'Lichess'};}}
   return null;};
+const mountChess=()=>{
+if(document.getElementById('mopsx-chess-hud'))return;
+const root=document.body||document.documentElement;
+if(!root)return;
 const hud=document.createElement('div');
 hud.id='mopsx-chess-hud';
 hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:248px;padding:11px 12px;border-radius:14px;background:rgba(13,17,28,0.88);backdrop-filter:blur(16px);border:1px solid rgba(99,102,241,0.45);color:#f1f5f9;font:500 12px system-ui,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,0.45);user-select:none;';
 hud.innerHTML='<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;cursor:move;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1)"><strong style="font-size:12.5px;letter-spacing:-0.01em">Chess Ассистент</strong><div style="display:flex;gap:5px"><button id="mx-ch-arrbtn" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.16);color:#7dd3fc;font:600 10.5px inherit;cursor:pointer">Стрелка</button><button id="mx-ch-min" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font:600 10.5px inherit;cursor:pointer">—</button></div></div><div id="mx-ch-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px"><button id="mx-ch-turn" style="padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font:600 11px inherit;cursor:pointer">Ход: Белые</button><span id="mx-ch-eval" style="padding:3px 8px;border-radius:8px;background:rgba(34,197,94,0.18);color:#86efac;font:700 11.5px monospace">+0.00</span></div><div id="mx-ch-status" style="font-size:11px;color:#94a3b8;margin-bottom:6px">Ожидание доски...</div><div id="mx-ch-moves" style="display:flex;flex-direction:column;gap:4px"></div></div>';
-document.documentElement.appendChild(hud);
+root.appendChild(hud);
 const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');
 ov.id='mopsx-chess-arrow-layer';
 ov.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
 ov.innerHTML='<defs><marker id="mx-arr-head" markerWidth="4.5" markerHeight="4.5" refX="2.8" refY="2.25" orient="auto"><polygon points="0 0.3, 4.2 2.25, 0 4.2" fill="#22d3ee"/></marker></defs><rect id="mx-sq-from" rx="4" fill="rgba(34,211,238,0.26)" stroke="rgba(34,211,238,0.75)" stroke-width="2" visibility="hidden"/><rect id="mx-sq-to" rx="4" fill="rgba(74,222,128,0.28)" stroke="rgba(74,222,128,0.85)" stroke-width="2" visibility="hidden"/><line id="mx-best-line" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" stroke-opacity="0.86" marker-end="url(#mx-arr-head)" visibility="hidden"/>';
-document.documentElement.appendChild(ov);
+root.appendChild(ov);
 let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null;
 const dragBar=hud.querySelector('#mx-ch-drag');
+const onMove=(e)=>{if(!dragSt)return;hud.style.right='auto';hud.style.left=Math.max(6,Math.min(window.innerWidth-hud.offsetWidth-6,e.clientX-dragSt.dx))+'px';hud.style.top=Math.max(6,Math.min(window.innerHeight-40,e.clientY-dragSt.dy))+'px';};
+const onUp=()=>{dragSt=null;};
 dragBar.addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;const r=hud.getBoundingClientRect();dragSt={dx:e.clientX-r.left,dy:e.clientY-r.top};});
-window.addEventListener('mousemove',e=>{if(!dragSt)return;hud.style.right='auto';hud.style.left=Math.max(6,Math.min(window.innerWidth-hud.offsetWidth-6,e.clientX-dragSt.dx))+'px';hud.style.top=Math.max(6,Math.min(window.innerHeight-40,e.clientY-dragSt.dy))+'px';});
-window.addEventListener('mouseup',()=>{dragSt=null;});
+window.addEventListener('mousemove',onMove);
+window.addEventListener('mouseup',onUp);
 hud.querySelector('#mx-ch-min').onclick=()=>{collapsed=!collapsed;hud.querySelector('#mx-ch-body').style.display=collapsed?'none':'block';};
 hud.querySelector('#mx-ch-arrbtn').onclick=()=>{showArrow=!showArrow;hud.querySelector('#mx-ch-arrbtn').style.opacity=showArrow?'1':'0.45';drawArrow(curTopMoves[0],curInfo);};
 hud.querySelector('#mx-ch-turn').onclick=()=>{manualTurn=(manualTurn==='w'?'b':'w');lastKey='';tick();};
@@ -112,7 +118,13 @@ const tick=async()=>{const info=readDomBoard();if(!info){hud.querySelector('#mx-
   if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
   const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish');}}}catch{}
 };
-setInterval(tick,700);window.addEventListener('scroll',()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());},true);window.addEventListener('resize',()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());});tick();
+const onScroll=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
+const onResize=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
+const iv=setInterval(tick,700);window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onResize);tick();
+window.__mopsxPluginCleanup=window.__mopsxPluginCleanup||{};
+window.__mopsxPluginCleanup['cat-chess-assist']=()=>{clearInterval(iv);window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',onResize);window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);hud.remove();ov.remove();window.__mopsxChessAssist=false;};
+};
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',mountChess,{once:true});}else{mountChess();}
 }`;
 
   window.MOPSX_PLUGIN_CATALOG = [

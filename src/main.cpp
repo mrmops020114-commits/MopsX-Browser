@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.5.3";
+static constexpr const char* kAppVersion = "1.5.4";
 
 struct SuggestResult {
     int seq = 0;
@@ -2339,7 +2339,95 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         if (ofs) ofs.write(plugins_json.data(), static_cast<std::streamsize>(plugins_json.size()));
     }
 
+    struct PluginSpec {
+        std::string id;
+        std::string matches;
+        std::string css;
+        std::string js;
+        bool enabled = false;
+    };
+
+    static std::vector<PluginSpec> ParsePluginsForRunner(const std::string& json) {
+        std::vector<PluginSpec> out;
+        size_t p = json.find('[');
+        if (p == std::string::npos) return out;
+        ++p;
+        while (p < json.size()) {
+            while (p < json.size() && (json[p] == ' ' || json[p] == ',' || json[p] == '\r' || json[p] == '\n' || json[p] == '\t')) ++p;
+            if (p >= json.size() || json[p] == ']') break;
+            if (json[p] != '{') {
+                SkipJsonValue(json, p);
+                continue;
+            }
+            ++p;
+            PluginSpec spec;
+            while (p < json.size()) {
+                while (p < json.size() && (json[p] == ' ' || json[p] == ',' || json[p] == '\r' || json[p] == '\n' || json[p] == '\t')) ++p;
+                if (p >= json.size() || json[p] == '}') {
+                    if (p < json.size()) ++p;
+                    break;
+                }
+                std::string key;
+                if (!JsonReadStringAt(json, p, key)) {
+                    SkipJsonValue(json, p);
+                    continue;
+                }
+                while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
+                if (p < json.size() && json[p] == ':') ++p;
+                while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
+                if (p >= json.size()) break;
+                if (json[p] == '"') {
+                    std::string val;
+                    if (JsonReadStringAt(json, p, val)) {
+                        if (key == "id") spec.id = std::move(val);
+                        else if (key == "matches") spec.matches = std::move(val);
+                        else if (key == "css") spec.css = std::move(val);
+                        else if (key == "js") spec.js = std::move(val);
+                    }
+                } else if (key == "enabled") {
+                    if (json.compare(p, 4, "true") == 0) { spec.enabled = true; p += 4; }
+                    else if (json.compare(p, 5, "false") == 0) { spec.enabled = false; p += 5; }
+                    else SkipJsonValue(json, p);
+                } else {
+                    SkipJsonValue(json, p);
+                }
+            }
+            if (!spec.id.empty()) out.push_back(std::move(spec));
+        }
+        return out;
+    }
+
+    static std::string StripLineSepForJs(const std::string& s) {
+        std::string out;
+        out.reserve(s.size());
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (i + 2 < s.size() &&
+                static_cast<unsigned char>(s[i]) == 0xE2 &&
+                static_cast<unsigned char>(s[i + 1]) == 0x80 &&
+                (static_cast<unsigned char>(s[i + 2]) == 0xA8 || static_cast<unsigned char>(s[i + 2]) == 0xA9)) {
+                out.push_back('\n');
+                i += 2;
+            } else {
+                out.push_back(s[i]);
+            }
+        }
+        return out;
+    }
+
     std::wstring BuildPluginsRunnerJs() const {
+        const auto parsed_plugins = ParsePluginsForRunner(plugins_json);
+        std::ostringstream plugs_meta;
+        plugs_meta << "[";
+        for (size_t i = 0; i < parsed_plugins.size(); ++i) {
+            const auto& pl = parsed_plugins[i];
+            if (i > 0) plugs_meta << ",";
+            plugs_meta << "{\"id\":\"" << SanitizeJsString(pl.id) << "\""
+                       << ",\"matches\":\"" << SanitizeJsString(pl.matches) << "\""
+                       << ",\"enabled\":" << (pl.enabled ? "true" : "false")
+                       << ",\"css\":\"" << SanitizeJsString(pl.css) << "\"}";
+        }
+        plugs_meta << "]";
+
         std::ostringstream js;
         js << R"JS((() => {
   try {
@@ -2468,7 +2556,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     };
     syncSiteSnow();
     const host = (location.hostname || "").toLowerCase();
-    const plugs = )JS" << plugins_json << R"JS(;
+    const plugs = )JS" << plugs_meta.str() << R"JS(;
     const matchHost = (pat) => {
       const p = (pat || "*").trim();
       if (!p || p === "*" || p === "<all_urls>") return true;
@@ -2509,12 +2597,18 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       }
     } catch (_) {}
     window.__mopsxRanPlugins = window.__mopsxRanPlugins || {};
+    window.__mopsxPluginCleanup = window.__mopsxPluginCleanup || {};
     for (const pl of plugs) {
       if (!pl || !pl.id) continue;
       const sid = "mopsx-plg-" + String(pl.id).replace(/[^a-zA-Z0-9_-]/g, "");
       const old = document.getElementById(sid);
       if (!pl.enabled || !matchHost(pl.matches)) {
         if (old) old.remove();
+        if (window.__mopsxPluginCleanup[pl.id]) {
+          try { window.__mopsxPluginCleanup[pl.id](); } catch (_) {}
+          delete window.__mopsxPluginCleanup[pl.id];
+        }
+        delete window.__mopsxRanPlugins[pl.id];
         continue;
       }
       if (pl.css && String(pl.css).trim()) {
@@ -2529,12 +2623,21 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       } else if (old) {
         old.remove();
       }
-      if (pl.js && String(pl.js).trim() && !window.__mopsxRanPlugins[pl.id]) {
-        window.__mopsxRanPlugins[pl.id] = true;
-        try { (new Function(String(pl.js)))(); } catch (_) {}
-      }
     }
-  } catch (_) {}
+)JS";
+        // Execute enabled plugin JS directly in WebView2 script context (no new Function / unsafe-eval) so strict site CSP cannot block plugins!
+        for (const auto& pl : parsed_plugins) {
+            if (!pl.enabled || Trim(pl.js).empty()) continue;
+            js << "    if (matchHost(\"" << SanitizeJsString(pl.matches) << "\") && !window.__mopsxRanPlugins[\"" << SanitizeJsString(pl.id) << "\"]) {\n"
+               << "      window.__mopsxRanPlugins[\"" << SanitizeJsString(pl.id) << "\"] = true;\n"
+               << "      try {\n"
+               << "        (function(){\n" << StripLineSepForJs(pl.js) << "\n        })();\n"
+               << "      } catch (err) {\n"
+               << "        try { console.warn('[MopsX plugin]', \"" << SanitizeJsString(pl.id) << "\", err); } catch (_) {}\n"
+               << "      }\n"
+               << "    }\n";
+        }
+        js << R"JS(  } catch (_) {}
 })();)JS";
         return Utf8ToWide(js.str());
     }
@@ -2890,9 +2993,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.5.3" + tail;
+                        ua = head + L" MopsX/1.5.4" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.5.3";
+                        ua += L" MopsX/1.5.4";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }

@@ -31,7 +31,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.5.3",
+    appVersion: "1.5.4",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
