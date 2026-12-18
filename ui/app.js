@@ -31,7 +31,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.5.0",
+    appVersion: "1.5.1",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -4381,33 +4381,47 @@
     const NS = "https://mopsx.browser/v1";
     const TRACKED = new Set(["RU","UA","BY","KZ","DE","PL","US","GB","FR","ES","IT","TR","NL","CZ","SE","FI","CA","BR","IN","JP","KR","CN"]);
     const today = new Date().toISOString().slice(0, 10);
+    let updated = false;
     try {
       if (!localStorage.getItem("mopsx_usage_inst_v1")) {
         const r = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/installs`)}&output=json`, { cache: "no-store" });
-        if (r.ok) localStorage.setItem("mopsx_usage_inst_v1", "1");
+        if (r.ok) { localStorage.setItem("mopsx_usage_inst_v1", "1"); updated = true; }
       }
       if (localStorage.getItem("mopsx_usage_dau_v1") !== today) {
         const r = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/dau`)}&output=json`, { cache: "no-store" });
-        if (r.ok) localStorage.setItem("mopsx_usage_dau_v1", today);
+        if (r.ok) { localStorage.setItem("mopsx_usage_dau_v1", today); updated = true; }
       }
-      if (!localStorage.getItem("mopsx_usage_geo_v1")) {
+      if (localStorage.getItem("mopsx_usage_geo_day_v1") !== today) {
         let cc = "";
-        try {
-          const gr = await fetch("https://ipwho.is/?fields=success,country_code", { cache: "no-store" });
-          if (gr.ok) { const gj = await gr.json(); if (gj && gj.country_code) cc = String(gj.country_code).toUpperCase(); }
-        } catch {}
-        if (!cc) {
+        const tryGeo = async (url, pick) => {
           try {
-            const cr = await fetch("https://api.country.is/", { cache: "no-store" });
-            if (cr.ok) { const cj = await cr.json(); if (cj && cj.country) cc = String(cj.country).toUpperCase(); }
+            const res = await fetch(url, { cache: "no-store" });
+            if (res.ok) {
+              const j = await res.json();
+              const v = pick(j);
+              if (v && /^[a-z]{2}$/i.test(String(v).trim())) return String(v).trim().toUpperCase();
+            }
           } catch {}
+          return "";
+        };
+        cc = await tryGeo("https://ipwho.is/?fields=success,country_code", (j) => j && j.country_code);
+        if (!cc) cc = await tryGeo("https://api.country.is/", (j) => j && j.country);
+        if (!cc) cc = await tryGeo("https://get.geojs.io/v1/ip/country.json", (j) => j && j.country);
+        if (!cc) {
+          try { cc = localStorage.getItem("mopsx_my_country_v1") || ""; } catch {}
         }
         if (cc) {
           try { localStorage.setItem("mopsx_my_country_v1", cc); } catch {}
           const bucket = TRACKED.has(cc) ? cc : "OTHER";
           const hr = await fetch(`${HITS}?url=${encodeURIComponent(`${NS}/cc/${bucket}`)}&output=json`, { cache: "no-store" });
-          if (hr.ok) localStorage.setItem("mopsx_usage_geo_v1", bucket);
+          if (hr.ok) {
+            localStorage.setItem("mopsx_usage_geo_day_v1", today);
+            updated = true;
+          }
         }
+      }
+      if (updated) {
+        try { localStorage.removeItem("mopsx_combined_stats_v1"); } catch {}
       }
     } catch {}
   })();
