@@ -145,9 +145,9 @@
     let rad = 15;
     if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
     else if (grpModal && !grpModal.classList.contains("hidden")) { activePop = grpModal; rad = 14; }
-    else if (ctxMenu && !ctxMenu.classList.contains("hidden")) { activePop = ctxMenu; rad = 13; }
-    else if (grpCtx && !grpCtx.classList.contains("hidden")) { activePop = grpCtx; rad = 13; }
-    else if (pageCtx && !pageCtx.classList.contains("hidden")) { activePop = pageCtx; rad = 13; }
+    else if (ctxMenu && !ctxMenu.classList.contains("hidden")) { activePop = ctxMenu; rad = 12; }
+    else if (grpCtx && !grpCtx.classList.contains("hidden")) { activePop = grpCtx; rad = 12; }
+    else if (pageCtx && !pageCtx.classList.contains("hidden")) { activePop = pageCtx; rad = 12; }
     else if (state.bmOpen && bmPopover && !bmPopover.classList.contains("hidden")) activePop = bmPopover;
     else if (state.histOpen && histPopover && !histPopover.classList.contains("hidden")) activePop = histPopover;
     else if (state.dlOpen && dlPopover && !dlPopover.classList.contains("hidden")) activePop = dlPopover;
@@ -163,11 +163,20 @@
       return;
     }
     const r = activePop.getBoundingClientRect();
-    const w = Math.max(Math.round(r.width), activePop.offsetWidth || 0);
-    const h = Math.max(Math.round(r.height), activePop.offsetHeight || 0);
-    const cx = r.left + r.width / 2;
-    const x = Math.round(Math.min(r.left, cx - w / 2));
-    const y = Math.round(r.top);
+    const isCtx = activePop === ctxMenu || activePop === grpCtx || activePop === pageCtx || activePop === grpModal;
+    let x, y, w, h;
+    if (isCtx) {
+      x = Math.floor(r.left);
+      y = Math.floor(r.top);
+      w = Math.ceil(r.right) - x;
+      h = Math.ceil(r.bottom) - y;
+    } else {
+      w = Math.max(Math.round(r.width), activePop.offsetWidth || 0);
+      h = Math.max(Math.round(r.height), activePop.offsetHeight || 0);
+      const cx = r.left + r.width / 2;
+      x = Math.round(Math.min(r.left, cx - w / 2));
+      y = Math.round(r.top);
+    }
     const key = `${x},${y},${w},${h},${rad}`;
     if (key !== lastPopKey && w > 0 && h > 0) {
       lastPopKey = key;
@@ -599,16 +608,43 @@
     el.style.left = "0px";
     el.style.top = "0px";
     el.classList.remove("hidden");
-    const w = Math.max(el.offsetWidth || 236, 180);
-    const h = Math.max(el.offsetHeight || 220, 80);
+    const r = el.getBoundingClientRect();
+    const w = Math.ceil(Math.max(r.width, el.offsetWidth || 224, 180));
+    const h = Math.ceil(Math.max(r.height, el.offsetHeight || 160, 60));
     el.style.left = Math.max(6, Math.min(Math.round(x), window.innerWidth - w - 8)) + "px";
     el.style.top = Math.max(6, Math.min(Math.round(y), window.innerHeight - h - 8)) + "px";
+    reportPopover();
     requestAnimationFrame(reportPopover);
   }
 
   function openTabCtxMenu(x, y, tab) {
     closeAllCtxMenus();
     state.ctxTabId = tab.id;
+    const pinBtn = ctxMenu.querySelector('button[data-ctx="pin"]');
+    if (pinBtn) {
+      const lbl = pinBtn.querySelector("span");
+      if (lbl) lbl.textContent = tab.pinned ? "Открепить вкладку" : "Закрепить вкладку";
+    }
+    const muteBtn = ctxMenu.querySelector('button[data-ctx="mute"]');
+    if (muteBtn) {
+      const canMute = !!tab.audioPlaying || !!tab.muted;
+      muteBtn.classList.toggle("hidden", !canMute);
+      if (canMute) {
+        const lbl = muteBtn.querySelector("span");
+        if (lbl) lbl.textContent = tab.muted ? "Включить звук" : "Выключить звук";
+        const ic = muteBtn.querySelector("svg");
+        if (ic) {
+          ic.innerHTML = tab.muted
+            ? '<path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+            : '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+        }
+      }
+    }
+    const suspendBtn = ctxMenu.querySelector('button[data-ctx="suspend"]');
+    if (suspendBtn) {
+      const lbl = suspendBtn.querySelector("span");
+      if (lbl) lbl.textContent = tab.suspended ? "Разбудить вкладку" : "Усыпить вкладку";
+    }
     const curGid = tabGroupById.get(tab.id) || null;
     if (tabCtxGroups) {
       tabCtxGroups.innerHTML = "";

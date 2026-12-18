@@ -4865,6 +4865,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (action == "tab_mute") {
             if (auto* t = FindTab(JsonGetInt(json, "id", active_tab_id))) {
+                if (!t->audio_playing && !t->muted) return;
                 t->muted = !t->muted;
                 if (t->webview8) t->webview8->put_IsMuted(t->muted ? TRUE : FALSE);
                 EmitTabUpdate(*t);
