@@ -1,5 +1,5 @@
 (() => {
-  const CHESS_ASSIST_JS = `if(!window.__mopsxChessAssist){window.__mopsxChessAssist=true;
+  const CHESS_ASSIST_JS = `if(window.__mopsxChessAssist){try{if(window.__mopsxChessEnsure)window.__mopsxChessEnsure();}catch(_){}}else{window.__mopsxChessAssist=true;
 const PVAL={p:100,n:320,b:330,r:500,q:900,k:20000};
 const PST_P=[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,27,27,10,5,5,0,0,0,24,24,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-22,-22,10,10,5,0,0,0,0,0,0,0,0];
 const PST_N=[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50];
@@ -41,26 +41,38 @@ for(const m of ms){const v=-negamax(m.b,2,-99999,99999,opp,1);const wp=side==='w
 scored.sort((a,x)=>side==='w'?(x.cp-a.cp):(a.cp-x.cp));return scored.slice(0,3);};
 const toFen=(b,side)=>{let out='';for(let r=0;r<8;r++){let em=0;for(let c=0;c<8;c++){const pc=b[r*8+c];if(!pc)em++;else{if(em){out+=em;em=0;}out+=pc;}}if(em)out+=em;if(r<7)out+='/';}return out+' '+side+' - - 0 1';};
 const readDomBoard=()=>{
-  const cc=document.querySelector('wc-chess-board, chess-board');
-  if(cc){const r=cc.getBoundingClientRect();if(r.width>120){const flipped=cc.classList.contains('flipped');const b=Array(64).fill('');let count=0,lastCol='';
-  const hi=new Set([...cc.querySelectorAll('.highlight')].map(el=>{const m=el.className.match(/square-(\\d)(\\d)/);return m?((8-Number(m[2]))*8+(Number(m[1])-1)):-1;}).filter(x=>x>=0));
-  cc.querySelectorAll('.piece').forEach(el=>{const pm=el.className.match(/\\b([wb][pnbrqk])\\b/);const sm=el.className.match(/\\bsquare-(\\d)(\\d)\\b/);if(!pm||!sm)return;
-  const rank=Number(sm[2]),file=Number(sm[1]);if(rank<1||rank>8||file<1||file>8)return;
-  const idx=(8-rank)*8+(file-1);const ch=pm[1][0]==='w'?pm[1][1].toUpperCase():pm[1][1].toLowerCase();b[idx]=ch;count++;if(hi.has(idx))lastCol=pm[1][0];});
-  if(count>1)return{board:b,rect:r,flipped,lastMoved:lastCol,site:'Chess.com'};}}
-  const lc=document.querySelector('cg-board');
-  if(lc){const r=lc.getBoundingClientRect();if(r.width>120){const wrap=lc.closest('.cg-wrap');const flipped=!!(wrap&&wrap.classList.contains('orientation-black'));const b=Array(64).fill('');const sq=r.width/8;let count=0,lastCol='';
-  const mapT={pawn:'p',knight:'n',bishop:'b',rook:'r',queen:'q',king:'k'};
-  const hi=new Set([...lc.querySelectorAll('square.last-move')].map(el=>{const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return -1;const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;return(row>=0&&row<8&&col>=0&&col<8)?(row*8+col):-1;}).filter(x=>x>=0));
-  lc.querySelectorAll('piece').forEach(el=>{const cls=el.className||'';const isWh=/\\bwhite\\b/.test(cls),isBl=/\\bblack\\b/.test(cls);if(!isWh&&!isBl)return;
-  const tk=Object.keys(mapT).find(k=>cls.includes(k));if(!tk)return;const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return;
-  const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;
-  if(row<0||row>7||col<0||col>7)return;const idx=row*8+col;b[idx]=isWh?mapT[tk].toUpperCase():mapT[tk];count++;if(hi.has(idx))lastCol=isWh?'w':'b';});
-  if(count>1)return{board:b,rect:r,flipped,lastMoved:lastCol,site:'Lichess'};}}
-  return null;};
+  let best=null,bestArea=0;
+  document.querySelectorAll('wc-chess-board, chess-board').forEach(cc=>{
+    const r=cc.getBoundingClientRect();
+    if(r.width<=120||r.height<=120)return;
+    const area=r.width*r.height;
+    if(area<bestArea)return;
+    const flipped=cc.classList.contains('flipped');const b=Array(64).fill('');let count=0,lastCol='';
+    const hi=new Set([...cc.querySelectorAll('.highlight')].map(el=>{const m=el.className.match(/square-(\\d)(\\d)/);return m?((8-Number(m[2]))*8+(Number(m[1])-1)):-1;}).filter(x=>x>=0));
+    cc.querySelectorAll('.piece').forEach(el=>{const pm=el.className.match(/\\b([wb][pnbrqk])\\b/);const sm=el.className.match(/\\bsquare-(\\d)(\\d)\\b/);if(!pm||!sm)return;
+    const rank=Number(sm[2]),file=Number(sm[1]);if(rank<1||rank>8||file<1||file>8)return;
+    const idx=(8-rank)*8+(file-1);const ch=pm[1][0]==='w'?pm[1][1].toUpperCase():pm[1][1].toLowerCase();b[idx]=ch;count++;if(hi.has(idx))lastCol=pm[1][0];});
+    if(count>1){bestArea=area;best={board:b,rect:r,flipped,lastMoved:lastCol,pieceCount:count,site:'Chess.com'};}
+  });
+  if(best)return best;
+  document.querySelectorAll('cg-board').forEach(lc=>{
+    const r=lc.getBoundingClientRect();
+    if(r.width<=120||r.height<=120)return;
+    const area=r.width*r.height;
+    if(area<bestArea)return;
+    const wrap=lc.closest('.cg-wrap');const flipped=!!(wrap&&wrap.classList.contains('orientation-black'));const b=Array(64).fill('');const sq=r.width/8;let count=0,lastCol='';
+    const mapT={pawn:'p',knight:'n',bishop:'b',rook:'r',queen:'q',king:'k'};
+    const hi=new Set([...lc.querySelectorAll('square.last-move')].map(el=>{const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return -1;const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;return(row>=0&&row<8&&col>=0&&col<8)?(row*8+col):-1;}).filter(x=>x>=0));
+    lc.querySelectorAll('piece').forEach(el=>{const cls=el.className||'';const isWh=/\\bwhite\\b/.test(cls),isBl=/\\bblack\\b/.test(cls);if(!isWh&&!isBl)return;
+    const tk=Object.keys(mapT).find(k=>cls.includes(k));if(!tk)return;const st=(el.style.transform||'').match(/translate\\(([-\\d.]+)px,\\s*([-\\d.]+)px\\)/);if(!st)return;
+    const cv=Math.round(parseFloat(st[1])/sq),rv=Math.round(parseFloat(st[2])/sq);const col=flipped?(7-cv):cv,row=flipped?(7-rv):rv;
+    if(row<0||row>7||col<0||col>7)return;const idx=row*8+col;b[idx]=isWh?mapT[tk].toUpperCase():mapT[tk];count++;if(hi.has(idx))lastCol=isWh?'w':'b';});
+    if(count>1){bestArea=area;best={board:b,rect:r,flipped,lastMoved:lastCol,pieceCount:count,site:'Lichess'};}
+  });
+  return best;};
 const mountChess=()=>{
-if(document.getElementById('mopsx-chess-hud'))return;
-const root=document.body||document.documentElement;
+if(document.getElementById('mopsx-chess-hud')){try{if(window.__mopsxChessEnsure)window.__mopsxChessEnsure();}catch(_){}return;}
+const root=document.documentElement||document.body;
 if(!root)return;
 const hud=document.createElement('div');
 hud.id='mopsx-chess-hud';
@@ -72,7 +84,15 @@ ov.id='mopsx-chess-arrow-layer';
 ov.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
 ov.innerHTML='<defs><marker id="mx-arr-head" markerWidth="4.5" markerHeight="4.5" refX="2.8" refY="2.25" orient="auto"><polygon points="0 0.3, 4.2 2.25, 0 4.2" fill="#22d3ee"/></marker></defs><rect id="mx-sq-from" rx="4" fill="rgba(34,211,238,0.26)" stroke="rgba(34,211,238,0.75)" stroke-width="2" visibility="hidden"/><rect id="mx-sq-to" rx="4" fill="rgba(74,222,128,0.28)" stroke="rgba(74,222,128,0.85)" stroke-width="2" visibility="hidden"/><line id="mx-best-line" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" stroke-opacity="0.86" marker-end="url(#mx-arr-head)" visibility="hidden"/>';
 root.appendChild(ov);
-let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null;
+let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null,lastUrl=location.href,lastPieceCount=0,hadBoard=false;
+const ensureAttached=()=>{
+  const host=document.documentElement||document.body;
+  if(!host)return;
+  document.querySelectorAll('#mopsx-chess-hud').forEach(el=>{if(el!==hud)el.remove();});
+  document.querySelectorAll('#mopsx-chess-arrow-layer').forEach(el=>{if(el!==ov)el.remove();});
+  if(!hud.isConnected)host.appendChild(hud);
+  if(!ov.isConnected)host.appendChild(ov);
+};
 const dragBar=hud.querySelector('#mx-ch-drag');
 const onMove=(e)=>{if(!dragSt)return;hud.style.right='auto';hud.style.left=Math.max(6,Math.min(window.innerWidth-hud.offsetWidth-6,e.clientX-dragSt.dx))+'px';hud.style.top=Math.max(6,Math.min(window.innerHeight-40,e.clientY-dragSt.dy))+'px';};
 const onUp=()=>{dragSt=null;};
@@ -106,23 +126,33 @@ const renderMoves=(moves,info,tag)=>{
   b.onclick=()=>{drawArrow(m,info);};box.appendChild(b);});
   drawArrow(moves[0],info);
 };
-const tick=async()=>{const info=readDomBoard();if(!info){hud.querySelector('#mx-ch-status').textContent='Откройте партию на chess.com или lichess.org';drawArrow(null,null);return;}
-  const side=manualTurn||(info.lastMoved==='w'?'b':(info.lastMoved==='b'?'w':'w'));
-  hud.querySelector('#mx-ch-turn').textContent='Ход: '+(side==='w'?'Белые':'Чёрные');
-  const fen=toFen(info.board,side);const k=fen+'|'+info.flipped+'|'+Math.round(info.rect.left);
-  if(k===lastKey){if(curTopMoves[0])drawArrow(curTopMoves[0],info);return;}
-  lastKey=k;
-  const local=analyzeLocal(info.board,side);
-  renderMoves(local,info,'Локальный анализ');
-  try{const ac=new AbortController();setTimeout(()=>ac.abort(),1800);const resp=await fetch('https://chess-api.com/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fen,depth:12}),signal:ac.signal});
-  if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
-  const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish');}}}catch{}
+const tick=async()=>{
+  try{
+    ensureAttached();
+    if(location.href!==lastUrl){lastUrl=location.href;lastKey='';manualTurn='';curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;}
+    const info=readDomBoard();
+    if(!info){lastKey='';manualTurn='';curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;hud.querySelector('#mx-ch-status').textContent='Откройте партию на chess.com или lichess.org';drawArrow(null,null);return;}
+    if(!hadBoard||info.pieceCount>lastPieceCount+2){manualTurn='';lastKey='';}
+    hadBoard=true;lastPieceCount=info.pieceCount;
+    const side=manualTurn||(info.lastMoved==='w'?'b':(info.lastMoved==='b'?'w':'w'));
+    hud.querySelector('#mx-ch-turn').textContent='Ход: '+(side==='w'?'Белые':'Чёрные');
+    const fen=toFen(info.board,side);const k=fen+'|'+info.flipped+'|'+Math.round(info.rect.left)+'|'+Math.round(info.rect.top)+'|'+Math.round(info.rect.width);
+    if(k===lastKey){if(curTopMoves[0])drawArrow(curTopMoves[0],info);return;}
+    lastKey=k;
+    const local=analyzeLocal(info.board,side);
+    renderMoves(local,info,'Локальный анализ');
+    try{const ac=new AbortController();setTimeout(()=>ac.abort(),1800);const resp=await fetch('https://chess-api.com/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fen,depth:12}),signal:ac.signal});
+    if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
+    const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish');}}}catch{}
+  }catch(_){}
 };
 const onScroll=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
 const onResize=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
-const iv=setInterval(tick,700);window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onResize);tick();
+const onNav=()=>{lastUrl='';lastKey='';manualTurn='';curTopMoves=[];ensureAttached();tick();};
+const iv=setInterval(tick,550);window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onResize);window.addEventListener('popstate',onNav);window.addEventListener('hashchange',onNav);tick();
+window.__mopsxChessEnsure=()=>{ensureAttached();tick();};
 window.__mopsxPluginCleanup=window.__mopsxPluginCleanup||{};
-window.__mopsxPluginCleanup['cat-chess-assist']=()=>{clearInterval(iv);window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',onResize);window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);hud.remove();ov.remove();window.__mopsxChessAssist=false;};
+window.__mopsxPluginCleanup['cat-chess-assist']=()=>{clearInterval(iv);window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',onResize);window.removeEventListener('popstate',onNav);window.removeEventListener('hashchange',onNav);window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);hud.remove();ov.remove();window.__mopsxChessEnsure=null;window.__mopsxChessAssist=false;};
 };
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',mountChess,{once:true});}else{mountChess();}
 }`;

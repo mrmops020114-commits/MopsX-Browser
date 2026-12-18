@@ -31,7 +31,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.5.4",
+    appVersion: "1.5.5",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -4135,7 +4135,19 @@
 
         case "plugins_state":
           if (Array.isArray(msg.plugins)) {
-            state.plugins = msg.plugins;
+            let needsCatalogUpgrade = false;
+            const catChess = PLUG_CATALOG.find((c) => c && c.id === "cat-chess-assist");
+            const synced = msg.plugins.map((pl) => {
+              if (pl && pl.id === "cat-chess-assist" && catChess && pl.js !== catChess.js) {
+                needsCatalogUpgrade = true;
+                return { ...pl, js: catChess.js };
+              }
+              return pl;
+            });
+            state.plugins = synced;
+            if (needsCatalogUpgrade) {
+              savePluginsList(synced);
+            }
             updatePlugBadge();
             if (state.plugOpen) renderPlugPopover();
             if (state.openPanel === "settings") renderPanel();
