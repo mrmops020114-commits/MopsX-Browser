@@ -31,7 +31,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.5.1",
+    appVersion: "1.5.2",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -904,9 +904,7 @@
     updatePanelButtons();
   }
 
-  function renderDownloadsPopover() {
-    if (!dlpBody) return;
-    dlpBody.innerHTML = "";
+  function updateDownloadsHeader() {
     const liveCount = state.downloads.filter((d) => d.state === "in_progress").length;
     if (dlpSub) {
       dlpSub.textContent = liveCount > 0
@@ -919,6 +917,12 @@
         ch.classList.toggle("active", ch.dataset.filter === state.dlFilter);
       });
     }
+  }
+
+  function renderDownloadsPopover() {
+    if (!dlpBody) return;
+    dlpBody.innerHTML = "";
+    updateDownloadsHeader();
     if (state.downloads.length === 0) {
       const empty = document.createElement("div");
       empty.className = "dlp-empty";
@@ -2681,7 +2685,17 @@
   }
 
   function patchDownloadCard(card, d) {
-    card.querySelector(".dl-name").textContent = d.name || "Файл";
+    const nameEl = card.querySelector(".dl-name");
+    nameEl.textContent = d.name || "Файл";
+    if (d.state === "completed") {
+      nameEl.style.cursor = "pointer";
+      nameEl.title = "Нажмите, чтобы открыть файл";
+      nameEl.onclick = () => send({ action: "dl_open", id: d.id });
+    } else {
+      nameEl.style.cursor = "";
+      nameEl.title = d.name || "";
+      nameEl.onclick = null;
+    }
     const badge = card.querySelector(".dl-badge");
     const track = card.querySelector(".dl-track");
     const fill = card.querySelector(".dl-fill");
@@ -4067,6 +4081,7 @@
 
         case "download_update": {
           let item = state.downloads.find((x) => x.id === msg.id);
+          const prevState = item ? item.state : null;
           if (!item) {
             item = {
               id: msg.id,
@@ -4090,15 +4105,16 @@
           }
           updateDownloadDot();
           if (msg.isNew) {
-            showToast(`Скачивание: ${item.name}`);
+            if (item.state !== "completed") showToast(`Скачивание: ${item.name}`);
             if (!state.dlOpen) toggleDownloadsPopover(true);
             else renderDownloadsPopover();
           } else if (state.dlOpen && dlpBody) {
+            updateDownloadsHeader();
             const card = dlpBody.querySelector(`.dl-card[data-dl-id="${item.id}"]`);
             if (card) { patchDownloadCard(card, item); requestAnimationFrame(reportPopover); }
             else renderDownloadsPopover();
           }
-          if (item.state === "completed") {
+          if (item.state === "completed" && (msg.isNew || prevState !== "completed")) {
             showToast(`Скачано: ${item.name}`);
           }
           break;

@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.5.1";
+static constexpr const char* kAppVersion = "1.5.2";
 
 struct SuggestResult {
     int seq = 0;
@@ -604,6 +604,7 @@ public:
     static constexpr UINT_PTR kTimerDefaultCheck = 1003;
     static constexpr UINT_PTR kTimerSaveSession = 1004;
     static constexpr UINT_PTR kTimerUpdatePoll = 1005;
+    static constexpr UINT_PTR kTimerDownloadPoll = 1006;
     int default_check_ticks = 0;
     ULONGLONG last_ws_trim_ms = 0;
 
@@ -1564,6 +1565,104 @@ public:
             << ",\"state\":\"" << JsonEscape(d.state) << "\""
             << ",\"isNew\":" << (is_new ? "true" : "false") << "}";
         PostToChrome(oss.str());
+    }
+
+    bool HasActiveDownloads() const {
+        for (const auto& d : downloads) {
+            if (d && d->state == "in_progress") return true;
+        }
+        return false;
+    }
+
+    static bool IsFinalDownloadFileReady(const std::wstring& path, INT64 expected_total) {
+        if (path.empty() || expected_total <= 0) return false;
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fad)) return false;
+        if (fad.dwFileAttributes == INVALID_FILE_ATTRIBUTES || (fad.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            return false;
+        }
+        ULARGE_INTEGER sz{};
+        sz.HighPart = fad.nFileSizeHigh;
+        sz.LowPart = fad.nFileSizeLow;
+        if (sz.QuadPart == 0 || static_cast<INT64>(sz.QuadPart) < expected_total) return false;
+        HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        CloseHandle(h);
+        return true;
+    }
+
+    void RefreshDownloadMetadata(DownloadEntry& d) {
+        if (!d.op) return;
+        LPWSTR res_path = nullptr;
+        if (SUCCEEDED(d.op->get_ResultFilePath(&res_path)) && res_path) {
+            if (*res_path) {
+                d.path = res_path;
+                d.name = fs::path(res_path).filename().wstring();
+            }
+            CoTaskMemFree(res_path);
+        }
+        INT64 recv = d.received;
+        INT64 tot = -1;
+        if (SUCCEEDED(d.op->get_BytesReceived(&recv)) && recv >= 0) d.received = recv;
+        if (SUCCEEDED(d.op->get_TotalBytesToReceive(&tot)) && tot >= 0) d.total = tot;
+    }
+
+    void SyncDownloadFromOp(DownloadEntry* d, bool force_emit, bool suppress_emit = false) {
+        if (!d || !d->op) return;
+        const std::string prev_state = d->state;
+        const INT64 prev_recv = d->received;
+        const INT64 prev_tot = d->total;
+        const std::wstring prev_path = d->path;
+
+        RefreshDownloadMetadata(*d);
+
+        COREWEBVIEW2_DOWNLOAD_STATE st = COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS;
+        HRESULT hr_st = d->op->get_State(&st);
+        std::string next_state = d->state;
+        if (SUCCEEDED(hr_st)) {
+            if (st == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED) {
+                next_state = "completed";
+            } else if (st == COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED) {
+                BOOL can_res = FALSE;
+                d->op->get_CanResume(&can_res);
+                next_state = can_res ? "paused" : "cancelled";
+            } else {
+                next_state = "in_progress";
+            }
+        }
+        if (next_state == "in_progress" && d->total > 0 && d->received >= d->total &&
+            IsFinalDownloadFileReady(d->path, d->total)) {
+            next_state = "completed";
+        }
+        d->state = next_state;
+
+        ULONGLONG now = GetTickCount64();
+        if (d->state == "in_progress") {
+            ULONGLONG dt = now - d->speed_tick_ms;
+            if (dt >= 300) {
+                d->speed_bps = static_cast<double>(std::max<INT64>(0, d->received - d->last_bytes)) * 1000.0 / static_cast<double>(dt);
+                d->last_bytes = d->received;
+                d->speed_tick_ms = now;
+            }
+        } else {
+            d->speed_bps = 0.0;
+        }
+
+        if (!suppress_emit) {
+            bool state_changed = (d->state != prev_state);
+            bool path_changed = (d->path != prev_path);
+            bool bytes_changed = (d->received != prev_recv || d->total != prev_tot);
+            bool finished_now = (d->state != "in_progress" && state_changed);
+            if (force_emit || state_changed || path_changed || finished_now ||
+                (bytes_changed && (now - d->last_emit_ms >= 120 || (d->total > 0 && d->received >= d->total)))) {
+                d->last_emit_ms = now;
+                EmitDownloadUpdate(*d, false);
+            }
+        }
+
+        if (hwnd && !HasActiveDownloads()) {
+            KillTimer(hwnd, kTimerDownloadPoll);
+        }
     }
 
     void EnsureSysMediaWorker() {
@@ -2791,9 +2890,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.5.1" + tail;
+                        ua = head + L" MopsX/1.5.2" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.5.1";
+                        ua += L" MopsX/1.5.2";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }
@@ -3585,6 +3684,10 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             auto* dl_cb = MakeCallback<ICoreWebView2DownloadStartingEventHandler, ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs*>(IID_ICoreWebView2DownloadStartingEventHandler, [this](ICoreWebView2*, ICoreWebView2DownloadStartingEventArgs* args) -> HRESULT {
                     ICoreWebView2DownloadOperation* raw_op = nullptr;
                     if (FAILED(args->get_DownloadOperation(&raw_op)) || !raw_op) return S_OK;
+
+                    ComPtr<ICoreWebView2Deferral> deferral;
+                    args->GetDeferral(deferral.put());
+
                     LPWSTR chk_path = nullptr;
                     std::wstring fname;
                     if (SUCCEEDED(args->get_ResultFilePath(&chk_path)) && chk_path) {
@@ -3600,6 +3703,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                                 args->put_Cancel(TRUE);
                                 args->put_Handled(TRUE);
                                 raw_op->Release();
+                                if (deferral) deferral->Complete();
                                 EmitEvent("toast", "\"text\":\"Опасная загрузка отменена\"");
                                 return S_OK;
                             }
@@ -3610,72 +3714,38 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     auto entry = std::make_unique<DownloadEntry>();
                     entry->id = next_dl_id++;
                     entry->op.reset(raw_op);
-                    LPWSTR path = nullptr;
-                    if (SUCCEEDED(args->get_ResultFilePath(&path)) && path) {
-                        entry->path = path;
-                        entry->name = fs::path(path).filename().wstring();
-                        CoTaskMemFree(path);
-                    }
-                    raw_op->get_TotalBytesToReceive(&entry->total);
-                    raw_op->get_BytesReceived(&entry->received);
                     entry->speed_tick_ms = GetTickCount64();
                     entry->last_emit_ms = entry->speed_tick_ms;
 
                     int dl_id = entry->id;
-                    auto* bytes_cb = MakeCallback<ICoreWebView2BytesReceivedChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2BytesReceivedChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation* op, IUnknown*) -> HRESULT {
-                            DownloadEntry* d = FindDownload(dl_id);
-                            if (!d || !op) return S_OK;
-                            INT64 recv = 0, tot = -1;
-                            op->get_BytesReceived(&recv);
-                            op->get_TotalBytesToReceive(&tot);
-                            d->received = recv;
-                            if (tot >= 0) d->total = tot;
+                    DownloadEntry* d_ptr = entry.get();
+                    downloads.push_back(std::move(entry));
 
-                            ULONGLONG now = GetTickCount64();
-                            ULONGLONG dt = now - d->speed_tick_ms;
-                            if (dt >= 300) {
-                                d->speed_bps = static_cast<double>(recv - d->last_bytes) * 1000.0 / static_cast<double>(dt);
-                                d->last_bytes = recv;
-                                d->speed_tick_ms = now;
-                            }
-                            if (now - d->last_emit_ms >= 120) {
-                                d->last_emit_ms = now;
-                                EmitDownloadUpdate(*d, false);
+                    auto* bytes_cb = MakeCallback<ICoreWebView2BytesReceivedChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2BytesReceivedChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
+                            if (DownloadEntry* d = FindDownload(dl_id)) {
+                                SyncDownloadFromOp(d, false);
                             }
                             return S_OK;
                         });
-                    raw_op->add_BytesReceivedChanged(bytes_cb, &entry->bytes_tok);
+                    raw_op->add_BytesReceivedChanged(bytes_cb, &d_ptr->bytes_tok);
                     bytes_cb->Release();
 
-                    auto* state_cb = MakeCallback<ICoreWebView2StateChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2StateChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation* op, IUnknown*) -> HRESULT {
-                            DownloadEntry* d = FindDownload(dl_id);
-                            if (!d || !op) return S_OK;
-                            COREWEBVIEW2_DOWNLOAD_STATE st{};
-                            op->get_State(&st);
-                            op->get_BytesReceived(&d->received);
-                            INT64 tot = -1;
-                            op->get_TotalBytesToReceive(&tot);
-                            if (tot >= 0) d->total = tot;
-
-                            if (st == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED) {
-                                d->state = "completed";
-                                d->speed_bps = 0.0;
-                            } else if (st == COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED) {
-                                BOOL can_res = FALSE;
-                                op->get_CanResume(&can_res);
-                                d->state = can_res ? "paused" : "cancelled";
-                                d->speed_bps = 0.0;
-                            } else {
-                                d->state = "in_progress";
+                    auto* state_cb = MakeCallback<ICoreWebView2StateChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2StateChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
+                            if (DownloadEntry* d = FindDownload(dl_id)) {
+                                SyncDownloadFromOp(d, true);
                             }
-                            EmitDownloadUpdate(*d, false);
                             return S_OK;
                         });
-                    raw_op->add_StateChanged(state_cb, &entry->state_tok);
+                    raw_op->add_StateChanged(state_cb, &d_ptr->state_tok);
                     state_cb->Release();
 
-                    EmitDownloadUpdate(*entry, true);
-                    downloads.push_back(std::move(entry));
+                    SyncDownloadFromOp(d_ptr, false, true);
+                    if (deferral) deferral->Complete();
+
+                    EmitDownloadUpdate(*d_ptr, true);
+                    if (hwnd && HasActiveDownloads()) {
+                        SetTimer(hwnd, kTimerDownloadPoll, 350, nullptr);
+                    }
                     return S_OK;
                 });
             t->webview4->add_DownloadStarting(dl_cb, &t->download_tok);
@@ -4420,6 +4490,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 d->speed_tick_ms = GetTickCount64();
                 d->last_bytes = d->received;
                 EmitDownloadUpdate(*d, false);
+                if (hwnd) SetTimer(hwnd, kTimerDownloadPoll, 350, nullptr);
             }
             return;
         }
@@ -4433,15 +4504,31 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "dl_open") {
-            if (auto* d = FindDownload(JsonGetInt(json, "id", 0)); d && !d->path.empty()) {
-                ShellExecuteW(hwnd, L"open", d->path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            if (auto* d = FindDownload(JsonGetInt(json, "id", 0))) {
+                RefreshDownloadMetadata(*d);
+                if (d->path.empty() || GetFileAttributesW(d->path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                    EmitEvent("toast", "\"text\":\"Файл не найден на диске\"");
+                } else {
+                    INT_PTR rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", d->path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                    if (rc <= 32 && rc == SE_ERR_NOASSOC) {
+                        rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"openas", d->path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                    }
+                    if (rc <= 32) {
+                        std::wstring arg = L"/select,\"" + d->path + L"\"";
+                        ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+                        EmitEvent("toast", "\"text\":\"Не удалось открыть напрямую — показан в папке\"");
+                    }
+                }
             }
             return;
         }
         if (action == "dl_reveal") {
-            if (auto* d = FindDownload(JsonGetInt(json, "id", 0)); d && !d->path.empty()) {
-                std::wstring arg = L"/select,\"" + d->path + L"\"";
-                ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+            if (auto* d = FindDownload(JsonGetInt(json, "id", 0))) {
+                RefreshDownloadMetadata(*d);
+                if (!d->path.empty()) {
+                    std::wstring arg = L"/select,\"" + d->path + L"\"";
+                    ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+                }
             }
             return;
         }
@@ -5185,6 +5272,21 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     self->TriggerUpdateCheck(false);
                     return 0;
                 }
+                if (wp == kTimerDownloadPoll) {
+                    std::vector<int> active_ids;
+                    for (const auto& d : self->downloads) {
+                        if (d && d->state == "in_progress") active_ids.push_back(d->id);
+                    }
+                    for (int dl_id : active_ids) {
+                        if (DownloadEntry* d = self->FindDownload(dl_id)) {
+                            self->SyncDownloadFromOp(d, false);
+                        }
+                    }
+                    if (!self->HasActiveDownloads()) {
+                        KillTimer(hwnd, kTimerDownloadPoll);
+                    }
+                    return 0;
+                }
                 if (wp == kTimerAutoSleep) {
                     ULONGLONG now = GetTickCount64();
                     if (self->spare_tab && self->spare_tab->last_active_ms > 0 &&
@@ -5248,6 +5350,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 KillTimer(hwnd, kTimerDefaultCheck);
                 KillTimer(hwnd, kTimerSaveSession);
                 KillTimer(hwnd, kTimerUpdatePoll);
+                KillTimer(hwnd, kTimerDownloadPoll);
                 if (self->spare_tab) {
                     if (self->spare_tab->controller) self->spare_tab->controller->Close();
                     self->spare_tab.reset();
