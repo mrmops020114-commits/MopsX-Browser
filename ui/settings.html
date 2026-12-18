@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="sunset">
+<html lang="ru" data-theme="obsidian">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,10 +15,11 @@
       --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
       --radius: 8px;
       --radius-sm: 6px;
-      --fast: 110ms ease;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+      --fast: 145ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    :root,
     html[data-theme="sunset"] {
       --wallpaper: url("wallpapers/sunset.jpg");
       --overlay: rgba(14, 10, 24, 0.24);
@@ -42,6 +43,7 @@
       --thumb: rgba(255, 255, 255, 0.22);
     }
 
+    :root,
     html[data-theme="obsidian"] {
       --wallpaper: url("wallpapers/obsidian.jpg");
       --overlay: rgba(8, 10, 20, 0.26);
@@ -280,7 +282,7 @@
       transition: opacity 0.25s ease;
       pointer-events: none;
     }
-    html[data-theme="newyear"] .ny-hat {
+    html.winter-mode .ny-hat {
       opacity: 1;
     }
 
@@ -312,29 +314,34 @@
       font-family: var(--font);
       color: var(--text-0);
       background:
-        linear-gradient(rgba(16, 18, 23, 0.74), rgba(16, 18, 23, 0.74)),
+        linear-gradient(rgba(12, 14, 24, 0.30), rgba(12, 14, 24, 0.38)),
         var(--wallpaper) center / cover fixed no-repeat;
       -webkit-font-smoothing: antialiased;
       user-select: none;
     }
     html[data-theme="snow"], html[data-theme="snow"] body {
       background:
-        linear-gradient(rgba(243, 244, 246, 0.88), rgba(243, 244, 246, 0.88)),
+        linear-gradient(rgba(244, 247, 252, 0.58), rgba(244, 247, 252, 0.58)),
         var(--wallpaper) center / cover fixed no-repeat;
     }
 
+    @keyframes settingsEnterLeft {
+      0% { opacity: 0; transform: translateX(-30px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
     .layout {
       display: grid;
       grid-template-columns: 268px minmax(0, 1fr);
       height: 100vh;
       overflow: hidden;
+      animation: settingsEnterLeft 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     /* Left navigation rail */
     .sidebar {
-      background: rgba(18, 20, 26, 0.68);
-      backdrop-filter: blur(26px) saturate(1.18);
-      border-right: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(14, 17, 28, 0.42);
+      backdrop-filter: blur(28px) saturate(1.4);
+      border-right: 1px solid rgba(255, 255, 255, 0.16);
       padding: 22px 14px 18px;
       display: flex;
       flex-direction: column;
@@ -356,36 +363,65 @@
 
     .brand-pug-wrap {
       position: relative;
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transform-origin: center 82%;
     }
     .brand-pug-img {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       object-fit: contain;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.44));
+    }
+    .brand:hover .brand-pug-wrap {
+      animation: setPugHop 640ms cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
+    }
+    @keyframes setPugHop {
+      0% { transform: scale(1, 1); }
+      20% { transform: translateY(2px) scale(1.12, 0.88) rotate(-4deg); }
+      55% { transform: translateY(-5px) scale(0.96, 1.09) rotate(7deg); }
+      100% { transform: translateY(-1px) scale(1.06, 1.06) rotate(-3deg); }
     }
     .brand svg.brand-ny-hat {
       position: absolute;
-      top: -9px;
+      top: -10px;
       left: 52%;
-      width: 26px;
-      height: 18px;
+      width: 28px;
+      height: 19px;
       transform: translateX(-50%) rotate(-5deg);
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.48));
+    }
+    .brand svg.brand-ny-hat .hat-sway { transform-origin: 54px 56px; }
+    .brand:hover svg.brand-ny-hat .hat-sway { animation: setHatBounce 660ms cubic-bezier(0.22, 1.38, 0.36, 1); }
+    @keyframes setHatBounce {
+      0%, 100% { transform: rotate(0deg); }
+      32% { transform: rotate(-16deg) translateY(-2px); }
+      66% { transform: rotate(10deg); }
     }
 
     .brand svg {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       flex-shrink: 0;
       overflow: visible;
     }
-    .brand .clyde-body { transform-origin: 50px 55px; }
-    .brand .clyde-ear { transform-origin: 50px 50px; }
+    .brand .clyde-body { transform-origin: 50px 55px; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .brand:hover .clyde-body { transform: scale(1.08) rotate(-5deg); }
+    .brand .clyde-ear { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .brand .cear-l { transform-origin: 25px 30px; }
+    .brand .cear-r { transform-origin: 75px 30px; }
+    .brand:hover .cear-l { transform: rotate(22deg) translate(-2px, -2px); }
+    .brand:hover .cear-r { transform: rotate(-22deg) translate(2px, -2px); }
+    @keyframes setClydeBlink { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(0.10); } }
     .brand .clyde-eye { transform-origin: 50px 51px; }
+    .brand .ce-l { transform-origin: 36px 51px; }
+    .brand .ce-r { transform-origin: 64px 51px; }
+    .brand:hover .ce-l { animation: setClydeBlink 320ms ease 40ms; }
+    .brand:hover .ce-r { animation: setClydeBlink 320ms ease 100ms; }
     .ideas-full-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
     .idea-btn {
       display: flex; flex-direction: column; gap: 6px; padding: 10px;
@@ -469,7 +505,7 @@
       font-weight: 500;
       cursor: pointer;
       text-align: left;
-      transition: background var(--fast), color var(--fast), border-color var(--fast), transform var(--fast);
+      transition: background 150ms var(--ease-out), color 140ms ease, border-color 150ms ease, transform 200ms var(--ease-spring), box-shadow 180ms ease;
     }
 
     .nav-btn svg {
@@ -477,11 +513,17 @@
       height: 17px;
       flex-shrink: 0;
       opacity: 0.85;
+      transition: transform 220ms var(--ease-spring), opacity 150ms ease, color 150ms ease;
     }
 
     .nav-btn:hover {
       background: var(--bg-hover);
       color: var(--text-0);
+      transform: translateX(2px);
+    }
+    .nav-btn:hover svg {
+      transform: scale(1.1);
+      opacity: 1;
     }
 
     .nav-btn.active {
@@ -552,26 +594,37 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
-      animation: sectionIn 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: sectionIn 260ms var(--ease-out) both;
     }
     @keyframes sectionIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+      from { opacity: 0; transform: translateY(11px) scale(0.988); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
+    @keyframes cardRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.984); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .section:not(.hidden) > .card {
+      animation: cardRise 260ms var(--ease-out) both;
+    }
+    .section:not(.hidden) > .card:nth-child(2) { animation-delay: 35ms; }
+    .section:not(.hidden) > .card:nth-child(3) { animation-delay: 70ms; }
+    .section:not(.hidden) > .card:nth-child(4) { animation-delay: 105ms; }
+    .section:not(.hidden) > .card:nth-child(n+5) { animation-delay: 135ms; }
 
     .section.hidden { display: none; }
 
     .card {
-      background: rgba(24, 26, 33, 0.64);
-      backdrop-filter: blur(26px) saturate(1.22);
-      border: 1px solid rgba(255, 255, 255, 0.095);
-      border-radius: 11px;
-      padding: 18px 20px;
+      background: rgba(20, 24, 38, 0.42);
+      backdrop-filter: blur(26px) saturate(1.38);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 19px 21px;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      transition: border-color 160ms ease;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: border-color 160ms ease, background 160ms ease;
     }
     html[data-theme="snow"] .card {
       background: rgba(255, 255, 255, 0.82);
@@ -669,8 +722,9 @@
       width: 20px;
     }
     .switch input:checked + .slider {
-      background: var(--accent);
+      background: linear-gradient(135deg, var(--icon-a), var(--icon-b));
       border-color: transparent;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
     }
     .switch input:checked + .slider::before {
       transform: translateX(18px);
@@ -727,8 +781,9 @@
     .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
     .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background: var(--accent);
+      background: linear-gradient(135deg, var(--icon-a), var(--icon-b));
       border-color: transparent;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 4px 14px rgba(0, 0, 0, 0.22);
       color: #ffffff;
       font-weight: 600;
     }
@@ -745,10 +800,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 16px 18px;
-      border-radius: 8px;
-      background: var(--card-inner);
-      border: 1px solid var(--border);
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 18%, rgba(20, 24, 38, 0.48)), color-mix(in srgb, var(--icon-c) 12%, rgba(20, 24, 38, 0.48)));
+      backdrop-filter: blur(26px) saturate(1.38);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
     }
     .store-hero-title { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text-0); margin-bottom: 3px; }
     .store-hero-sub { font-size: 12.6px; color: var(--text-2); }
@@ -809,19 +866,24 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 11px;
-      padding: 14px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      transition: border-color 160ms ease, background 160ms ease, box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      padding: 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      animation: cardRise 240ms var(--ease-out) both;
+      transition: transform 240ms var(--ease-spring), border-color 170ms ease, background 170ms ease, box-shadow 220ms var(--ease-out);
     }
+    .store-card:nth-child(3n+2) { animation-delay: 28ms; }
+    .store-card:nth-child(3n+3) { animation-delay: 56ms; }
     .store-card:hover {
-      border-color: rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.075);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+      transform: translateY(-3px) scale(1.012);
+      border-color: rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.115);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
     .store-card:hover .store-ic {
-      transform: scale(1.06);
+      transform: scale(1.1) rotate(-3deg);
     }
     .store-card.is-installed {
       border-color: rgba(52, 211, 153, 0.34);
@@ -892,18 +954,19 @@
       color: var(--text-2);
     }
     .store-add-btn {
-      height: 28px;
-      padding: 0 11px;
-      border-radius: 6px;
+      height: 29px;
+      padding: 0 12px;
+      border-radius: 7px;
       border: 1px solid transparent;
-      background: var(--accent);
+      background: linear-gradient(135deg, var(--icon-a), var(--icon-b));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
       color: #fff;
       font-family: inherit;
       font-size: 11.6px;
-      font-weight: 500;
+      font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      transition: filter var(--fast);
+      transition: filter var(--fast), transform 110ms ease;
     }
     .store-add-btn:hover { filter: brightness(1.07); }
     .store-add-btn.added {
@@ -1055,26 +1118,27 @@
     }
     .coord-line input { flex: 1; width: auto; }
 
-    /* Photo theme grid */
+    /* Photo theme card (single flagship Obsidian Dark + custom wallpaper) */
     .theme-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      grid-template-columns: 1fr;
       gap: 12px;
     }
 
     .theme-card {
       position: relative;
-      height: 88px;
-      border-radius: 12px;
-      border: 2px solid var(--border);
+      height: 132px;
+      border-radius: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       overflow: hidden;
       cursor: pointer;
       background-size: cover;
       background-position: center;
       display: flex;
       align-items: flex-end;
-      padding: 8px 10px;
-      transition: transform var(--fast), border-color var(--fast), box-shadow var(--fast);
+      padding: 14px 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 28px rgba(0, 0, 0, 0.34);
+      transition: transform 220ms var(--ease-spring), border-color 170ms ease, box-shadow 220ms var(--ease-out);
     }
     .theme-card::after {
       content: "";
@@ -1090,10 +1154,17 @@
       font-weight: 600;
       text-shadow: 0 1px 4px rgba(0,0,0,0.7);
     }
-    .theme-card:hover { border-color: var(--text-1); }
+    .theme-card:hover {
+      border-color: var(--text-1);
+      transform: translateY(-2px) scale(1.025);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.30);
+    }
+    .theme-card:active {
+      transform: scale(0.96);
+    }
     .theme-card.active {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
+      border-color: color-mix(in srgb, var(--icon-a) 58%, rgba(255, 255, 255, 0.22));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px rgba(0, 0, 0, 0.36);
     }
 
     /* Radio Cards (Tracking Prevention / Search) */
@@ -1168,11 +1239,11 @@
       font-weight: 500;
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(14px) scale(0.94);
       pointer-events: none;
-      transition: opacity var(--fast), transform var(--fast);
+      transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-spring);
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.show { opacity: 1; transform: translateY(0) scale(1); }
 
     @media (max-width: 780px) {
       .layout { grid-template-columns: 1fr; }
@@ -1623,31 +1694,31 @@
 
         <!-- 2. HOME & THEMES -->
         <section class="section hidden" data-sec="home">
-          <div class="card" data-keywords="тема обои фото стиль sunset obsidian nord emerald snow дизайн">
+          <div class="card" data-keywords="тема обои фото стиль obsidian зима снег дизайн">
             <div class="card-title">
-              <span>Тема и фотообои</span>
-              <span class="badge" id="theme-badge">Sunset Glow</span>
+              <span>Тема Obsidian Dark и фотообои</span>
+              <span class="badge" id="theme-badge">Obsidian Dark</span>
             </div>
             <div class="row row-col">
-              <div class="row-desc">Выбранная тема сохраняется автоматически для новой вкладки и панели браузера</div>
+              <div class="row-desc">Флагманская тема Obsidian Dark с возможностью загрузить любые свои обои</div>
               <div class="theme-grid" id="theme-grid">
-                <div class="theme-card" data-theme="sunset" style="background-image:url('wallpapers/sunset.jpg')"><span>Sunset Glow</span></div>
-                <div class="theme-card" data-theme="obsidian" style="background-image:url('wallpapers/obsidian.jpg')"><span>Obsidian Dark</span></div>
-                <div class="theme-card" data-theme="nord" style="background-image:url('wallpapers/nord.jpg')"><span>Nordic Mist</span></div>
-                <div class="theme-card" data-theme="emerald" style="background-image:url('wallpapers/emerald.jpg')"><span>Emerald Glass</span></div>
-                <div class="theme-card" data-theme="snow" style="background-image:url('wallpapers/snow.jpg')"><span>Snow Light</span></div>
-                <div class="theme-card" data-theme="cyberpunk" style="background-image:url('wallpapers/cyberpunk.jpg')"><span>Cyberpunk Neon</span></div>
-                <div class="theme-card" data-theme="sakura" style="background-image:url('wallpapers/sakura.jpg')"><span>Sakura Dusk</span></div>
-                <div class="theme-card" data-theme="aurora" style="background-image:url('wallpapers/aurora.jpg')"><span>Arctic Aurora</span></div>
-                <div class="theme-card" data-theme="crimson" style="background-image:url('wallpapers/crimson.jpg')"><span>Crimson Noir</span></div>
-                <div class="theme-card" data-theme="desert" style="background-image:url('wallpapers/desert.jpg')"><span>Golden Dunes</span></div>
-                <div class="theme-card" data-theme="newyear" style="background-image:url('wallpapers/newyear.jpg')"><span>Новогодняя</span></div>
+                <div class="theme-card active" data-theme="obsidian" style="background-image:url('wallpapers/obsidian.jpg')"><span>Obsidian Dark</span></div>
               </div>
               <div class="btn-row" style="margin-top:8px;">
                 <input type="file" id="inp-custom-bg" accept="image/*" style="display:none" />
                 <button class="btn btn-primary" id="btn-upload-bg" type="button">Загрузить свои обои</button>
                 <button class="btn" id="btn-reset-bg" type="button">Сбросить свои обои</button>
               </div>
+            </div>
+            <div class="row" data-keywords="зима зимний режим снег шапка новый год">
+              <div class="row-info">
+                <div class="row-label">Зимний режим</div>
+                <div class="row-desc">Надевает новогоднюю шапку на мопса и включает живой снег во всём браузере</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chk-winter-mode" />
+                <span class="slider"></span>
+              </label>
             </div>
             <div class="row">
               <div class="row-info">
@@ -2124,7 +2195,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.6.0</span>
+              <span class="badge" id="upd-cur-ver">v2.0.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -2215,7 +2286,7 @@
               <span>Установленные плагины</span>
               <div style="display:flex;gap:8px;align-items:center">
                 <span class="badge" id="sp-count-badge">0 вкл</span>
-                <button class="btn" id="btn-sp-reset">Сбросить встроенные</button>
+                <button class="btn" id="btn-sp-reset">Удалить все</button>
               </div>
             </div>
             <div id="sp-list" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -2263,17 +2334,7 @@
     (() => {
       const NEWTAB_URL = "https://aether.local/newtab.html";
       const THEME_NAMES = {
-        sunset: "Sunset Glow",
-        obsidian: "Obsidian Dark",
-        nord: "Nordic Mist",
-        emerald: "Emerald Glass",
-        snow: "Snow Light",
-        cyberpunk: "Cyberpunk Neon",
-        sakura: "Sakura Dusk",
-        aurora: "Arctic Aurora",
-        crimson: "Crimson Noir",
-        desert: "Golden Dunes",
-        newyear: "Новогодняя"
+        obsidian: "Obsidian Dark"
       };
       const SECTION_META = {
         general: ["Основные", "Запуск, сессия, расположение вкладок и масштаб страниц"],
@@ -2311,7 +2372,7 @@
       }
 
       function setThemeVisual(theme, clearCustomBg = false) {
-        const valid = (theme && THEME_NAMES[theme]) ? theme : "sunset";
+        const valid = "obsidian";
         if (clearCustomBg) {
           try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
           if (typeof ntLayout === "object" && ntLayout) {
@@ -2336,7 +2397,11 @@
           b.classList.toggle("active", b.dataset.sec === sec);
         });
         document.querySelectorAll(".section").forEach((s) => {
-          s.classList.toggle("hidden", s.dataset.sec !== sec);
+          const show = s.dataset.sec === sec;
+          s.classList.toggle("hidden", !show);
+          if (show && typeof s.animate === "function") {
+            s.animate([{ opacity: 0, transform: "translateX(-18px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+          }
           s.querySelectorAll(".card").forEach((c) => (c.style.display = ""));
         });
         const [title, sub] = SECTION_META[sec] || SECTION_META.general;
@@ -2512,6 +2577,10 @@
         if (msg.appVersion && $("upd-cur-ver")) $("upd-cur-ver").textContent = "v" + msg.appVersion;
         if (typeof msg.updateUrl === "string" && $("inp-upd-url")) $("inp-upd-url").value = msg.updateUrl;
         if (msg.theme) setThemeVisual(msg.theme);
+        if (typeof msg.winterMode === "boolean") {
+          ntLayout.winterMode = msg.winterMode;
+          renderNtControls();
+        }
         if (typeof msg.restoreSession === "boolean") $("chk-restore").checked = msg.restoreSession;
         if (typeof msg.alwaysOnTop === "boolean") $("chk-ontop").checked = msg.alwaysOnTop;
         if (typeof msg.shield === "boolean") $("chk-shield").checked = msg.shield;
@@ -2584,6 +2653,7 @@
         showDock: true,
         liquidGlass: false,
         quietUi: false,
+        winterMode: false,
         widgetWeather: true,
         widgetNotes: false,
         widgetFocus: false,
@@ -2655,6 +2725,8 @@
       function applySettingsVisuals() {
         document.documentElement.setAttribute("data-mascot", ntLayout.mascotStyle === "plush" ? "plush" : "icon");
         document.documentElement.classList.toggle("liquid-glass", !!ntLayout.liquidGlass);
+        document.documentElement.classList.toggle("winter-mode", !!ntLayout.winterMode);
+        if (typeof syncSettingsSnow === "function") syncSettingsSnow();
         const st = document.documentElement.style;
         let customBg = "";
         try { customBg = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
@@ -2701,6 +2773,7 @@
         $("val-bg-light").textContent = `${curLight}%`;
         $("rng-bg-blur").value = String(ntLayout.bgBlur ?? 0);
         $("val-bg-blur").textContent = `${ntLayout.bgBlur ?? 0} px`;
+        if ($("chk-winter-mode")) $("chk-winter-mode").checked = !!ntLayout.winterMode;
         if ($("chk-live-wall")) $("chk-live-wall").checked = ntLayout.liveWall !== false && ntLayout.liveStyle !== "off";
         if ($("rng-live-power")) {
           $("rng-live-power").value = String(ntLayout.livePower ?? 100);
@@ -2842,6 +2915,12 @@
         });
       });
 
+      $("chk-winter-mode")?.addEventListener("change", (e) => {
+        ntLayout.winterMode = !!e.target.checked;
+        renderNtControls();
+        commitNtLayout(ntLayout.winterMode ? "Зимний режим включён" : "Зимний режим выключен");
+        post({ action: "settings_update", key: "winterMode", value: !!ntLayout.winterMode });
+      });
       $("rng-bg-light").addEventListener("input", (e) => {
         ntLayout.bgLight = Number(e.target.value);
         ntLayout.bgDim = Math.max(0, 100 - ntLayout.bgLight);
@@ -3108,9 +3187,11 @@
           const ic = document.createElement("div");
           ic.className = "store-ic";
           if (item.colorA) {
-            ic.style.background = `${item.colorA}20`;
-            ic.style.borderColor = `${item.colorA}40`;
-            ic.style.color = item.colorA;
+            const cB = item.colorB || item.colorA;
+            ic.style.background = `linear-gradient(145deg, ${item.colorA}, ${cB})`;
+            ic.style.borderColor = "rgba(255,255,255,0.28)";
+            ic.style.color = "#fff";
+            ic.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.34)";
           }
           ic.innerHTML = iconFn(item);
           const meta = document.createElement("div");
@@ -3174,6 +3255,7 @@
         activeStoreCat = b.dataset.scat || "Все";
         renderAddonStore();
       });
+      renderAddonStore();
 
       function renderSettingsPlugins() {
         renderAddonStore();
@@ -3183,6 +3265,12 @@
         const active = settingsPlugins.filter((p) => p && p.enabled).length;
         if (badge) badge.textContent = `${active} / ${settingsPlugins.length} вкл`;
         listEl.innerHTML = "";
+        if (!settingsPlugins.length) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "padding:18px 14px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px dashed var(--border);text-align:center;color:var(--text-2);font-size:13px;";
+          empty.textContent = "Установленных плагинов пока нет — выберите нужные из каталога выше или создайте свой ниже.";
+          listEl.appendChild(empty);
+        }
         settingsPlugins.forEach((pl, idx) => {
           const row = document.createElement("div");
           row.className = "row";
@@ -3321,7 +3409,11 @@
           if (!msg || typeof msg !== "object") return;
           if (msg.type === "settings_state") applySettingsState(msg);
           if (msg.type === "default_browser_status") updateDefaultStatus(!!msg.isDefault);
-          if (msg.type === "theme_changed" && msg.theme) setThemeVisual(msg.theme, !!msg.clearCustomBg);
+          if (msg.type === "theme_changed" && msg.theme) setThemeVisual("obsidian", !!msg.clearCustomBg);
+          if (msg.type === "winter_mode_changed") {
+            ntLayout.winterMode = !!msg.enabled;
+            renderNtControls();
+          }
           if (msg.type === "lang_changed" && msg.lang && window.mopsI18n) {
             window.mopsI18n.setLang(msg.lang);
             window.mopsI18n.applyDom(document.body);
@@ -3363,10 +3455,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "1.6.0",
+          version: "2.0.0",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 1.6.0",
+          title: "Вышло обновление MopsX 2.0.0",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);
@@ -3529,7 +3621,7 @@
 
       // New Year snow across Settings page
       var syncSettingsSnow = window.createMopsSnow
-        ? window.createMopsSnow($("settings-snow"), () => document.documentElement.getAttribute("data-theme") === "newyear", { count: 70 })
+        ? window.createMopsSnow($("settings-snow"), () => document.documentElement.classList.contains("winter-mode"), { count: 70 })
         : () => {};
     })();
   </script>

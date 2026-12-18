@@ -58,7 +58,7 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "1.6.0";
+static constexpr const char* kAppVersion = "2.0.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -636,11 +636,12 @@ public:
 
     RectPx content_rect_css;
     RectPx popover_rect_css;
-    int popover_radius_css = 18;
+    int popover_radius_css = 15;
     bool is_fullscreen = false;
     WINDOWPLACEMENT saved_placement{};
     std::string search_engine = "ddg";
-    std::string current_theme = "sunset";
+    std::string current_theme = "obsidian";
+    bool winter_mode = false;
     std::string ui_lang = "ru";
 
     AdBlocker adblock;
@@ -1800,7 +1801,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
       }
     } catch {}
-    Start-Sleep -Milliseconds 60
+    Start-Sleep -Milliseconds 25
   }
   Emit-State
 }
@@ -1931,7 +1932,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     void FallbackSysMediaPoll(int requester_tab_id) {
         last_tab_media_active = false;
         ULONGLONG now = GetTickCount64();
-        if (now - sys_media_poll_ms >= 850) {
+        if (now - sys_media_poll_ms >= 260) {
             sys_media_poll_ms = now;
             SendSysMediaCmd("poll");
         }
@@ -2312,7 +2313,34 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     static std::string DefaultPluginsJson() {
-        return R"JSON([{"id":"clean-urls","name":"Clean URLs","desc":"Удаляет utm_, fbclid и yclid из URL","matches":"*","enabled":true,"builtin":true,"css":"","js":"try{const u=new URL(location.href);const rm=['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','yclid','mc_cid','mc_eid','_openstat'];let ch=false;rm.forEach(k=>{if(u.searchParams.has(k)){u.searchParams.delete(k);ch=true;}});if(ch)history.replaceState(null,'',u.toString());}catch{}"},{"id":"force-dark","name":"Auto Dark Mode","desc":"Ночной режим для светлых сайтов","matches":"*","enabled":false,"builtin":true,"css":"html{filter:invert(0.92) hue-rotate(180deg)!important;background:#111!important;}img,video,picture,canvas,iframe,[style*='background-image']{filter:invert(1) hue-rotate(180deg)!important;}","js":""},{"id":"allow-copy","name":"Разблокировать копирование","desc":"Снимает запрет выделения и ПКМ на сайтах","matches":"*","enabled":false,"builtin":true,"css":"*{user-select:text!important;-webkit-user-select:text!important;}","js":"['copy','cut','selectstart','contextmenu'].forEach(ev=>window.addEventListener(ev,e=>e.stopPropagation(),true));"},{"id":"yt-clean","name":"YouTube Фокус","desc":"Скрывает Shorts и отвлекающие блоки на YouTube","matches":"youtube.com, youtu.be","enabled":false,"builtin":true,"css":"ytd-rich-section-renderer,ytd-reel-shelf-renderer,#shorts-container{display:none!important;}","js":""},{"id":"scroll-top","name":"Кнопка «Наверх»","desc":"Плавающая стеклянная кнопка при прокрутке","matches":"*","enabled":false,"builtin":true,"css":"","js":"if(!document.getElementById('mopsx-scrolltop')){const b=document.createElement('button');b.id='mopsx-scrolltop';b.textContent='↑';b.style.cssText='position:fixed;right:20px;bottom:24px;z-index:2147483640;width:40px;height:40px;border-radius:999px;border:1px solid rgba(255,255,255,0.28);background:rgba(18,22,36,0.58);backdrop-filter:blur(16px);color:#fff;font-size:18px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity 180ms,transform 180ms;box-shadow:0 8px 24px rgba(0,0,0,0.35)';b.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});document.documentElement.appendChild(b);window.addEventListener('scroll',()=>{const s=window.scrollY>460;b.style.opacity=s?'1':'0';b.style.pointerEvents=s?'auto':'none';},{passive:true});}"},{"id":"img-zoom","name":"Фото Alt + Клик","desc":"Открывает любую картинку на весь экран по Alt+Click","matches":"*","enabled":false,"builtin":true,"css":"","js":"window.addEventListener('click',e=>{if(!e.altKey)return;const im=e.target&&e.target.closest?e.target.closest('img'):null;if(!im||!im.src)return;e.preventDefault();e.stopPropagation();const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483645;background:rgba(0,0,0,0.84);backdrop-filter:blur(12px);display:grid;place-items:center;cursor:zoom-out';const p=document.createElement('img');p.src=im.currentSrc||im.src;p.style.cssText='max-width:92vw;max-height:92vh;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.6)';o.appendChild(p);o.onclick=()=>o.remove();document.documentElement.appendChild(o);},true);"}])JSON";
+        return "[]";
+    }
+
+    static std::string StripLegacyBuiltinPlugins(const std::string& json, bool& changed) {
+        changed = false;
+        size_t p = json.find('[');
+        if (p == std::string::npos) return json;
+        ++p;
+        std::string out = "[";
+        bool first = true;
+        while (p < json.size()) {
+            while (p < json.size() && (json[p] == ' ' || json[p] == ',' || json[p] == '\r' || json[p] == '\n' || json[p] == '\t')) ++p;
+            if (p >= json.size() || json[p] == ']') break;
+            size_t start = p;
+            SkipJsonValue(json, p);
+            std::string elem = json.substr(start, p - start);
+            bool is_builtin = elem.find("\"builtin\":true") != std::string::npos ||
+                              elem.find("\"builtin\": true") != std::string::npos;
+            if (is_builtin) {
+                changed = true;
+                continue;
+            }
+            if (!first) out += ",";
+            out += elem;
+            first = false;
+        }
+        out += "]";
+        return changed ? out : json;
     }
 
     void LoadPluginsSync() {
@@ -2326,7 +2354,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             }
         }
         if (raw.size() >= 2 && raw.front() == '[' && raw.back() == ']') {
-            plugins_json = std::move(raw);
+            bool stripped = false;
+            plugins_json = StripLegacyBuiltinPlugins(raw, stripped);
+            if (stripped) WritePluginsFileSync();
         } else {
             plugins_json = DefaultPluginsJson();
             WritePluginsFileSync();
@@ -2433,7 +2463,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   try {
     const u = location.href || "";
     if (!u || u.startsWith("https://aether.local/") || u.startsWith("about:") || u.startsWith("edge:") || u.startsWith("data:")) return;
-    const nyActive = )JS" << (current_theme == "newyear" ? "true" : "false") << R"JS(;
+    const nyActive = )JS" << (winter_mode ? "true" : "false") << R"JS(;
     const syncSiteSnow = () => {
       try {
         const oldC = document.getElementById("mopsx-global-snow");
@@ -2743,8 +2773,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         // First read state.json as fallback for user preferences (theme, searchEngine, autoSleep, prewarm).
         std::string st = LoadStateFile();
         if (st != "{}") {
-            std::string th = JsonGetString(st, "theme");
-            if (!th.empty()) current_theme = th;
+            current_theme = "obsidian";
+            winter_mode = JsonGetBool(st, "winterMode", winter_mode);
             std::string eng = JsonGetString(st, "searchEngine");
             if (!eng.empty()) search_engine = eng;
             int slp = JsonGetInt(st, "autoSleep", -1);
@@ -2759,8 +2789,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (s.empty()) return;
 
-        std::string th = JsonGetString(s, "theme");
-        if (!th.empty()) current_theme = th;
+        current_theme = "obsidian";
+        winter_mode = JsonGetBool(s, "winterMode", winter_mode);
         std::string lng = JsonGetString(s, "uiLang");
         if (!lng.empty()) ui_lang = lng;
         std::string eng = JsonGetString(s, "searchEngine");
@@ -2854,6 +2884,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         std::ostringstream oss;
         oss << "{\n"
             << "  \"theme\": \"" << JsonEscape(current_theme) << "\",\n"
+            << "  \"winterMode\": " << (winter_mode ? "true" : "false") << ",\n"
             << "  \"uiLang\": \"" << JsonEscape(ui_lang) << "\",\n"
             << "  \"searchEngine\": \"" << JsonEscape(search_engine) << "\",\n"
             << "  \"homeUrl\": \"" << JsonEscape(home_url) << "\",\n"
@@ -2993,9 +3024,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         size_t sp = ua.find(L' ', edg + 1);
                         std::wstring head = ua.substr(0, edg);
                         std::wstring tail = (sp == std::wstring::npos) ? L"" : ua.substr(sp);
-                        ua = head + L" MopsX/1.6.0" + tail;
+                        ua = head + L" MopsX/2.0.0" + tail;
                     } else if (ua.find(L"MopsX/") == std::wstring::npos) {
-                        ua += L" MopsX/1.6.0";
+                        ua += L" MopsX/2.0.0";
                     }
                     settings2->put_UserAgent(ua.c_str());
                 }
@@ -3562,6 +3593,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             << ",\"tabs\":" << tabs.size()
                             << ",\"sleeping\":" << sleeping
                             << ",\"theme\":\"" << JsonEscape(current_theme) << "\""
+                            << ",\"winterMode\":" << (winter_mode ? "true" : "false")
                             << ",\"searchEngine\":\"" << JsonEscape(search_engine) << "\""
                             << ",\"shield\":" << (adblock.enabled() ? "true" : "false") << "}";
                         wv->PostWebMessageAsJson(Utf8ToWide(oss.str()).c_str());
@@ -3570,6 +3602,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         std::ostringstream oss;
                         oss << "{\"type\":\"settings_state\""
                             << ",\"theme\":\"" << JsonEscape(current_theme) << "\""
+                            << ",\"winterMode\":" << (winter_mode ? "true" : "false")
                             << ",\"searchEngine\":\"" << JsonEscape(search_engine) << "\""
                             << ",\"homeUrl\":\"" << JsonEscape(home_url) << "\""
                             << ",\"restoreSession\":" << (restore_session ? "true" : "false")
@@ -3595,15 +3628,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "settings_update") {
                         std::string k = JsonGetString(j, "key");
                         if (k == "theme") {
-                            std::string v = JsonGetString(j, "value");
-                            if (!v.empty()) {
-                                current_theme = v;
-                                SaveSessionAndSettingsSync();
-                                RefreshPluginsOnAllTabs();
-                                std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}";
-                                PostToChrome(ev);
-                                BroadcastToLocalPages(ev);
-                            }
+                            current_theme = "obsidian";
+                            SaveSessionAndSettingsSync();
+                            RefreshPluginsOnAllTabs();
+                            std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}";
+                            PostToChrome(ev);
+                            BroadcastToLocalPages(ev);
+                        } else if (k == "winterMode") {
+                            winter_mode = JsonGetBool(j, "value", false);
+                            SaveSessionAndSettingsSync();
+                            RefreshPluginsOnAllTabs();
+                            std::string ev = std::string("{\"type\":\"winter_mode_changed\",\"enabled\":") + (winter_mode ? "true" : "false") + "}";
+                            PostToChrome(ev);
+                            BroadcastToLocalPages(ev);
                         } else if (k == "uiLang") {
                             std::string v = JsonGetString(j, "value");
                             if (!v.empty()) {
@@ -3716,7 +3753,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         SavePluginsRaw(pj);
                     } else if (action == "plugins_reset") {
                         SavePluginsRaw(DefaultPluginsJson());
-                        EmitEvent("toast", "\"text\":\"Плагины сброшены\"");
+                        EmitEvent("toast", "\"text\":\"Плагины очищены\"");
                     } else if (action == "update_check_now") {
                         std::string u = Trim(JsonGetString(j, "url"));
                         if (!u.empty()) {
@@ -3731,15 +3768,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "media_cmd") {
                         HandleMediaCmd(id, j);
                     } else if (action == "set_theme_from_page") {
-                        std::string th = JsonGetString(j, "theme");
-                        if (!th.empty()) {
-                            current_theme = th;
-                            SaveSessionAndSettingsSync();
-                            RefreshPluginsOnAllTabs();
-                            std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}";
-                            PostToChrome(ev);
-                            BroadcastToLocalPages(ev);
-                        }
+                        current_theme = "obsidian";
+                        SaveSessionAndSettingsSync();
+                        RefreshPluginsOnAllTabs();
+                        std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}";
+                        PostToChrome(ev);
+                        BroadcastToLocalPages(ev);
                     }
                 }
                 return S_OK;
@@ -4522,7 +4556,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             std::string saved = LoadStateFile();
             std::string msg = "{\"type\":\"state_loaded\",\"data\":" + saved +
                 ",\"hostConfig\":{\"theme\":\"" + JsonEscape(current_theme) +
-                "\",\"searchEngine\":\"" + JsonEscape(search_engine) +
+                "\",\"winterMode\":" + (winter_mode ? "true" : "false") +
+                ",\"searchEngine\":\"" + JsonEscape(search_engine) +
                 "\",\"shield\":" + (adblock.enabled() ? "true" : "false") +
                 ",\"restoreSession\":" + (restore_session ? "true" : "false") +
                 ",\"autoSleep\":" + std::to_string(auto_sleep_minutes) +
@@ -4894,13 +4929,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "set_theme") {
-            std::string th = JsonGetString(json, "theme");
-            if (!th.empty()) {
-                current_theme = th;
-                SaveSessionAndSettingsSync();
-                RefreshPluginsOnAllTabs();
-                BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}");
-            }
+            current_theme = "obsidian";
+            SaveSessionAndSettingsSync();
+            RefreshPluginsOnAllTabs();
+            BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}");
+            return;
+        }
+        if (action == "set_winter_mode") {
+            winter_mode = JsonGetBool(json, "enabled", false);
+            SaveSessionAndSettingsSync();
+            RefreshPluginsOnAllTabs();
+            std::string ev = std::string("{\"type\":\"winter_mode_changed\",\"enabled\":") + (winter_mode ? "true" : "false") + "}";
+            PostToChrome(ev);
+            BroadcastToLocalPages(ev);
             return;
         }
         if (action == "set_lang") {
@@ -5179,7 +5220,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (action == "plugins_reset") {
             SavePluginsRaw(DefaultPluginsJson());
-            EmitEvent("toast", "\"text\":\"Плагины сброшены\"");
+            EmitEvent("toast", "\"text\":\"Плагины очищены\"");
             return;
         }
         if (action == "open_settings_plugins") {

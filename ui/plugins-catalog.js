@@ -77,8 +77,9 @@ if(!root)return;
 const PGLYPH={P:'♙',N:'♘',B:'♗',R:'♖',Q:'♕',K:'♔',p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
 const hud=document.createElement('div');
 hud.id='mopsx-chess-hud';
-hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:256px;border-radius:8px;overflow:hidden;background:#1b1d22;border:1px solid #30343e;color:#f1f3f5;font:500 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.42);user-select:none;';
-hud.innerHTML='<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;cursor:move;border-bottom:1px solid #2b2f38;background:#202329">'
+hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:258px;border-radius:12px;overflow:hidden;background:rgba(16,20,30,0.84);backdrop-filter:blur(22px) saturate(1.4);border:1px solid rgba(255,255,255,0.16);color:#f1f3f5;font:500 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,0.46),inset 0 1px 0 rgba(255,255,255,0.14);user-select:none;';
+hud.innerHTML='<div style="height:2px;width:100%;background:linear-gradient(90deg,#3b82f6,#10b981)"></div>'
++'<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;cursor:move;border-bottom:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03)">'
 +'<div style="display:flex;align-items:center;gap:7px;min-width:0">'
 +'<span id="mx-ch-dot" style="width:7px;height:7px;border-radius:50%;background:#6b7280;flex-shrink:0"></span>'
 +'<strong style="font-size:12.5px;font-weight:600;color:#f3f4f6">Chess</strong>'

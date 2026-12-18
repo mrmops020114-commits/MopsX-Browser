@@ -6,7 +6,7 @@
     activeId: -1,
     totalBlocked: 0,
     shieldEnabled: true,
-    theme: "sunset",
+    theme: "obsidian",
     verticalTabs: false,
     showBookmarksBar: true,
     searchEngine: "ddg",
@@ -29,7 +29,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.6.0",
+    appVersion: "2.0.0",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -132,7 +132,7 @@
   let lastPopKey = "";
   function reportPopover() {
     let activePop = null;
-    let rad = 18;
+    let rad = 15;
     if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
     else if (state.bmOpen && bmPopover && !bmPopover.classList.contains("hidden")) activePop = bmPopover;
     else if (state.histOpen && histPopover && !histPopover.classList.contains("hidden")) activePop = histPopover;
@@ -149,10 +149,11 @@
       return;
     }
     const r = activePop.getBoundingClientRect();
-    const x = Math.round(r.left);
+    const w = Math.max(Math.round(r.width), activePop.offsetWidth || 0);
+    const h = Math.max(Math.round(r.height), activePop.offsetHeight || 0);
+    const cx = r.left + r.width / 2;
+    const x = Math.round(Math.min(r.left, cx - w / 2));
     const y = Math.round(r.top);
-    const w = Math.round(r.width);
-    const h = Math.round(r.height);
     const key = `${x},${y},${w},${h},${rad}`;
     if (key !== lastPopKey && w > 0 && h > 0) {
       lastPopKey = key;
@@ -204,6 +205,7 @@
     showDock: true,
     liquidGlass: false,
     quietUi: false,
+    winterMode: false,
     widgetWeather: true,
     widgetNotes: false,
     widgetFocus: false,
@@ -262,11 +264,13 @@
     document.documentElement.setAttribute("data-mascot", nt.mascotStyle === "plush" ? "plush" : "icon");
     document.documentElement.classList.toggle("liquid-glass", !!nt.liquidGlass);
     document.documentElement.classList.toggle("quiet-ui", !!nt.quietUi);
+    document.documentElement.classList.toggle("winter-mode", !!nt.winterMode);
+    if (typeof syncGlobalSnow === "function") syncGlobalSnow();
   }
 
-  const VALID_THEMES = new Set(["sunset", "obsidian", "nord", "emerald", "snow", "cyberpunk", "sakura", "aurora", "crimson", "desert", "newyear"]);
+  const VALID_THEMES = new Set(["obsidian"]);
   function applyTheme(theme, silent = false, clearCustomBg = false) {
-    const valid = VALID_THEMES.has(theme) ? theme : "sunset";
+    const valid = "obsidian";
     if (clearCustomBg) {
       try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
     }
@@ -338,7 +342,10 @@
     closeBtn.innerHTML = '<svg viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>';
     closeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      send({ action: "tab_close", id: t.id });
+      if (el.dataset.closing === "1") return;
+      el.dataset.closing = "1";
+      el.classList.add("is-closing");
+      setTimeout(() => send({ action: "tab_close", id: t.id }), 135);
     });
     el.appendChild(closeBtn);
 
@@ -701,71 +708,7 @@
     });
 
     const q = plugSearchQ.trim().toLowerCase();
-
-    if (plugFilterTab === "store") {
-      const chipsRow = document.createElement("div");
-      chipsRow.className = "plug-cat-chips";
-      ["Все", "Рекомендованные", "Помощники", "Приватность", "YouTube и Видео", "Удобство", "Оформление"].forEach((cat) => {
-        const ch = document.createElement("button");
-        ch.type = "button";
-        ch.className = "plug-cat-chip" + (plugStoreCat === cat ? " active" : "");
-        ch.textContent = cat;
-        ch.addEventListener("click", (e) => {
-          e.stopPropagation();
-          plugStoreCat = cat;
-          renderPlugPopover();
-        });
-        chipsRow.appendChild(ch);
-      });
-      plugpBody.appendChild(chipsRow);
-
-      const items = PLUG_CATALOG.filter((item) => {
-        if (plugStoreCat === "Рекомендованные" && !item.recommended) return false;
-        if (plugStoreCat !== "Все" && plugStoreCat !== "Рекомендованные" && item.category !== plugStoreCat) return false;
-        return !q || (item.name + " " + item.desc + " " + (item.category || "") + " " + item.matches).toLowerCase().includes(q);
-      });
-      if (!items.length) {
-        const empty = document.createElement("div");
-        empty.className = "bh-empty";
-        empty.innerHTML = `<div>Ничего не найдено</div><span>Попробуйте другую категорию или запрос</span>`;
-        plugpBody.appendChild(empty);
-      }
-      items.forEach((item) => {
-        const installed = state.plugins.some((p) => p && p.id === item.id);
-        const card = document.createElement("div");
-        card.className = "plug-card" + (installed ? " is-on" : "");
-        const [cA] = pluginCardColors(item);
-        const ic = document.createElement("div");
-        ic.className = "plug-card-ic";
-        ic.style.background = `${cA}22`;
-        ic.style.borderColor = `${cA}40`;
-        ic.style.color = cA;
-        ic.innerHTML = pluginIconSvg(item);
-        const meta = document.createElement("div");
-        meta.className = "plug-meta";
-        meta.innerHTML = `<div class="plug-title-row"><span class="plug-name"></span><span class="plug-scope"></span></div><div class="plug-desc"></div>`;
-        meta.querySelector(".plug-name").textContent = item.name;
-        meta.querySelector(".plug-scope").textContent = item.category || (item.matches === "*" ? "Все сайты" : item.matches);
-        meta.querySelector(".plug-desc").textContent = item.desc;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "plug-install-btn" + (installed ? " installed" : "");
-        btn.textContent = installed ? "Установлено" : "Добавить";
-        btn.disabled = installed;
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          if (state.plugins.some((p) => p && p.id === item.id)) return;
-          const next = [...state.plugins, { ...item, enabled: true, builtin: false }];
-          savePluginsList(next, `Установлено дополнение: ${item.name}`);
-        });
-        card.appendChild(ic);
-        card.appendChild(meta);
-        card.appendChild(btn);
-        plugpBody.appendChild(card);
-      });
-      requestAnimationFrame(reportPopover);
-      return;
-    }
+    if (plugFilterTab === "store") plugFilterTab = "all";
 
     let list = state.plugins.map((pl, idx) => ({ pl, idx, here: !!(host && pluginMatchesHost(pl.matches, host)) }));
     if (plugFilterTab === "on") list = list.filter((x) => x.pl && x.pl.enabled);
@@ -776,7 +719,25 @@
     list.sort((a, b) => Number(b.here && b.pl.enabled) - Number(a.here && a.pl.enabled) || Number(b.pl.enabled) - Number(a.pl.enabled));
 
     if (!list.length) {
-      plugpBody.innerHTML = `<div class="bh-empty"><div>Подходящих плагинов нет</div><span>Загляните во вкладку «Каталог» или нажмите +</span></div>`;
+      const empty = document.createElement("div");
+      empty.className = "bh-empty";
+      const hasAny = state.plugins.length > 0;
+      empty.innerHTML = hasAny
+        ? `<div>Ничего не найдено</div><span>Попробуйте другой фильтр или запрос</span>`
+        : `<div>Установленных плагинов пока нет</div><span>Скачивайте нужные дополнения в магазине плагинов</span>`;
+      if (!hasAny) {
+        const cta = document.createElement("button");
+        cta.type = "button";
+        cta.className = "plug-empty-cta";
+        cta.textContent = "Открыть магазин плагинов";
+        cta.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePlugPopover(false);
+          send({ action: "open_settings_plugins" });
+        });
+        empty.appendChild(cta);
+      }
+      plugpBody.appendChild(empty);
       requestAnimationFrame(reportPopover);
       return;
     }
@@ -784,12 +745,13 @@
     list.forEach(({ pl, idx, here }) => {
       const card = document.createElement("div");
       card.className = "plug-card" + (pl.enabled ? " is-on" : "");
-      const [cA] = pluginCardColors(pl);
+      const [cA, cB] = pluginCardColors(pl);
       const ic = document.createElement("div");
       ic.className = "plug-card-ic";
-      ic.style.background = pl.enabled ? `${cA}26` : "rgba(255,255,255,0.05)";
-      ic.style.borderColor = pl.enabled ? `${cA}48` : "rgba(255,255,255,0.09)";
-      ic.style.color = pl.enabled ? cA : "var(--text-2)";
+      ic.style.background = pl.enabled ? `linear-gradient(145deg, ${cA}, ${cB})` : `${cA}24`;
+      ic.style.borderColor = pl.enabled ? "rgba(255,255,255,0.28)" : `${cA}44`;
+      ic.style.color = pl.enabled ? "#fff" : cA;
+      ic.style.boxShadow = pl.enabled ? "inset 0 1px 0 rgba(255,255,255,0.34)" : "none";
       ic.innerHTML = pluginIconSvg(pl);
 
       const meta = document.createElement("div");
@@ -1117,7 +1079,8 @@
       const curBtn = document.createElement("button");
       curBtn.type = "button";
       curBtn.className = "panel-btn bh-btn-accent";
-      curBtn.textContent = !canAddCur ? "Откройте сайт для +1" : (curExists ? "Текущая сохранена" : "+ Текущую страницу");
+      curBtn.textContent = !canAddCur ? "+ Текущий" : (curExists ? "Сохранено" : "+ Текущий");
+      curBtn.title = !canAddCur ? "Откройте сайт, чтобы добавить его в закладки" : (curExists ? "Эта страница уже в закладках" : "Добавить текущую страницу");
       curBtn.disabled = !canAddCur || curExists;
       curBtn.addEventListener("click", () => {
         if (!canAddCur || state.bookmarks.some((b) => b.url === t.url)) return;
@@ -1507,18 +1470,15 @@
       };
 
       const themes = [
-        { id: "sunset", name: "Sunset Glow", img: "wallpapers/sunset.jpg" },
-        { id: "obsidian", name: "Obsidian Dark", img: "wallpapers/obsidian.jpg" },
-        { id: "nord", name: "Nordic Mist", img: "wallpapers/nord.jpg" },
-        { id: "emerald", name: "Emerald Glass", img: "wallpapers/emerald.jpg" },
-        { id: "snow", name: "Snow Light", img: "wallpapers/snow.jpg" },
-        { id: "cyberpunk", name: "Cyberpunk Neon", img: "wallpapers/cyberpunk.jpg" },
-        { id: "sakura", name: "Sakura Dusk", img: "wallpapers/sakura.jpg" },
-        { id: "aurora", name: "Arctic Aurora", img: "wallpapers/aurora.jpg" },
-        { id: "crimson", name: "Crimson Noir", img: "wallpapers/crimson.jpg" },
-        { id: "desert", name: "Golden Dunes", img: "wallpapers/desert.jpg" },
-        { id: "newyear", name: "Новогодняя", img: "wallpapers/newyear.jpg" }
+        { id: "obsidian", name: "Obsidian Dark", img: "wallpapers/obsidian.jpg" }
       ];
+
+      if (window._mopsLastQuickView !== state.quickView) {
+        window._mopsLastQuickView = state.quickView;
+        panelBody.classList.remove("panel-subview-enter");
+        void panelBody.offsetWidth;
+        panelBody.classList.add("panel-subview-enter");
+      }
 
       if (state.quickView !== "main") {
         const backRow = document.createElement("div");
@@ -1598,18 +1558,18 @@
         });
         panelBody.appendChild(hero);
 
-        // 2. 3-tile quick switcher (Bookmarks / History / Downloads)
+        // 2. 3-tile quick switcher (Bookmarks / History / Downloads) — calm frosted glass chips
         const qTiles = document.createElement("div");
         qTiles.className = "menu-quick-tiles";
         [
-          ["bookmarks", "Закладки", `<svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>`],
-          ["history", "История", `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`],
-          ["downloads", "Загрузки", `<svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>`]
+          ["bookmarks", "Закладки", `<svg viewBox="0 0 24 24"><path d="M6.5 4.8A1.8 1.8 0 0 1 8.3 3h7.4a1.8 1.8 0 0 1 1.8 1.8v15.4l-5.5-3.4-5.5 3.4V4.8z"/></svg>`],
+          ["history", "История", `<svg viewBox="0 0 24 24"><path d="M4.2 12a7.8 7.8 0 1 0 2.1-5.3L4 8.8"/><path d="M4 4.2v4.6h4.6"/><path d="M12 7.8V12l3 2"/></svg>`],
+          ["downloads", "Загрузки", `<svg viewBox="0 0 24 24"><path d="M12 4.2v10.3"/><path d="M7.8 10.6l4.2 4.2 4.2-4.2"/><path d="M4.8 17.6v1.2a1.7 1.7 0 0 0 1.7 1.7h11a1.7 1.7 0 0 0 1.7-1.7v-1.2"/></svg>`]
         ].forEach(([pid, plbl, psvg]) => {
           const t = document.createElement("button");
           t.type = "button";
           t.className = "menu-qtile";
-          t.innerHTML = `${psvg}<span>${plbl}</span>`;
+          t.innerHTML = `<span class="menu-qt-ic">${psvg}</span><span>${plbl}</span>`;
           t.addEventListener("click", (e) => { e.stopPropagation(); togglePanel(pid); });
           qTiles.appendChild(t);
         });
@@ -1618,17 +1578,18 @@
         const makeMenuGroup = (items) => {
           const g = document.createElement("div");
           g.className = "menu-group-card";
-          items.forEach(({ label, icon, rightText, rightOn, isBadge, onClick }) => {
+          items.forEach(({ label, icon, color, rightText, rightOn, isBadge, onClick }) => {
             const row = document.createElement("button");
             row.type = "button";
             row.className = "menu-item-row";
+            if (color) row.style.setProperty("--ic-c", color);
             const rightHtml = rightText
               ? (isBadge
                   ? `<span class="menu-pill${rightOn ? " on" : ""}">${rightText}</span>`
                   : `<span class="menu-kbd">${rightText}</span>`)
               : "";
-            row.innerHTML = `<span class="menu-item-left">${icon}<span></span></span>${rightHtml}`;
-            row.querySelector(".menu-item-left span").textContent = label;
+            row.innerHTML = `<span class="menu-item-left"><span class="menu-item-ic">${icon}</span><span class="menu-item-lbl"></span></span>${rightHtml}`;
+            row.querySelector(".menu-item-lbl").textContent = label;
             row.addEventListener("click", onClick);
             g.appendChild(row);
           });
@@ -1639,24 +1600,28 @@
         panelBody.appendChild(makeMenuGroup([
           {
             label: "Новая вкладка",
+            color: "#60a5fa",
             icon: `<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
             rightText: "Ctrl+T",
             onClick: () => { togglePanel("settings"); send({ action: "tab_new" }); }
           },
           {
             label: "Вернуть вкладку",
+            color: "#38bdf8",
             icon: `<svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>`,
             rightText: "Ctrl+Shift+T",
             onClick: () => send({ action: "tab_reopen_closed" })
           },
           {
             label: "Окно Инкогнито",
+            color: "#a78bfa",
             icon: `<svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M6 12l2-6h8l2 6"/><circle cx="8.8" cy="16.8" r="2.4"/><circle cx="15.2" cy="16.8" r="2.4"/></svg>`,
             rightText: "Ctrl+Shift+N",
             onClick: () => { send({ action: "open_incognito" }); showToast("Запуск Инкогнито..."); }
           },
           {
             label: "На весь экран",
+            color: "#94a3b8",
             icon: `<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
             rightText: "F11",
             onClick: () => { togglePanel("settings"); send({ action: "win_fullscreen" }); }
@@ -1667,6 +1632,7 @@
         panelBody.appendChild(makeMenuGroup([
           {
             label: "Жидкое стекло",
+            color: "#38bdf8",
             icon: `<svg viewBox="0 0 24 24"><path d="M12 2.5C7 8 5 11.8 5 15a7 7 0 0 0 14 0c0-3.2-2-7-7-12.5z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>`,
             rightText: nt.liquidGlass ? "Включено" : "Выкл",
             isBadge: true,
@@ -1680,6 +1646,7 @@
           },
           {
             label: "Виджеты и часы",
+            color: "#fbbf24",
             icon: `<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><circle cx="17" cy="17" r="4"/></svg>`,
             rightText: "Настроить →",
             isBadge: true,
@@ -1688,6 +1655,7 @@
           },
           {
             label: "Плагины и моды",
+            color: "#f472b6",
             icon: `<svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>`,
             rightText: `${state.plugins.filter((p) => p && p.enabled).length} вкл`,
             isBadge: true,
@@ -1696,6 +1664,7 @@
           },
           {
             label: "MopsX Shield",
+            color: "#34d399",
             icon: `<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z"/></svg>`,
             rightText: state.shieldEnabled ? "Включён" : "Выкл",
             isBadge: true,
@@ -1704,12 +1673,14 @@
           },
           {
             label: "Найти на странице",
+            color: "#94a3b8",
             icon: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>`,
             rightText: "Ctrl+F",
             onClick: () => { togglePanel("settings"); toggleFindBar(true); }
           },
           {
-            label: "Режим чтения / Скриншот",
+            label: "Чтение и скриншот",
+            color: "#c084fc",
             icon: `<svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
             rightText: "Инструменты",
             isBadge: true,
@@ -1717,6 +1688,7 @@
           },
           {
             label: "Аналитика и страны",
+            color: "#22d3ee",
             icon: `<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
             rightText: (() => {
               const c = readCombinedCache();
@@ -1730,6 +1702,7 @@
           },
           {
             label: "Язык / Language",
+            color: "#60a5fa",
             icon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`,
             rightText: curLangObj.native,
             isBadge: true,
@@ -1737,6 +1710,7 @@
           },
           {
             label: "Обновления MopsX",
+            color: "#4ade80",
             icon: `<svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
             rightText: (state.updLatest && compareSemver(state.updLatest.tag, state.appVersion) > 0)
               ? `${state.updLatest.tag}!`
@@ -1747,6 +1721,7 @@
           },
           {
             label: "Все настройки",
+            color: "#cbd5e1",
             icon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>`,
             rightText: "Открыть →",
             onClick: () => { togglePanel("settings"); send({ action: "open_settings" }); }
@@ -1756,7 +1731,7 @@
         panelTitle.textContent = "Оформление";
         const themeCard = document.createElement("div");
         themeCard.className = "setting-card";
-        themeCard.innerHTML = `<div class="setting-label">Темы и свои обои</div><div class="theme-grid"></div>`;
+        themeCard.innerHTML = `<div class="setting-label">Тема Obsidian Dark и свои обои</div><div class="theme-grid"></div>`;
         const grid = themeCard.querySelector(".theme-grid");
         let hasCustomBg = false;
         try { hasCustomBg = !!localStorage.getItem(CUSTOM_BG_KEY); } catch {}
@@ -1789,7 +1764,7 @@
         const upBtn = document.createElement("button");
         upBtn.type = "button";
         upBtn.className = "panel-btn";
-        upBtn.textContent = "Загрузить свои обои";
+        upBtn.textContent = "Свои обои";
         upBtn.addEventListener("click", () => fileInp.click());
         fileInp.addEventListener("change", () => {
           const file = fileInp.files && fileInp.files[0];
@@ -1837,7 +1812,7 @@
         const rstBgBtn = document.createElement("button");
         rstBgBtn.type = "button";
         rstBgBtn.className = "panel-btn";
-        rstBgBtn.textContent = "Сбросить обои";
+        rstBgBtn.textContent = "Сбросить";
         rstBgBtn.disabled = !hasCustomBg;
         rstBgBtn.addEventListener("click", () => {
           try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
@@ -1851,6 +1826,26 @@
         bgAct.appendChild(rstBgBtn);
         themeCard.appendChild(bgAct);
         themeCard.appendChild(fileInp);
+
+        const winterCard = document.createElement("button");
+        winterCard.type = "button";
+        winterCard.className = "winter-card" + (nt.winterMode ? " is-on" : "");
+        winterCard.innerHTML = `
+          <span class="winter-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></svg></span>
+          <span class="winter-meta">
+            <strong>Зимний режим</strong>
+            <span>Новогодняя шапка на мопсе и живой снег по всему браузеру</span>
+          </span>
+          <span class="menu-pill${nt.winterMode ? " on" : ""}">${nt.winterMode ? "Вкл" : "Выкл"}</span>
+        `;
+        winterCard.addEventListener("click", () => {
+          nt = loadQuickNt();
+          nt.winterMode = !nt.winterMode;
+          saveQuickNt(nt.winterMode ? "Зимний режим включён" : "Зимний режим выключен");
+          send({ action: "set_winter_mode", enabled: !!nt.winterMode });
+          renderPanel();
+        });
+        panelBody.appendChild(winterCard);
 
         const curLight = typeof nt.bgLight === "number" ? nt.bgLight : Math.max(30, 100 - (nt.bgDim ?? 0));
         themeCard.appendChild(makeRangeRow("Яркость обоев (светлее / темнее)", curLight, 45, 145, "%", (v) => {
@@ -2223,7 +2218,7 @@
           relLbl.textContent = `Скачивания по релизам · Новых сегодня: ${uStats ? uStats.newToday : 0} · Звёзд: ${ghStats.stars}`;
           dlCard.appendChild(relLbl);
           const relBars = document.createElement("div");
-          relBars.className = "stat-bar-list";
+          relBars.className = "stat-bar-list is-scrollable";
           const maxR = Math.max(1, ...ghStats.releases.map((r) => Number(r.count || 0)));
           ghStats.releases.forEach((r) => {
             const cnt = Number(r.count || 0);
@@ -2265,13 +2260,13 @@
         const dlAct = document.createElement("div");
         dlAct.className = "action-grid";
         const refBtn = document.createElement("button");
-        refBtn.type = "button"; refBtn.className = "panel-btn primary"; refBtn.textContent = "Обновить данные";
+        refBtn.type = "button"; refBtn.className = "panel-btn primary"; refBtn.textContent = "Обновить";
         refBtn.addEventListener("click", async () => {
           refBtn.disabled = true; refBtn.textContent = "…";
           await loadAnalyticsAndReleases(true);
         });
         const cpBtn = document.createElement("button");
-        cpBtn.type = "button"; cpBtn.className = "panel-btn"; cpBtn.textContent = "Поделиться MopsX";
+        cpBtn.type = "button"; cpBtn.className = "panel-btn"; cpBtn.textContent = "Поделиться";
         cpBtn.addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(SHARE_SETUP_URL); showToast("Ссылка скопирована"); } catch {}
         });
@@ -2301,7 +2296,7 @@
             const row = document.createElement("div");
             row.className = "stat-bar-row";
             row.innerHTML = `
-              <div class="stat-bar-head"><span>${code} · ${cName}</span><strong>${c.count} (${share}%)</strong></div>
+              <div class="stat-bar-head"><span>${code} · ${cName}</span><strong>${c.count}<span class="stat-pct-chip">${share}%</span></strong></div>
               <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.max(8, pct)}%"></div></div>
             `;
             gList.appendChild(row);
@@ -2324,28 +2319,41 @@
         panelBody.appendChild(locCard);
       } else if (state.quickView === "language") {
         panelTitle.textContent = "Язык интерфейса";
+        const allLangs = window.mopsI18n ? window.mopsI18n.LANGS : [];
         const lCard = document.createElement("div");
         lCard.className = "setting-card";
-        lCard.innerHTML = `<div class="setting-label">Выберите язык (${window.mopsI18n ? window.mopsI18n.LANGS.length : 20})</div>`;
+        lCard.innerHTML = `<div class="setting-label">Выберите язык (${allLangs.length || 20})</div>`;
+        const sWrap = document.createElement("div");
+        sWrap.className = "lang-search-wrap";
+        sWrap.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M19.5 19.5l-4-4"/></svg><input type="text" class="lang-search-in" placeholder="Поиск языка..." />`;
+        const sIn = sWrap.querySelector("input");
         const lGrid = document.createElement("div");
-        lGrid.className = "action-grid";
-        const allLangs = window.mopsI18n ? window.mopsI18n.LANGS : [];
-        allLangs.forEach((l) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "panel-btn" + (curLangObj.code === l.code ? " primary" : "");
-          b.textContent = `${l.native} (${l.code.toUpperCase()})`;
-          b.addEventListener("click", () => {
-            if (window.mopsI18n) {
-              window.mopsI18n.setLang(l.code);
-              window.mopsI18n.applyDom(document.body);
-            }
-            send({ action: "set_lang", lang: l.code });
-            renderPanel();
-            showToast(`${l.native}`);
+        lGrid.className = "lang-grid";
+        const drawLangs = (filter) => {
+          lGrid.innerHTML = "";
+          const f = String(filter || "").trim().toLowerCase();
+          const list = f ? allLangs.filter((l) => (l.native + " " + l.code + " " + (l.name || "")).toLowerCase().includes(f)) : allLangs;
+          list.forEach((l) => {
+            const isAct = curLangObj.code === l.code;
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "lang-pill" + (isAct ? " active" : "");
+            b.innerHTML = `<span class="lang-code">${l.code.toUpperCase()}</span><span class="lang-name">${l.native}</span>${isAct ? `<svg class="lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>` : ""}`;
+            b.addEventListener("click", () => {
+              if (window.mopsI18n) {
+                window.mopsI18n.setLang(l.code);
+                window.mopsI18n.applyDom(document.body);
+              }
+              send({ action: "set_lang", lang: l.code });
+              renderPanel();
+              showToast(`${l.native}`);
+            });
+            lGrid.appendChild(b);
           });
-          lGrid.appendChild(b);
-        });
+        };
+        sIn.addEventListener("input", () => drawLangs(sIn.value));
+        drawLangs("");
+        lCard.appendChild(sWrap);
         lCard.appendChild(lGrid);
         panelBody.appendChild(lCard);
       } else if (state.quickView === "updates") {
@@ -2620,13 +2628,15 @@
       return;
     }
     suggestEl.innerHTML = "";
+    const icSearch = `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><line x1="20" y1="20" x2="15.8" y2="15.8"/></svg>`;
+    const icGlobe = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
     items.forEach((it, idx) => {
       const row = document.createElement("div");
       row.className = "suggest-item" + (idx === suggestSelIdx ? " active" : "");
       if (it.kind === "search") {
-        row.innerHTML = `<span class="suggest-ic">⌕</span><span class="suggest-title"></span><span class="suggest-url">Поиск</span>`;
+        row.innerHTML = `<span class="suggest-ic">${icSearch}</span><span class="suggest-title"></span><span class="suggest-url">Поиск</span>`;
       } else {
-        row.innerHTML = `<span class="suggest-title"></span><span class="suggest-url"></span>`;
+        row.innerHTML = `<span class="suggest-ic">${icGlobe}</span><span class="suggest-title"></span><span class="suggest-url"></span>`;
       }
       row.querySelector(".suggest-title").textContent = it.title;
       if (it.kind !== "search") row.querySelector(".suggest-url").textContent = it.url;
@@ -3444,6 +3454,13 @@
             if (Array.isArray(msg.data.history)) state.history = msg.data.history;
           }
           if (msg.hostConfig && typeof msg.hostConfig === "object") {
+            if (typeof msg.hostConfig.winterMode === "boolean") {
+              const cur = loadQuickNt();
+              if (!!cur.winterMode !== msg.hostConfig.winterMode) {
+                cur.winterMode = msg.hostConfig.winterMode;
+                try { localStorage.setItem(NT_LAYOUT_KEY, JSON.stringify(cur)); } catch {}
+              }
+            }
             if (msg.hostConfig.theme) applyTheme(msg.hostConfig.theme, true);
             if (msg.hostConfig.searchEngine) state.searchEngine = msg.hostConfig.searchEngine;
             if (typeof msg.hostConfig.shield === "boolean") {
@@ -3776,19 +3793,20 @@
           break;
 
         case "theme_changed":
-          if (msg.theme) {
-            const labels = {
-              sunset: "Sunset", obsidian: "Obsidian", nord: "Nord Arctic", emerald: "Emerald",
-              snow: "Snow Light", cyberpunk: "Cyberpunk", sakura: "Sakura Dusk",
-              aurora: "Aurora", crimson: "Crimson Noir", desert: "Golden Dunes",
-              newyear: "Новогодняя"
-            };
-            applyTheme(msg.theme, true, !!msg.clearCustomBg);
-            saveState();
-            if (state.openPanel === "settings") renderPanel();
-            showToast(`Тема: ${labels[msg.theme] || msg.theme}`);
-          }
+          applyTheme("obsidian", true, !!msg.clearCustomBg);
+          saveState();
+          if (state.openPanel === "settings") renderPanel();
+          showToast("Тема: Obsidian Dark");
           break;
+        case "winter_mode_changed": {
+          const cur = loadQuickNt();
+          cur.winterMode = !!msg.enabled;
+          try { localStorage.setItem(NT_LAYOUT_KEY, JSON.stringify(cur)); } catch {}
+          applyCustomVisuals();
+          if (state.openPanel === "settings") renderPanel();
+          showToast(msg.enabled ? "Зимний режим включён" : "Зимний режим выключен");
+          break;
+        }
         case "nt_layout_changed":
           applyCustomVisuals();
           if (state.openPanel === "settings") renderPanel();
@@ -3804,6 +3822,8 @@
         case "win_state": {
           const maxBtn = $("btn-win-max");
           if (maxBtn) {
+            maxBtn.classList.toggle("is-maximized", !!msg.maximized);
+            maxBtn.setAttribute("aria-label", msg.maximized ? "Восстановить" : "Развернуть");
             maxBtn.querySelector(".ic-max")?.classList.toggle("hidden", !!msg.maximized);
             maxBtn.querySelector(".ic-restore")?.classList.toggle("hidden", !msg.maximized);
           }
@@ -3895,9 +3915,9 @@
       if (state.openPanel === "settings") renderPanel();
     }
   });
-  // Global New Year snow across browser chrome
+  // Global Winter Mode snow across browser chrome
   var syncGlobalSnow = window.createMopsSnow
-    ? window.createMopsSnow($("global-snow-canvas"), () => state.theme === "newyear", { count: 78 })
+    ? window.createMopsSnow($("global-snow-canvas"), () => !!loadQuickNt().winterMode, { count: 78 })
     : () => {};
 
   // Initial boot (apply cached theme visually without overwriting C++ saved state).
