@@ -89,6 +89,16 @@
   const cpPopover = $("cp-popover");
   const contentMount = $("content-mount");
   const ctxMenu = $("tab-ctx");
+  const grpCtx = $("grp-ctx");
+  const pageCtx = $("page-ctx");
+  const grpModal = $("grp-modal");
+  const grpModalTitle = $("grp-modal-title");
+  const grpNameIn = $("grp-name-in");
+  const grpColorsEl = $("grp-colors");
+  const grpSaveBtn = $("grp-save");
+  const grpCancelBtn = $("grp-cancel");
+  const tabCtxGroups = $("tab-ctx-groups");
+  const tabCtxUngroup = $("tab-ctx-ungroup");
   const toastEl = $("toast");
 
   function send(msg) {
@@ -134,6 +144,10 @@
     let activePop = null;
     let rad = 15;
     if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 24; }
+    else if (grpModal && !grpModal.classList.contains("hidden")) { activePop = grpModal; rad = 14; }
+    else if (ctxMenu && !ctxMenu.classList.contains("hidden")) { activePop = ctxMenu; rad = 13; }
+    else if (grpCtx && !grpCtx.classList.contains("hidden")) { activePop = grpCtx; rad = 13; }
+    else if (pageCtx && !pageCtx.classList.contains("hidden")) { activePop = pageCtx; rad = 13; }
     else if (state.bmOpen && bmPopover && !bmPopover.classList.contains("hidden")) activePop = bmPopover;
     else if (state.histOpen && histPopover && !histPopover.classList.contains("hidden")) activePop = histPopover;
     else if (state.dlOpen && dlPopover && !dlPopover.classList.contains("hidden")) activePop = dlPopover;
@@ -368,26 +382,40 @@
         }
         if (!dragging) return;
         const container = state.verticalTabs ? tabsV : tabsH;
-        const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".tab");
-        if (target && target !== el && target.parentElement === container) {
-          const r = target.getBoundingClientRect();
+        const target = document.elementFromPoint(ev.clientX, ev.clientY);
+        const containerPills = container.querySelectorAll(".tab-group-pill.is-drop");
+        containerPills.forEach((p) => p.classList.remove("is-drop"));
+        const hoverPill = target?.closest(".tab-group-pill");
+        if (hoverPill && !t.pinned && hoverPill.parentElement === container) {
+          hoverPill.classList.add("is-drop");
+          return;
+        }
+        const tabTarget = target?.closest(".tab");
+        if (tabTarget && tabTarget !== el && tabTarget.parentElement === container) {
+          const r = tabTarget.getBoundingClientRect();
           const after = state.verticalTabs
             ? ev.clientY > r.top + r.height / 2
             : ev.clientX > r.left + r.width / 2;
-          container.insertBefore(el, after ? target.nextSibling : target);
+          container.insertBefore(el, after ? tabTarget.nextSibling : tabTarget);
         }
       };
-      const onUp = () => {
+      const onUp = (upEv) => {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
         if (!dragging) return;
         el.classList.remove("is-reordering");
         const container = state.verticalTabs ? tabsV : tabsH;
-        const order = [...container.querySelectorAll(".tab")].map((n) => Number(n.dataset.id)).filter((n) => n > 0);
-        if (order.length > 0) {
-          const byId = new Map(state.tabs.map((tb) => [tb.id, tb]));
-          state.tabs = order.map((id) => byId.get(id)).filter(Boolean);
-          send({ action: "tab_reorder", order: order.join(",") });
+        container.querySelectorAll(".tab-group-pill.is-drop").forEach((p) => p.classList.remove("is-drop"));
+        const dropPill = document.elementFromPoint(upEv.clientX, upEv.clientY)?.closest(".tab-group-pill");
+        if (dropPill && !t.pinned && dropPill.dataset.gid) {
+          assignTabToGroup(t.id, dropPill.dataset.gid);
+        } else {
+          const order = [...container.querySelectorAll(".tab")].map((n) => Number(n.dataset.id)).filter((n) => n > 0);
+          if (order.length > 0) {
+            const byId = new Map(state.tabs.map((tb) => [tb.id, tb]));
+            state.tabs = order.map((id) => byId.get(id)).filter(Boolean);
+            send({ action: "tab_reorder", order: order.join(",") });
+          }
         }
         setTimeout(() => { suppressTabClick = false; }, 30);
       };
@@ -410,10 +438,8 @@
     });
     el.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      state.ctxTabId = t.id;
-      ctxMenu.style.left = Math.min(e.clientX, window.innerWidth - 200) + "px";
-      ctxMenu.style.top = Math.min(e.clientY, window.innerHeight - 180) + "px";
-      ctxMenu.classList.remove("hidden");
+      e.stopPropagation();
+      openTabCtxMenu(e.clientX, e.clientY, t);
     });
 
     patchTabEl(el, t);
@@ -507,6 +533,206 @@
     return f;
   }
 
+  // Firefox-style Tab Groups (Разделы вкладок)
+  const TAB_GROUPS_KEY = "mopsx_tab_groups_v1";
+  const GRP_PALETTE = ["#5b8af0", "#2dd4bf", "#f59e0b", "#f472b6", "#a78bfa", "#4ade80", "#fb7185", "#94a3b8"];
+  const tabGroupStore = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(TAB_GROUPS_KEY) || "{}");
+      return {
+        groups: Array.isArray(raw.groups) ? raw.groups.filter((g) => g && g.id && g.name) : [],
+        urlMap: (raw.urlMap && typeof raw.urlMap === "object") ? raw.urlMap : {}
+      };
+    } catch {
+      return { groups: [], urlMap: {} };
+    }
+  })();
+  const tabGroupById = new Map();
+  const groupPillCache = new Map();
+  let pendingGroupForNewTab = null;
+  let ctxGroupId = null;
+  let grpModalState = { mode: "new", tabId: -1, groupId: null, color: GRP_PALETTE[0] };
+
+  function saveTabGroups() {
+    if (state.isIncognito) return;
+    try {
+      const urlMap = {};
+      for (const t of state.tabs) {
+        const gid = tabGroupById.get(t.id);
+        if (gid && t.url && t.url !== NEWTAB_URL) urlMap[t.url] = gid;
+      }
+      tabGroupStore.urlMap = urlMap;
+      localStorage.setItem(TAB_GROUPS_KEY, JSON.stringify(tabGroupStore));
+    } catch {}
+  }
+
+  function getGroupById(gid) {
+    return gid ? tabGroupStore.groups.find((g) => g.id === gid) || null : null;
+  }
+
+  function assignTabToGroup(tabId, gid) {
+    const t = state.tabs.find((x) => x.id === tabId);
+    if (!t || t.pinned) return;
+    if (gid && getGroupById(gid)) {
+      tabGroupById.set(tabId, gid);
+      const grp = getGroupById(gid);
+      if (grp) grp.collapsed = false;
+    } else {
+      tabGroupById.delete(tabId);
+    }
+    saveTabGroups();
+    renderTabs();
+  }
+
+  function closeAllCtxMenus() {
+    let changed = false;
+    for (const m of [ctxMenu, grpCtx, pageCtx, grpModal]) {
+      if (m && !m.classList.contains("hidden")) {
+        m.classList.add("hidden");
+        changed = true;
+      }
+    }
+    if (changed) requestAnimationFrame(reportPopover);
+  }
+
+  function placeFloatingMenu(el, x, y) {
+    el.style.left = "0px";
+    el.style.top = "0px";
+    el.classList.remove("hidden");
+    const w = Math.max(el.offsetWidth || 236, 180);
+    const h = Math.max(el.offsetHeight || 220, 80);
+    el.style.left = Math.max(6, Math.min(Math.round(x), window.innerWidth - w - 8)) + "px";
+    el.style.top = Math.max(6, Math.min(Math.round(y), window.innerHeight - h - 8)) + "px";
+    requestAnimationFrame(reportPopover);
+  }
+
+  function openTabCtxMenu(x, y, tab) {
+    closeAllCtxMenus();
+    state.ctxTabId = tab.id;
+    const curGid = tabGroupById.get(tab.id) || null;
+    if (tabCtxGroups) {
+      tabCtxGroups.innerHTML = "";
+      if (tabGroupStore.groups.length === 0) {
+        const hint = document.createElement("div");
+        hint.className = "ctx-sec-lbl";
+        hint.style.textTransform = "none";
+        hint.style.fontWeight = "500";
+        hint.style.opacity = "0.55";
+        hint.textContent = "Пока нет разделов";
+        tabCtxGroups.appendChild(hint);
+      } else {
+        for (const g of tabGroupStore.groups) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.innerHTML = `<span class="ctx-grp-dot" style="background:${g.color}"></span><span></span>${curGid === g.id ? '<kbd>✓</kbd>' : ''}`;
+          btn.querySelector("span:nth-child(2)").textContent = g.name;
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            assignTabToGroup(tab.id, g.id);
+            closeAllCtxMenus();
+          });
+          tabCtxGroups.appendChild(btn);
+        }
+      }
+    }
+    if (tabCtxUngroup) tabCtxUngroup.classList.toggle("hidden", !curGid);
+    placeFloatingMenu(ctxMenu, x, y);
+  }
+
+  function openGroupCtxMenu(x, y, gid) {
+    closeAllCtxMenus();
+    ctxGroupId = gid;
+    placeFloatingMenu(grpCtx, x, y);
+  }
+
+  function renderGrpPalette() {
+    if (!grpColorsEl) return;
+    grpColorsEl.innerHTML = "";
+    for (const c of GRP_PALETTE) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "grp-color-btn" + (grpModalState.color === c ? " active" : "");
+      b.style.background = c;
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        grpModalState.color = c;
+        renderGrpPalette();
+      });
+      grpColorsEl.appendChild(b);
+    }
+  }
+
+  function openGroupModal(opts) {
+    closeAllCtxMenus();
+    const isRename = opts.mode === "rename";
+    const existing = isRename ? getGroupById(opts.groupId) : null;
+    grpModalState = {
+      mode: isRename ? "rename" : "new",
+      tabId: opts.tabId ?? -1,
+      groupId: existing ? existing.id : null,
+      color: existing ? existing.color : GRP_PALETTE[tabGroupStore.groups.length % GRP_PALETTE.length]
+    };
+    if (grpModalTitle) grpModalTitle.textContent = isRename ? "Изменить раздел" : "Новый раздел вкладок";
+    if (grpNameIn) grpNameIn.value = existing ? existing.name : "";
+    renderGrpPalette();
+    if (grpModal) {
+      grpModal.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        reportPopover();
+        grpNameIn?.focus();
+        grpNameIn?.select();
+      });
+    }
+  }
+
+  function commitGroupModal() {
+    const name = (grpNameIn?.value || "").trim().slice(0, 24) || "Раздел";
+    if (grpModalState.mode === "rename" && grpModalState.groupId) {
+      const g = getGroupById(grpModalState.groupId);
+      if (g) {
+        g.name = name;
+        g.color = grpModalState.color;
+      }
+    } else {
+      const gid = "g_" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 999);
+      tabGroupStore.groups.push({ id: gid, name, color: grpModalState.color, collapsed: false });
+      if (grpModalState.tabId >= 0) tabGroupById.set(grpModalState.tabId, gid);
+    }
+    saveTabGroups();
+    closeAllCtxMenus();
+    renderTabs();
+  }
+
+  grpSaveBtn?.addEventListener("click", (e) => { e.stopPropagation(); commitGroupModal(); });
+  grpCancelBtn?.addEventListener("click", (e) => { e.stopPropagation(); closeAllCtxMenus(); });
+  grpNameIn?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); commitGroupModal(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeAllCtxMenus(); }
+  });
+  grpModal?.addEventListener("click", (e) => e.stopPropagation());
+
+  function makeGroupPillEl(grp) {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "tab-group-pill";
+    pill.dataset.gid = grp.id;
+    pill.innerHTML = '<span class="tg-dot"></span><span class="tg-name"></span><span class="tg-cnt"></span>';
+    pill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const cur = getGroupById(grp.id);
+      if (!cur) return;
+      cur.collapsed = !cur.collapsed;
+      saveTabGroups();
+      renderTabs();
+    });
+    pill.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openGroupCtxMenu(e.clientX, e.clientY, grp.id);
+    });
+    return pill;
+  }
+
   function renderTabs() {
     const target = state.verticalTabs ? tabsV : tabsH;
     const other = state.verticalTabs ? tabsH : tabsV;
@@ -517,17 +743,81 @@
       if (!aliveIds.has(id)) {
         node.remove();
         tabNodeCache.delete(id);
+        tabGroupById.delete(id);
       }
     }
 
-    const sorted = [...state.tabs].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    sorted.forEach((t, idx) => {
-      let el = tabNodeCache.get(t.id);
-      if (!el) {
-        el = makeTabEl(t);
-        tabNodeCache.set(t.id, el);
+    // Prune dead groups that have 0 tabs
+    const usedCounts = new Map();
+    for (const t of state.tabs) {
+      if (t.pinned) { tabGroupById.delete(t.id); continue; }
+      const gid = tabGroupById.get(t.id);
+      if (gid && getGroupById(gid)) usedCounts.set(gid, (usedCounts.get(gid) || 0) + 1);
+      else if (gid) tabGroupById.delete(t.id);
+    }
+    const aliveGids = new Set(usedCounts.keys());
+    for (const [gid, pNode] of groupPillCache.entries()) {
+      if (!aliveGids.has(gid)) {
+        pNode.remove();
+        groupPillCache.delete(gid);
+      }
+    }
+
+    // Build visual order: pinned first, then ungrouped/grouped blocks preserving first-seen order
+    const pinned = state.tabs.filter((t) => t.pinned);
+    const nonPinned = state.tabs.filter((t) => !t.pinned);
+    const placedGids = new Set();
+    const visualItems = [];
+    for (const t of pinned) visualItems.push({ kind: "tab", tab: t, grp: null });
+    for (const t of nonPinned) {
+      const gid = tabGroupById.get(t.id);
+      const grp = gid ? getGroupById(gid) : null;
+      if (!grp) {
+        visualItems.push({ kind: "tab", tab: t, grp: null });
+      } else if (!placedGids.has(grp.id)) {
+        placedGids.add(grp.id);
+        visualItems.push({ kind: "pill", grp, count: usedCounts.get(grp.id) || 1 });
+        for (const gt of nonPinned) {
+          if (tabGroupById.get(gt.id) === grp.id) {
+            visualItems.push({ kind: "tab", tab: gt, grp });
+          }
+        }
+      }
+    }
+
+    visualItems.forEach((item, idx) => {
+      let el;
+      if (item.kind === "pill") {
+        el = groupPillCache.get(item.grp.id);
+        if (!el) {
+          el = makeGroupPillEl(item.grp);
+          groupPillCache.set(item.grp.id, el);
+        }
+        el.style.setProperty("--grp-c", item.grp.color);
+        el.classList.toggle("is-collapsed", !!item.grp.collapsed);
+        el.title = `${item.grp.name} (${item.count}) — клик: свернуть, ПКМ: управление`;
+        const n = el.querySelector(".tg-name");
+        const c = el.querySelector(".tg-cnt");
+        if (n && n.textContent !== item.grp.name) n.textContent = item.grp.name;
+        const cntTxt = String(item.count);
+        if (c && c.textContent !== cntTxt) c.textContent = cntTxt;
       } else {
-        patchTabEl(el, t);
+        const t = item.tab;
+        el = tabNodeCache.get(t.id);
+        if (!el) {
+          el = makeTabEl(t);
+          tabNodeCache.set(t.id, el);
+        } else {
+          patchTabEl(el, t);
+        }
+        if (item.grp) {
+          el.classList.add("in-group");
+          el.style.setProperty("--grp-c", item.grp.color);
+          el.classList.toggle("is-grp-collapsed", !!item.grp.collapsed && t.id !== state.activeId);
+        } else {
+          el.classList.remove("in-group", "is-grp-collapsed");
+          el.style.removeProperty("--grp-c");
+        }
       }
       const currentAtIdx = target.children[idx];
       if (currentAtIdx !== el) {
@@ -3410,20 +3700,158 @@
     }
   }, { passive: false });
   tabsH.addEventListener("dblclick", (e) => {
-    if (!e.target.closest(".tab")) send({ action: "tab_new" });
+    if (!e.target.closest(".tab, .tab-group-pill")) send({ action: "tab_new" });
   });
 
-  // Context menu
-  document.addEventListener("click", () => ctxMenu.classList.add("hidden"));
-  ctxMenu.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  // Context menus (Tab, Tab Group, Custom Website Menu)
+  document.addEventListener("click", (e) => {
+    if (ctxMenu && !ctxMenu.contains(e.target) && grpCtx && !grpCtx.contains(e.target) &&
+        pageCtx && !pageCtx.contains(e.target) && grpModal && !grpModal.contains(e.target)) {
+      closeAllCtxMenus();
+    }
+  });
+  window.addEventListener("blur", closeAllCtxMenus);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeAllCtxMenus();
+  });
+
+  ctxMenu.querySelectorAll("button[data-ctx]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const act = btn.dataset.ctx;
+      if (act === "group_new") {
+        openGroupModal({ mode: "new", tabId: state.ctxTabId });
+        return;
+      }
+      if (act === "group_remove") {
+        assignTabToGroup(state.ctxTabId, null);
+        closeAllCtxMenus();
+        return;
+      }
       if (state.ctxTabId >= 0) {
         send({ action: `tab_${act}`, id: state.ctxTabId });
       }
-      ctxMenu.classList.add("hidden");
+      closeAllCtxMenus();
     });
   });
+
+  grpCtx?.querySelectorAll("button[data-gctx]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const act = btn.dataset.gctx;
+      const g = getGroupById(ctxGroupId);
+      if (!g) { closeAllCtxMenus(); return; }
+      if (act === "newtab") {
+        pendingGroupForNewTab = g.id;
+        g.collapsed = false;
+        send({ action: "tab_new" });
+        closeAllCtxMenus();
+      } else if (act === "rename") {
+        openGroupModal({ mode: "rename", groupId: g.id });
+      } else if (act === "toggle") {
+        g.collapsed = !g.collapsed;
+        saveTabGroups();
+        renderTabs();
+        closeAllCtxMenus();
+      } else if (act === "dissolve") {
+        for (const [tid, gid] of tabGroupById.entries()) {
+          if (gid === g.id) tabGroupById.delete(tid);
+        }
+        tabGroupStore.groups = tabGroupStore.groups.filter((x) => x.id !== g.id);
+        saveTabGroups();
+        renderTabs();
+        closeAllCtxMenus();
+      } else if (act === "close_all") {
+        const ids = state.tabs.filter((t) => tabGroupById.get(t.id) === g.id).map((t) => t.id);
+        tabGroupStore.groups = tabGroupStore.groups.filter((x) => x.id !== g.id);
+        ids.forEach((id) => {
+          tabGroupById.delete(id);
+          send({ action: "tab_close", id });
+        });
+        saveTabGroups();
+        closeAllCtxMenus();
+      }
+    });
+  });
+
+  const P_IC = {
+    back: '<svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>',
+    reload: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 4v4.5h-4.5"/></svg>',
+    tab: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    bgTab: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="12" rx="2"/><path d="M7 19h12a2 2 0 0 0 2-2V9"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    cut: '<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>',
+    paste: '<svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+    img: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+    save: '<svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>',
+    print: '<svg viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+    sel: '<svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>',
+    code: '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>'
+  };
+
+  function openPageCtxMenu(msg) {
+    if (!pageCtx) return;
+    closeAllCtxMenus();
+    pageCtx.innerHTML = "";
+    const addBtn = (svg, label, kbd, disabled, cmd, value) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.disabled = !!disabled;
+      b.innerHTML = `${svg}<span></span>${kbd ? `<kbd>${kbd}</kbd>` : ""}`;
+      b.querySelector("span").textContent = label;
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeAllCtxMenus();
+        send({ action: "page_ctx_cmd", cmd, value: value || "" });
+      });
+      pageCtx.appendChild(b);
+    };
+    const addSep = () => {
+      if (!pageCtx.lastChild || pageCtx.lastChild.classList?.contains("ctx-sep")) return;
+      const s = document.createElement("div");
+      s.className = "ctx-sep";
+      pageCtx.appendChild(s);
+    };
+
+    if (msg.linkUrl) {
+      addBtn(P_IC.tab, "Открыть в новой вкладке", "", false, "open_new_tab", msg.linkUrl);
+      addBtn(P_IC.bgTab, "Открыть в фоне", "", false, "open_bg_tab", msg.linkUrl);
+      addBtn(P_IC.copy, "Копировать ссылку", "", false, "copy_text", msg.linkUrl);
+      addSep();
+    }
+    if (msg.srcUrl && (msg.kind === "image" || msg.kind === "video" || msg.kind === "audio")) {
+      const isImg = msg.kind === "image";
+      addBtn(P_IC.img, isImg ? "Открыть изображение" : "Открыть медиафайл", "", false, "open_new_tab", msg.srcUrl);
+      if (isImg) addBtn(P_IC.save, "Сохранить изображение", "", false, "save_image", msg.srcUrl);
+      addBtn(P_IC.copy, isImg ? "Копировать адрес фото" : "Копировать ссылку медиа", "", false, "copy_text", msg.srcUrl);
+      addSep();
+    }
+    if (msg.selection) {
+      const short = msg.selection.trim().replace(/\s+/g, " ").slice(0, 20);
+      addBtn(P_IC.copy, "Копировать", "Ctrl+C", false, "copy", msg.selection);
+      if (short) addBtn(P_IC.search, `Найти «${short}»`, "", false, "search_text", msg.selection.trim());
+      addSep();
+    }
+    if (msg.editable) {
+      addBtn(P_IC.cut, "Вырезать", "Ctrl+X", false, "cut", "");
+      if (!msg.selection) addBtn(P_IC.copy, "Копировать", "Ctrl+C", false, "copy", "");
+      addBtn(P_IC.paste, "Вставить", "Ctrl+V", false, "paste", "");
+      addBtn(P_IC.sel, "Выделить всё", "Ctrl+A", false, "select_all", "");
+      addSep();
+    }
+
+    addBtn(P_IC.back, "Назад", "Alt+←", !msg.canBack, "back", "");
+    addBtn(P_IC.fwd, "Вперёд", "Alt+→", !msg.canForward, "forward", "");
+    addBtn(P_IC.reload, "Обновить", "Ctrl+R", false, "reload", "");
+    addSep();
+    addBtn(P_IC.save, "Сохранить страницу…", "Ctrl+S", false, "save_page", "");
+    addBtn(P_IC.print, "Печать…", "Ctrl+P", false, "print", "");
+    addBtn(P_IC.code, "Просмотреть код", "F12", false, "inspect", "");
+
+    placeFloatingMenu(pageCtx, msg.x || 120, msg.y || 120);
+  }
 
   function toggleBookmarkCurrent() {
     const t = getActiveTab();
@@ -3547,6 +3975,10 @@
           }
           break;
 
+        case "page_context_menu":
+          openPageCtxMenu(msg);
+          break;
+
         case "tab_created":
           if (!state.tabs.some((x) => x.id === msg.id)) {
             state.tabs.push({
@@ -3554,18 +3986,28 @@
               canBack: false, canForward: false, pinned: false, muted: false,
               audioPlaying: false, suspended: false, blocked: 0, zoom: 1.0
             });
+            if (pendingGroupForNewTab && getGroupById(pendingGroupForNewTab)) {
+              tabGroupById.set(msg.id, pendingGroupForNewTab);
+              pendingGroupForNewTab = null;
+              saveTabGroups();
+            } else if (msg.url && tabGroupStore.urlMap[msg.url] && getGroupById(tabGroupStore.urlMap[msg.url])) {
+              tabGroupById.set(msg.id, tabGroupStore.urlMap[msg.url]);
+            }
           }
           if (msg.active) state.activeId = msg.id;
           scheduleUIUpdate();
           break;
 
         case "tab_activated":
+          closeAllCtxMenus();
           state.activeId = msg.id;
           scheduleUIUpdate();
           break;
 
         case "tab_closed":
+          closeAllCtxMenus();
           state.tabs = state.tabs.filter((t) => t.id !== msg.id);
+          tabGroupById.delete(msg.id);
           scheduleUIUpdate();
           break;
 
@@ -3858,6 +4300,10 @@
   if (transPopover) new ResizeObserver(reportPopover).observe(transPopover);
   if (plugPopover) new ResizeObserver(reportPopover).observe(plugPopover);
   if (updateModal) new ResizeObserver(reportPopover).observe(updateModal);
+  if (ctxMenu) new ResizeObserver(reportPopover).observe(ctxMenu);
+  if (grpCtx) new ResizeObserver(reportPopover).observe(grpCtx);
+  if (pageCtx) new ResizeObserver(reportPopover).observe(pageCtx);
+  if (grpModal) new ResizeObserver(reportPopover).observe(grpModal);
   window.addEventListener("resize", () => {
     requestAnimationFrame(reportLayout);
     requestAnimationFrame(reportPopover);

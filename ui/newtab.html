@@ -53,7 +53,7 @@
     html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
     .ny-hat { opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
     html.winter-mode .ny-hat { opacity: 1; }
-    html.winter-mode .greeting-row { margin-top: -42px; }
+    html.winter-mode .greeting-row { margin-top: -12px; }
     .ny-snow-fg {
       position: fixed;
       inset: 0;
@@ -313,8 +313,8 @@
       font-size: 12.5px;
       font-weight: 500;
       letter-spacing: 0.04em;
-      opacity: 0.84;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+      opacity: 0.90;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65), 0 2px 12px rgba(0, 0, 0, 0.45);
     }
 
     .greeting-dot {
@@ -3678,10 +3678,10 @@
       const autoMap = {
         obsidian: "ribbons",
         titanium: "ribbons",
-        eclipse: "parallax",
+        eclipse: "eclipse",
         kyoto: "water",
-        glacial: "aurora",
-        monolith: "water",
+        glacial: "snow",
+        monolith: "coast",
         nebula: "ribbons",
         matcha: "wind"
       };
@@ -3696,9 +3696,9 @@
       heat: 4,
       cyber: 5,
       snow: 6,
-      parallax: 7,
+      eclipse: 7,
       ribbons: 8,
-      newyear: 9
+      coast: 10
     };
 
     const liveCanvas = document.getElementById("live-bg-canvas");
@@ -3806,104 +3806,113 @@
         void main() {
           vec2 uv = v_uv;
           float t = u_time;
-          float pw = u_power;
-          vec3 orig = texture2D(u_tex, safeUv(uv)).rgb;
+          float pw = clamp(u_power, 0.2, 1.5);
+          vec2 baseUv = safeUv(uv);
+          vec3 orig = texture2D(u_tex, baseUv).rgb;
           float luma = dot(orig, vec3(0.299, 0.587, 0.114));
-          float mxC = max(orig.r, max(orig.g, orig.b));
-          float mnC = min(orig.r, min(orig.g, orig.b));
-          float sat = (mxC - mnC) / max(0.001, mxC);
-          vec2 par = (u_mouse - 0.5) * 0.008 * pw * (0.3 + 0.7 * uv.y);
-
           vec3 col = orig;
 
           if (u_mode == 1) {
-            // Pure wind through trees/foliage (no fog overlay)
-            float foliage = clamp((orig.g - max(orig.r, orig.b) * 0.72) * 4.0, 0.0, 1.0);
-            float blossom = clamp((orig.r - orig.b * 0.78) * 2.6 * smoothstep(0.32, 0.85, orig.r), 0.0, 1.0);
-            float treeMask = max(foliage, blossom) * smoothstep(0.06, 0.92, uv.y);
-            float gust = fbm(vec2(uv.x * 4.5 - t * 0.48, uv.y * 3.0 + t * 0.18)) - 0.48;
-            float micro = sin(uv.y * 28.0 + uv.x * 11.0 - t * 2.4) * 0.0028;
-            vec2 disp = vec2(gust * 0.017 + micro, gust * 0.0045) * treeMask * pw + par;
-            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-          } else if (u_mode == 2) {
-            // Pure flowing Aurora Borealis ribbons in sky (no valley fog overlay)
-            float skyMask = 1.0 - smoothstep(0.50, 0.78, uv.y);
-            float auroraBright = smoothstep(0.22, 0.72, luma) * skyMask;
-            float wave1 = sin(uv.x * 4.6 - t * 0.62 + fbm(vec2(uv.x * 2.3 + t * 0.10, uv.y * 2.1)) * 4.2);
-            float wave2 = cos(uv.y * 7.8 + t * 0.42 + uv.x * 2.6);
-            vec2 disp = vec2(wave1 * 0.016, wave2 * 0.012) * (0.22 + 0.95 * auroraBright) * pw + par * (1.0 - 0.45 * skyMask);
-            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-            float shimmer = fbm(vec2(uv.x * 3.8 - t * 0.22, uv.y * 5.0 + t * 0.10));
-            float curGlow = smoothstep(0.42, 0.86, shimmer) * auroraBright;
-            col += col * (curGlow * 0.44 * pw);
+            // Moss Shadow: ONLY green foliage, ferns, grass & pine needles sway cleanly; concrete stays 100% locked
+            float greenDom = orig.g - max(orig.r, orig.b);
+            float veg = smoothstep(0.015, 0.065, greenDom) * smoothstep(0.04, 0.48, orig.g);
+            // Protect dark architectural glass & straight grey walls strictly
+            float notWall = smoothstep(0.025, 0.09, greenDom + max(0.0, orig.g - orig.b - 0.04) * 0.45);
+            float mask = clamp(veg * notWall, 0.0, 1.0);
+            // Subtle high-frequency breeze sway (micro pixels — crisp leaves, zero jelly warping!)
+            float swaySlow = sin(uv.x * 9.0 + uv.y * 5.0 - t * 1.15);
+            float swayFast = sin(uv.y * 36.0 + uv.x * 19.0 - t * 2.45) * 0.45;
+            float gust = (fbm(vec2(uv.x * 3.8 - t * 0.32, uv.y * 2.6 + t * 0.1)) - 0.48);
+            vec2 disp = vec2((swaySlow * 0.0016 + swayFast * 0.0009 + gust * 0.0024), swayFast * 0.0005) * mask * pw;
+            vec3 moved = texture2D(u_tex, safeUv(uv + disp)).rgb;
+            // Only blend where destination sample is also foliage so walls never bleed into leaves
+            float mDest = smoothstep(0.012, 0.055, moved.g - max(moved.r, moved.b));
+            col = mix(orig, moved, mask * mDest);
+            // Delicate overcast mist drifting across the upper pine forest (strictly subtle)
+            float mistBand = (1.0 - smoothstep(0.28, 0.62, uv.y)) * smoothstep(0.18, 0.55, luma);
+            float mist = fbm(vec2(uv.x * 2.4 - t * 0.045, uv.y * 3.6)) * fbm(vec2(uv.x * 4.1 - t * 0.072, uv.y * 2.2));
+            col += vec3(0.76, 0.84, 0.80) * smoothstep(0.20, 0.62, mist) * mistBand * 0.09 * pw;
+            // Crisp diagonal fine forest rain
+            float rx = uv.x * 115.0 + uv.y * 14.0;
+            float ri = floor(rx);
+            float rOff = hash(vec2(ri, 3.7));
+            float rLen = fract(uv.y * 5.2 - t * (1.8 + rOff * 0.9) + rOff * 7.0);
+            float rDrop = smoothstep(0.92, 0.995, rLen) * smoothstep(0.45, 0.0, abs(fract(rx) - 0.5)) * step(0.68, hash(vec2(ri, 9.1)));
+            col += vec3(0.82, 0.90, 0.88) * rDrop * 0.14 * pw;
           } else if (u_mode == 3) {
-            // Flowing sky clouds + water ripple reflections
-            float waterMask = smoothstep(0.50, 0.64, uv.y);
-            float skyMask = 1.0 - waterMask;
-            float ripple = sin(uv.y * 52.0 - t * 2.6 + fbm(vec2(uv.x * 6.0, uv.y * 12.0 - t * 0.6)) * 5.0);
-            float cloudDrift = (fbm(vec2(uv.x * 2.8 - t * 0.055, uv.y * 3.2)) - 0.48) * 0.012;
-            vec2 disp = vec2(ripple * 0.008 * waterMask + cloudDrift * skyMask, ripple * 0.0022 * waterMask) * pw + par;
-            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-            float glints = smoothstep(0.68, 0.95, luma) * waterMask * smoothstep(0.4, 0.9, ripple);
-            col += vec3(0.18, 0.14, 0.10) * glints * pw;
-          } else if (u_mode == 4) {
-            // Rising heat haze shimmer + warm glow pulse
-            float heatWave = sin(uv.y * 34.0 + t * 3.2 + uv.x * 10.0) * 0.004;
-            float smoke = fbm(vec2(uv.x * 3.5 + sin(t * 0.2) * 0.3, uv.y * 4.0 + t * 0.22));
-            vec2 disp = vec2(heatWave + (smoke - 0.5) * 0.010, -smoke * 0.006) * pw * smoothstep(0.15, 0.95, uv.y) + par;
-            col = texture2D(u_tex, safeUv(uv + disp)).rgb;
-            float glowHot = smoothstep(0.45, 0.9, orig.r) * (0.5 + 0.5 * sin(t * 2.4 + smoke * 6.0));
-            col += vec3(0.20, 0.07, 0.02) * glowHot * 0.35 * pw;
-          } else if (u_mode == 5) {
-            // Cyberpunk neon pulse + vertical rain refraction streaks
-            float streak = fbm(vec2(uv.x * 48.0, uv.y * 4.5 - t * 2.6));
-            float rainDrop = smoothstep(0.70, 0.94, streak);
-            vec2 disp = vec2((streak - 0.5) * 0.004, rainDrop * 0.014) * pw + par;
-            vec3 rCol = texture2D(u_tex, safeUv(uv + disp + vec2(0.0018 * pw, 0.0))).rgb;
-            vec3 bCol = texture2D(u_tex, safeUv(uv + disp - vec2(0.0018 * pw, 0.0))).rgb;
-            col = vec3(rCol.r, texture2D(u_tex, safeUv(uv + disp)).g, bCol.b);
-            float neon = smoothstep(0.32, 0.78, sat) * smoothstep(0.36, 0.82, luma);
-            float pulse = 0.85 + 0.25 * sin(t * 3.1 + uv.x * 5.0);
-            col += col * (neon * (pulse - 0.8) * 0.55 * pw);
+            // Kyoto Rain: bamboo sway + warm lantern flicker + stone puddle rain ripples + fine falling rain
+            float greenDom = orig.g - max(orig.r, orig.b);
+            float bambooMask = smoothstep(0.012, 0.06, greenDom) * smoothstep(0.50, 0.92, uv.x);
+            float bSway = sin(uv.y * 22.0 - t * 1.9 + uv.x * 8.0) * 0.0019 * bambooMask * pw;
+            vec3 bCol = texture2D(u_tex, safeUv(uv + vec2(bSway, 0.0))).rgb;
+            col = mix(orig, bCol, bambooMask * smoothstep(0.01, 0.05, bCol.g - max(bCol.r, bCol.b)));
+            // Subtle warm lantern breath flicker (masked strictly to amber lantern & reflection)
+            float lantern = smoothstep(0.18, 0.45, orig.r - orig.b) * smoothstep(0.32, 0.85, orig.r);
+            float flick = 0.05 * sin(t * 4.3) + 0.03 * sin(t * 9.7 + 1.3);
+            col += vec3(1.0, 0.72, 0.36) * lantern * flick * pw;
+            // Concentric puddle ripples strictly on wet dark stone courtyard
+            float floorMask = smoothstep(0.54, 0.70, uv.y) * (1.0 - smoothstep(0.52, 0.85, luma));
+            float ripSum = 0.0;
+            for (int i = 0; i < 4; i++) {
+              float fi = float(i);
+              float cycle = fract(t * (0.42 + fi * 0.09) + fi * 0.37);
+              vec2 c = vec2(0.42 + 0.38 * hash(vec2(fi, floor(t * 0.42 + fi * 0.37))), 0.62 + 0.30 * hash(vec2(fi + 5.1, floor(t * 0.42 + fi * 0.37))));
+              float d = length((uv - c) * vec2(1.0, 2.3));
+              float ring = smoothstep(0.018, 0.0, abs(d - cycle * 0.085)) * (1.0 - cycle);
+              ripSum += ring;
+            }
+            col += vec3(0.68, 0.72, 0.78) * ripSum * floorMask * 0.16 * pw;
+            // Crisp falling night rain streaks
+            float kx = uv.x * 130.0 + uv.y * 10.0;
+            float ki = floor(kx);
+            float ko = hash(vec2(ki, 1.9));
+            float ky = fract(uv.y * 4.8 - t * (2.2 + ko * 1.1) + ko * 11.0);
+            float rain = smoothstep(0.91, 0.996, ky) * smoothstep(0.42, 0.0, abs(fract(kx) - 0.5)) * step(0.60, hash(vec2(ki, 7.3)));
+            col += vec3(0.84, 0.86, 0.92) * rain * 0.19 * pw;
           } else if (u_mode == 6) {
-            // Crisp icy breeze + layered snowfall (no foggy overlay)
-            float breeze = (fbm(vec2(uv.x * 3.4 - t * 0.22, uv.y * 4.0)) - 0.48) * 0.006 * pw;
-            col = texture2D(u_tex, safeUv(uv + vec2(breeze, breeze * 0.25) + par)).rgb;
-            float f1 = smoothstep(0.86, 0.98, noise(vec2(uv.x * 36.0 - t * 2.0 + sin(uv.y * 8.0 + t), uv.y * 24.0 - t * 3.5)));
-            float f2 = smoothstep(0.88, 0.99, noise(vec2(uv.x * 62.0 - t * 1.2, uv.y * 44.0 - t * 2.2)));
-            col += vec3(0.88, 0.94, 1.0) * (f1 * 0.52 + f2 * 0.36) * pw;
+            // Glacial Abyss: locked razor-sharp ice cracks + moonlit crystalline ridge shimmer + faint frost drift
+            float ridge = smoothstep(0.26, 0.68, luma);
+            float glint = sin(uv.x * 26.0 + uv.y * 18.0 - t * 1.1) * cos(uv.x * 17.0 - uv.y * 23.0 + t * 0.85);
+            col += vec3(0.46, 0.76, 1.0) * smoothstep(0.76, 0.99, glint) * ridge * 0.11 * pw;
+            float wisp = fbm(vec2(uv.x * 2.8 - t * 0.055, uv.y * 3.1 + t * 0.025));
+            float darkMask = 1.0 - smoothstep(0.18, 0.45, luma);
+            col += vec3(0.42, 0.70, 0.92) * smoothstep(0.42, 0.82, wisp) * darkMask * 0.09 * pw;
+          } else if (u_mode == 7) {
+            // Solar Eclipse: razor-sharp locked moon disc + rotating delicate golden plasma corona + subtle starfield
+            vec2 ec = vec2(0.355, 0.515);
+            vec2 dv = (uv - ec) * vec2(u_res.x / max(1.0, u_res.y), 1.0);
+            float dist = length(dv);
+            float ang = atan(dv.y, dv.x);
+            float coronaMask = smoothstep(0.185, 0.215, dist) * (1.0 - smoothstep(0.24, 0.42, dist));
+            float plasma = fbm(vec2(ang * 4.5 + t * 0.18, dist * 16.0 - t * 0.24));
+            float rimPulse = 0.78 + 0.22 * sin(ang * 3.0 - t * 0.55);
+            col += vec3(1.0, 0.80, 0.46) * coronaMask * (plasma * 0.52 + 0.12) * rimPulse * 0.28 * pw;
+            // Subtle calm star twinkle strictly in deep outer space
+            float space = smoothstep(0.36, 0.55, dist) * (1.0 - smoothstep(0.05, 0.16, luma));
+            vec2 sc = floor(uv * vec2(160.0, 90.0));
+            float stSeed = hash(sc);
+            float st = step(0.9965, stSeed) * (0.4 + 0.6 * sin(t * (1.8 + stSeed * 2.2) + stSeed * 40.0));
+            col += vec3(0.92, 0.94, 1.0) * st * space * 0.48 * pw;
           } else if (u_mode == 8) {
-            // Smooth continuous orbital ribbon flow (dual-phase advection, zero warping)
-            vec2 cVec = uv - vec2(0.50, 0.58);
-            float dist = max(0.06, length(cVec));
-            vec2 tanDir = vec2(-cVec.y, cVec.x) / dist;
-            float ph1 = fract(t * 0.08);
-            float ph2 = fract(ph1 + 0.5);
-            float blend = abs(ph1 * 2.0 - 1.0);
-            float amp = 0.026 * pw;
-            vec3 s1 = texture2D(u_tex, safeUv(uv - tanDir * ((ph1 - 0.5) * amp) + par)).rgb;
-            vec3 s2 = texture2D(u_tex, safeUv(uv - tanDir * ((ph2 - 0.5) * amp) + par)).rgb;
-            col = mix(s1, s2, blend);
-            float curLuma = dot(col, vec3(0.299, 0.587, 0.114));
-            float ribbonGlow = smoothstep(0.08, 0.42, curLuma);
-            float ang = atan(cVec.y, cVec.x);
-            float sheen = 0.5 + 0.5 * cos(ang * 2.0 - t * 1.15);
-            col += col * (pow(sheen, 3.0) * ribbonGlow * 0.34 * pw);
-          } else if (u_mode == 9) {
-            // Snowy night cabin in forest: gentle spruce wind + warm cottage window & sky stars shimmer
-            float foliage = smoothstep(0.08, 0.85, uv.y) * smoothstep(0.10, 0.65, orig.g + orig.r * 0.3);
-            float breeze = (fbm(vec2(uv.x * 4.2 - t * 0.36, uv.y * 3.0)) - 0.5) * 0.006 * foliage * pw;
-            col = texture2D(u_tex, safeUv(uv + vec2(breeze, 0.0) + par)).rgb;
-            float cabinWarm = smoothstep(0.42, 0.92, orig.r) * smoothstep(0.45, 0.95, uv.y);
-            float skyStars = smoothstep(0.32, 0.82, luma) * (1.0 - smoothstep(0.16, 0.36, uv.y));
-            float tw = 0.5 + 0.5 * sin(t * 2.8 + hash(floor(uv * 28.0)) * 22.0);
-            col += vec3(1.0, 0.82, 0.44) * (cabinWarm * (0.65 + 0.35 * sin(t * 2.2)) * 0.32 * pw);
-            col += vec3(0.85, 0.92, 1.0) * (skyStars * tw * 0.42 * pw);
-          } else {
-            // Fallback parallax
-            float breathe = 1.0 - 0.014 * (0.5 + 0.5 * sin(t * 0.45)) * pw;
-            vec2 pUv = (uv - 0.5) * breathe + 0.5 + par * 1.4;
-            col = texture2D(u_tex, safeUv(pUv)).rgb;
+            // Obsidian / Titanium / Deep Violet: ZERO double-exposure smear; razor-sharp image + silky specular sweep along ridges
+            float ridge = smoothstep(0.06, 0.48, luma);
+            float bandPos = fract(t * 0.11) * 2.4 - 0.7;
+            float dDiag = (uv.x * 0.78 + uv.y * 0.36) - bandPos;
+            float sheen = exp(-dDiag * dDiag * 26.0);
+            float shimmer = 0.5 + 0.5 * sin(uv.x * 6.0 - t * 0.7 + uv.y * 4.0);
+            col += col * (ridge * (sheen * 0.48 + shimmer * 0.08) * pw);
+            col += vec3(0.82, 0.88, 1.0) * (ridge * sheen * 0.055 * pw);
+          } else if (u_mode == 10) {
+            // Basalt Coast: volcanic sea stacks locked 100% solid; silky water glide + gentle sea mist
+            float isRock = smoothstep(0.24, 0.10, luma) * (1.0 - smoothstep(0.70, 0.77, uv.y));
+            float waterMask = smoothstep(0.505, 0.56, uv.y) * (1.0 - isRock);
+            float wWave = (fbm(vec2(uv.x * 9.0 - t * 0.28, uv.y * 28.0 + t * 0.08)) - 0.5) * 0.0028 * waterMask * pw;
+            vec3 wCol = texture2D(u_tex, safeUv(uv + vec2(wWave, 0.0))).rgb;
+            col = mix(orig, wCol, waterMask * (1.0 - smoothstep(0.22, 0.09, dot(wCol, vec3(0.3, 0.59, 0.11)))));
+            // Soft coastal mist gliding right behind the stacks
+            float mistBand = smoothstep(0.36, 0.52, uv.y) * (1.0 - smoothstep(0.64, 0.78, uv.y)) * (1.0 - isRock);
+            float mTex = fbm(vec2(uv.x * 2.5 - t * 0.04, uv.y * 4.2));
+            col += vec3(0.78, 0.84, 0.90) * smoothstep(0.32, 0.74, mTex) * mistBand * 0.10 * pw;
           }
 
           col *= u_bright;
@@ -3990,8 +3999,9 @@
 
     function sizeLiveCanvas() {
       if (!liveCanvas) return;
-      const w = Math.min(1280, Math.max(480, Math.round(window.innerWidth * 0.72)));
-      const h = Math.min(720, Math.max(270, Math.round(window.innerHeight * 0.72)));
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.min(2560, Math.max(640, Math.round(window.innerWidth * dpr)));
+      const h = Math.min(1440, Math.max(360, Math.round(window.innerHeight * dpr)));
       if (liveCanvas.width !== w || liveCanvas.height !== h) {
         liveCanvas.width = w;
         liveCanvas.height = h;

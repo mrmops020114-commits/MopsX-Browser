@@ -155,6 +155,7 @@ struct Tab {
     EventRegistrationToken history_tok{};
     EventRegistrationToken web_res_tok{};
     EventRegistrationToken new_win_tok{};
+    EventRegistrationToken ctx_menu_tok{};
     EventRegistrationToken favicon_tok{};
     EventRegistrationToken audio_tok{};
     EventRegistrationToken download_tok{};
@@ -3518,6 +3519,66 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         t->webview->add_NewWindowRequested(newwin_cb, &t->new_win_tok);
         newwin_cb->Release();
 
+        // Custom frosted context menu for web pages (keeps New Tab local menu untouched).
+        ComPtr<ICoreWebView2_11> wv11;
+        if (SUCCEEDED(t->webview->QueryInterface(IID_ICoreWebView2_11, reinterpret_cast<void**>(wv11.put()))) && wv11) {
+            int ctx_tab_id = t->id;
+            auto* ctx_cb = MakeCallback<ICoreWebView2ContextMenuRequestedEventHandler, ICoreWebView2*, ICoreWebView2ContextMenuRequestedEventArgs*>(
+                IID_ICoreWebView2ContextMenuRequestedEventHandler,
+                [this, ctx_tab_id](ICoreWebView2*, ICoreWebView2ContextMenuRequestedEventArgs* args) -> HRESULT {
+                    Tab* cur = FindTab(ctx_tab_id);
+                    if (!cur || !args) return S_OK;
+                    if (cur->url.starts_with(L"https://aether.local/")) return S_OK;
+                    ComPtr<ICoreWebView2ContextMenuTarget> target;
+                    if (FAILED(args->get_ContextMenuTarget(target.put())) || !target) return S_OK;
+                    POINT pt{};
+                    args->get_Location(&pt);
+                    COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND kind = COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_PAGE;
+                    target->get_Kind(&kind);
+                    BOOL editable = FALSE, has_link = FALSE, has_src = FALSE, has_sel = FALSE;
+                    target->get_IsEditable(&editable);
+                    target->get_HasLinkUri(&has_link);
+                    target->get_HasSourceUri(&has_src);
+                    target->get_HasSelection(&has_sel);
+                    std::wstring link_w, src_w, sel_w;
+                    LPWSTR tmp = nullptr;
+                    if (has_link && SUCCEEDED(target->get_LinkUri(&tmp)) && tmp) { link_w = tmp; CoTaskMemFree(tmp); tmp = nullptr; }
+                    if (has_src && SUCCEEDED(target->get_SourceUri(&tmp)) && tmp) { src_w = tmp; CoTaskMemFree(tmp); tmp = nullptr; }
+                    if (has_sel && SUCCEEDED(target->get_SelectionText(&tmp)) && tmp) { sel_w = tmp; CoTaskMemFree(tmp); tmp = nullptr; }
+                    if (sel_w.size() > 600) sel_w.resize(600);
+                    BOOL can_back = FALSE, can_fwd = FALSE;
+                    if (cur->webview) {
+                        cur->webview->get_CanGoBack(&can_back);
+                        cur->webview->get_CanGoForward(&can_fwd);
+                    }
+                    double s = GetDpiScale();
+                    if (s <= 0.01) s = 1.0;
+                    int cx = (content_rect_css.valid ? content_rect_css.x : 0) + static_cast<int>(std::lround(pt.x / s));
+                    int cy = (content_rect_css.valid ? content_rect_css.y : 0) + static_cast<int>(std::lround(pt.y / s));
+                    const char* kind_str = "page";
+                    if (kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_IMAGE) kind_str = "image";
+                    else if (kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_SELECTED_TEXT) kind_str = "text";
+                    else if (kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_AUDIO) kind_str = "audio";
+                    else if (kind == COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_VIDEO) kind_str = "video";
+
+                    args->put_Handled(TRUE);
+                    std::ostringstream ev;
+                    ev << "\"x\":" << cx << ",\"y\":" << cy
+                       << ",\"kind\":\"" << kind_str << "\""
+                       << ",\"editable\":" << (editable ? "true" : "false")
+                       << ",\"canBack\":" << (can_back ? "true" : "false")
+                       << ",\"canForward\":" << (can_fwd ? "true" : "false")
+                       << ",\"linkUrl\":\"" << JsonEscape(WideToUtf8(link_w)) << "\""
+                       << ",\"srcUrl\":\"" << JsonEscape(WideToUtf8(src_w)) << "\""
+                       << ",\"selection\":\"" << JsonEscape(WideToUtf8(sel_w)) << "\""
+                       << ",\"pageUrl\":\"" << JsonEscape(WideToUtf8(cur->url)) << "\"";
+                    EmitEvent("page_context_menu", ev.str());
+                    return S_OK;
+                });
+            wv11->add_ContextMenuRequested(ctx_cb, &t->ctx_menu_tok);
+            ctx_cb->Release();
+        }
+
         // Site permission guard (blocks silent clipboard/fonts/file access; prompts cleanly for HTTPS camera/mic/geo).
         auto* perm_cb = MakeCallback<ICoreWebView2PermissionRequestedEventHandler, ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs*>(IID_ICoreWebView2PermissionRequestedEventHandler, [this](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) -> HRESULT {
                 COREWEBVIEW2_PERMISSION_KIND kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
@@ -5123,6 +5184,79 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (action == "devtools_open") {
             if (auto* t = ActiveTab(); t && t->webview) t->webview->OpenDevToolsWindow();
+            return;
+        }
+        if (action == "page_ctx_cmd") {
+            std::string cmd = JsonGetString(json, "cmd");
+            std::string val = JsonGetString(json, "value");
+            auto send_ctrl_key = [this](WORD vk) {
+                if (auto* act = ActiveTab(); act && act->controller) {
+                    act->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+                }
+                INPUT in[4]{};
+                in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = VK_CONTROL;
+                in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = vk;
+                in[2].type = INPUT_KEYBOARD; in[2].ki.wVk = vk; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+                in[3].type = INPUT_KEYBOARD; in[3].ki.wVk = VK_CONTROL; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+                SendInput(4, in, sizeof(INPUT));
+            };
+            auto copy_utf8 = [this](const std::string& s) {
+                std::wstring w = Utf8ToWide(s);
+                if (!OpenClipboard(hwnd)) return;
+                EmptyClipboard();
+                size_t bytes = (w.size() + 1) * sizeof(wchar_t);
+                HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+                if (hMem) {
+                    void* dst = GlobalLock(hMem);
+                    if (dst) {
+                        memcpy(dst, w.c_str(), bytes);
+                        GlobalUnlock(hMem);
+                        SetClipboardData(CF_UNICODETEXT, hMem);
+                    } else {
+                        GlobalFree(hMem);
+                    }
+                }
+                CloseClipboard();
+            };
+            if (cmd == "back") {
+                if (auto* t = ActiveTab(); t && t->webview) t->webview->GoBack();
+            } else if (cmd == "forward") {
+                if (auto* t = ActiveTab(); t && t->webview) t->webview->GoForward();
+            } else if (cmd == "reload") {
+                if (auto* t = ActiveTab(); t && t->webview) t->webview->Reload();
+            } else if (cmd == "open_new_tab" && !val.empty()) {
+                CreateTab(Utf8ToWide(val), true);
+            } else if (cmd == "open_bg_tab" && !val.empty()) {
+                CreateTab(Utf8ToWide(val), false);
+            } else if (cmd == "search_text" && !val.empty()) {
+                CreateTab(ResolveInputToUrl(val), true);
+            } else if (cmd == "copy_text" && !val.empty()) {
+                copy_utf8(val);
+                EmitEvent("toast", "\"text\":\"Скопировано\"");
+            } else if (cmd == "copy") {
+                if (!val.empty()) { copy_utf8(val); EmitEvent("toast", "\"text\":\"Скопировано\""); }
+                else send_ctrl_key('C');
+            } else if (cmd == "cut") {
+                send_ctrl_key('X');
+            } else if (cmd == "paste") {
+                send_ctrl_key('V');
+            } else if (cmd == "select_all") {
+                send_ctrl_key('A');
+            } else if (cmd == "print") {
+                if (auto* t = ActiveTab(); t && t->webview) t->webview->ExecuteScript(L"window.print()", nullptr);
+            } else if (cmd == "save_page") {
+                send_ctrl_key('S');
+            } else if (cmd == "save_image" && !val.empty()) {
+                if (auto* t = ActiveTab(); t && t->webview) {
+                    std::wstring url_w = Utf8ToWide(val);
+                    std::string esc = SanitizeJsString(val);
+                    std::string js = "(() => { const a = document.createElement('a'); a.href = \"" + esc + "\"; a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); })()";
+                    t->webview->ExecuteScript(Utf8ToWide(js).c_str(), nullptr);
+                    (void)url_w;
+                }
+            } else if (cmd == "inspect") {
+                if (auto* t = ActiveTab(); t && t->webview) t->webview->OpenDevToolsWindow();
+            }
             return;
         }
         if (action == "win_drag") {
