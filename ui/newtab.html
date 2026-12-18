@@ -24,39 +24,30 @@
       overflow: hidden;
     }
 
-    html[data-theme="sunset"] {
-      --icon-a: #e8724a; --icon-b: #d95b6c; --icon-c: #e5a94c; --icon-core: #fde68a; --icon-glow: rgba(232, 114, 74, 0.56);
-    }
     :root,
     html[data-theme="obsidian"] {
       --icon-a: #5b8af0; --icon-b: #7484eb; --icon-c: #9e84e8; --icon-core: #a5f3fc; --icon-glow: rgba(91, 138, 240, 0.58);
     }
-    html[data-theme="nord"] {
-      --icon-a: #6eb5cc; --icon-b: #5a9ec9; --icon-c: #9aa7d4; --icon-core: #e0f2fe; --icon-glow: rgba(110, 181, 204, 0.56);
+    html[data-theme="titanium"] {
+      --icon-a: #9eb0c8; --icon-b: #cbd5e1; --icon-c: #67b4e8; --icon-core: #e0f2fe; --icon-glow: rgba(148, 176, 208, 0.52);
     }
-    html[data-theme="emerald"] {
-      --icon-a: #2ea87c; --icon-b: #28966e; --icon-c: #4aa3d4; --icon-core: #a7f3d0; --icon-glow: rgba(46, 168, 124, 0.56);
+    html[data-theme="eclipse"] {
+      --icon-a: #ecc57d; --icon-b: #e09f4c; --icon-c: #fde68a; --icon-core: #fffbeb; --icon-glow: rgba(236, 197, 125, 0.56);
     }
-    html[data-theme="snow"] {
-      --icon-a: #2563eb; --icon-b: #4f46e5; --icon-c: #0284c7; --icon-core: #6366f1; --icon-glow: rgba(37, 99, 235, 0.36);
+    html[data-theme="kyoto"] {
+      --icon-a: #e0ac73; --icon-b: #c78b56; --icon-c: #a8b3c2; --icon-core: #ffedd5; --icon-glow: rgba(224, 172, 115, 0.52);
     }
-    html[data-theme="cyberpunk"] {
-      --icon-a: #d9467e; --icon-b: #b34db8; --icon-c: #38a8c7; --icon-core: #67e8f9; --icon-glow: rgba(217, 70, 126, 0.58);
+    html[data-theme="glacial"] {
+      --icon-a: #38bdf8; --icon-b: #22a7d6; --icon-c: #7c8cf5; --icon-core: #e0f2fe; --icon-glow: rgba(56, 189, 248, 0.58);
     }
-    html[data-theme="sakura"] {
-      --icon-a: #db70a2; --icon-b: #c75f96; --icon-c: #9b82d4; --icon-core: #fbcfe8; --icon-glow: rgba(219, 112, 162, 0.56);
+    html[data-theme="monolith"] {
+      --icon-a: #8ba4be; --icon-b: #6f8da8; --icon-c: #cbd5e1; --icon-core: #f8fafc; --icon-glow: rgba(139, 164, 190, 0.50);
     }
-    html[data-theme="aurora"] {
-      --icon-a: #36b2a4; --icon-b: #2fa68a; --icon-c: #6f86d6; --icon-core: #99f6e4; --icon-glow: rgba(54, 178, 164, 0.58);
+    html[data-theme="nebula"] {
+      --icon-a: #9575f8; --icon-b: #7464ec; --icon-c: #c084fc; --icon-core: #ede9fe; --icon-glow: rgba(149, 117, 248, 0.60);
     }
-    html[data-theme="crimson"] {
-      --icon-a: #d64848; --icon-b: #c23b4f; --icon-c: #de8547; --icon-core: #fecaca; --icon-glow: rgba(214, 72, 72, 0.56);
-    }
-    html[data-theme="desert"] {
-      --icon-a: #d6942a; --icon-b: #c48021; --icon-c: #d66838; --icon-core: #fef08a; --icon-glow: rgba(214, 148, 42, 0.54);
-    }
-    html[data-theme="newyear"] {
-      --icon-a: #d99b26; --icon-b: #4aa3d4; --icon-c: #e5b94c; --icon-core: #fffbeb; --icon-glow: rgba(217, 155, 38, 0.56);
+    html[data-theme="matcha"] {
+      --icon-a: #72b091; --icon-b: #539375; --icon-c: #9cc2b0; --icon-core: #dcfce7; --icon-glow: rgba(114, 176, 145, 0.54);
     }
     html[data-mascot="plush"] .mascot-svg { display: none !important; }
     html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
@@ -2749,17 +2740,14 @@
     ];
 
     const THEME_WALLPAPERS = {
-      sunset: "wallpapers/sunset.jpg",
       obsidian: "wallpapers/obsidian.jpg",
-      nord: "wallpapers/nord.jpg",
-      emerald: "wallpapers/emerald.jpg",
-      snow: "wallpapers/snow.jpg",
-      cyberpunk: "wallpapers/cyberpunk.jpg",
-      sakura: "wallpapers/sakura.jpg",
-      aurora: "wallpapers/aurora.jpg",
-      crimson: "wallpapers/crimson.jpg",
-      desert: "wallpapers/desert.jpg",
-      newyear: "wallpapers/newyear.jpg"
+      titanium: "wallpapers/titanium.jpg",
+      eclipse: "wallpapers/eclipse.jpg",
+      kyoto: "wallpapers/kyoto.jpg",
+      glacial: "wallpapers/glacial.jpg",
+      monolith: "wallpapers/monolith.jpg",
+      nebula: "wallpapers/nebula.jpg",
+      matcha: "wallpapers/matcha.jpg"
     };
 
     const hhEl = document.getElementById("hh");
@@ -2988,14 +2976,14 @@
     });
 
     function applyTheme(theme, clearCustomBg = false) {
-      const t = "obsidian";
+      const t = THEME_WALLPAPERS[theme] ? theme : "obsidian";
       if (clearCustomBg) {
         try { localStorage.removeItem("mopsx_custom_bg_v1"); } catch {}
       }
       document.documentElement.setAttribute("data-theme", t);
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
-      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS.obsidian}")`;
+      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[t] || THEME_WALLPAPERS.obsidian}")`;
       try { localStorage.setItem("mopsx_theme_cache", t); } catch {}
       if (typeof liveCanvas !== "undefined" && typeof syncLiveWallpaper === "function") syncLiveWallpaper();
       if (typeof syncNyFgSnow === "function") syncNyFgSnow();
@@ -3151,7 +3139,8 @@
 
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
-      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS.obsidian}")`;
+      const curTh = document.documentElement.getAttribute("data-theme") || "obsidian";
+      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.obsidian}")`;
 
       const rootSt = document.documentElement.style;
       if (ntLayout.iconGradMode === "custom" && ntLayout.iconColorA && ntLayout.iconColorC) {
@@ -3685,21 +3674,18 @@
       let hasCustom = false;
       try { hasCustom = !!localStorage.getItem("mopsx_custom_bg_v1"); } catch {}
       if (hasCustom) return "wind";
-      const th = document.documentElement.getAttribute("data-theme") || "sunset";
+      const th = document.documentElement.getAttribute("data-theme") || "obsidian";
       const autoMap = {
-        sunset: "water",
         obsidian: "ribbons",
-        nord: "snow",
-        emerald: "wind",
-        snow: "snow",
-        cyberpunk: "cyber",
-        sakura: "wind",
-        aurora: "aurora",
-        crimson: "heat",
-        desert: "heat",
-        newyear: "newyear"
+        titanium: "ribbons",
+        eclipse: "parallax",
+        kyoto: "water",
+        glacial: "aurora",
+        monolith: "water",
+        nebula: "ribbons",
+        matcha: "wind"
       };
-      return autoMap[th] || "wind";
+      return autoMap[th] || "ribbons";
     }
 
     const MODE_IDS = {
@@ -3972,8 +3958,8 @@
     function ensureLiveTexture() {
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
-      const curTh = document.documentElement.getAttribute("data-theme") || "sunset";
-      const wantUrl = customBg || THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.sunset;
+      const curTh = document.documentElement.getAttribute("data-theme") || "obsidian";
+      const wantUrl = customBg || THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.obsidian;
       if (wantUrl === liveTexUrl && liveTexReady && liveGl && !(liveGl.isContextLost && liveGl.isContextLost())) return;
       liveTexUrl = wantUrl;
       liveTexReady = false;
@@ -4248,7 +4234,7 @@
         } else if (m.type === "setting_sync" && m.key === "searchEngine" && m.value) {
           setNtEngineUi(m.value);
         } else if (m.type === "theme_changed" && m.theme) {
-          applyTheme("obsidian", !!m.clearCustomBg);
+          applyTheme(m.theme, !!m.clearCustomBg);
         } else if (m.type === "winter_mode_changed") {
           ntLayout.winterMode = !!m.enabled;
           saveLayout(false);

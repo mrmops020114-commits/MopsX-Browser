@@ -2771,9 +2771,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     void LoadSessionAndSettingsSync() {
         // First read state.json as fallback for user preferences (theme, searchEngine, autoSleep, prewarm).
+        auto norm_theme = [](const std::string& th) -> std::string {
+            static const char* kValid[] = { "obsidian", "titanium", "eclipse", "kyoto", "glacial", "monolith", "nebula", "matcha" };
+            for (const char* v : kValid) if (th == v) return th;
+            return "obsidian";
+        };
         std::string st = LoadStateFile();
         if (st != "{}") {
-            current_theme = "obsidian";
+            std::string th = JsonGetString(st, "theme");
+            if (!th.empty()) current_theme = norm_theme(th);
             winter_mode = JsonGetBool(st, "winterMode", winter_mode);
             std::string eng = JsonGetString(st, "searchEngine");
             if (!eng.empty()) search_engine = eng;
@@ -2789,7 +2795,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         if (s.empty()) return;
 
-        current_theme = "obsidian";
+        std::string th = JsonGetString(s, "theme");
+        if (!th.empty()) current_theme = norm_theme(th);
         winter_mode = JsonGetBool(s, "winterMode", winter_mode);
         std::string lng = JsonGetString(s, "uiLang");
         if (!lng.empty()) ui_lang = lng;
@@ -3628,12 +3635,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "settings_update") {
                         std::string k = JsonGetString(j, "key");
                         if (k == "theme") {
-                            current_theme = "obsidian";
-                            SaveSessionAndSettingsSync();
-                            RefreshPluginsOnAllTabs();
-                            std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}";
-                            PostToChrome(ev);
-                            BroadcastToLocalPages(ev);
+                            std::string v = JsonGetString(j, "value");
+                            if (!v.empty()) {
+                                current_theme = (v == "newyear" ? "obsidian" : v);
+                                SaveSessionAndSettingsSync();
+                                RefreshPluginsOnAllTabs();
+                                std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}";
+                                PostToChrome(ev);
+                                BroadcastToLocalPages(ev);
+                            }
                         } else if (k == "winterMode") {
                             winter_mode = JsonGetBool(j, "value", false);
                             SaveSessionAndSettingsSync();
@@ -3768,12 +3778,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "media_cmd") {
                         HandleMediaCmd(id, j);
                     } else if (action == "set_theme_from_page") {
-                        current_theme = "obsidian";
-                        SaveSessionAndSettingsSync();
-                        RefreshPluginsOnAllTabs();
-                        std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}";
-                        PostToChrome(ev);
-                        BroadcastToLocalPages(ev);
+                        std::string th = JsonGetString(j, "theme");
+                        if (!th.empty()) {
+                            current_theme = (th == "newyear" ? "obsidian" : th);
+                            SaveSessionAndSettingsSync();
+                            RefreshPluginsOnAllTabs();
+                            std::string ev = "{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}";
+                            PostToChrome(ev);
+                            BroadcastToLocalPages(ev);
+                        }
                     }
                 }
                 return S_OK;
@@ -4929,10 +4942,13 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "set_theme") {
-            current_theme = "obsidian";
-            SaveSessionAndSettingsSync();
-            RefreshPluginsOnAllTabs();
-            BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"obsidian\",\"clearCustomBg\":true}");
+            std::string th = JsonGetString(json, "theme");
+            if (!th.empty()) {
+                current_theme = (th == "newyear" ? "obsidian" : th);
+                SaveSessionAndSettingsSync();
+                RefreshPluginsOnAllTabs();
+                BroadcastToLocalPages("{\"type\":\"theme_changed\",\"theme\":\"" + JsonEscape(current_theme) + "\",\"clearCustomBg\":true}");
+            }
             return;
         }
         if (action == "set_winter_mode") {

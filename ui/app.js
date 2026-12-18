@@ -268,9 +268,9 @@
     if (typeof syncGlobalSnow === "function") syncGlobalSnow();
   }
 
-  const VALID_THEMES = new Set(["obsidian"]);
+  const VALID_THEMES = new Set(["obsidian", "titanium", "eclipse", "kyoto", "glacial", "monolith", "nebula", "matcha"]);
   function applyTheme(theme, silent = false, clearCustomBg = false) {
-    const valid = "obsidian";
+    const valid = VALID_THEMES.has(theme) ? theme : "obsidian";
     if (clearCustomBg) {
       try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
     }
@@ -1470,7 +1470,14 @@
       };
 
       const themes = [
-        { id: "obsidian", name: "Obsidian Dark", img: "wallpapers/obsidian.jpg" }
+        { id: "obsidian", name: "Obsidian Dark", img: "wallpapers/obsidian.jpg" },
+        { id: "titanium", name: "Titanium Silk", img: "wallpapers/titanium.jpg" },
+        { id: "eclipse", name: "Solar Eclipse", img: "wallpapers/eclipse.jpg" },
+        { id: "kyoto", name: "Kyoto Rain", img: "wallpapers/kyoto.jpg" },
+        { id: "glacial", name: "Glacial Abyss", img: "wallpapers/glacial.jpg" },
+        { id: "monolith", name: "Basalt Coast", img: "wallpapers/monolith.jpg" },
+        { id: "nebula", name: "Deep Violet", img: "wallpapers/nebula.jpg" },
+        { id: "matcha", name: "Moss Shadow", img: "wallpapers/matcha.jpg" }
       ];
 
       if (window._mopsLastQuickView !== state.quickView) {
@@ -1731,7 +1738,7 @@
         panelTitle.textContent = "Оформление";
         const themeCard = document.createElement("div");
         themeCard.className = "setting-card";
-        themeCard.innerHTML = `<div class="setting-label">Тема Obsidian Dark и свои обои</div><div class="theme-grid"></div>`;
+        themeCard.innerHTML = `<div class="setting-label">Темы и свои обои</div><div class="theme-grid"></div>`;
         const grid = themeCard.querySelector(".theme-grid");
         let hasCustomBg = false;
         try { hasCustomBg = !!localStorage.getItem(CUSTOM_BG_KEY); } catch {}
@@ -3792,12 +3799,19 @@
           if (msg.text) showToast(msg.text);
           break;
 
-        case "theme_changed":
-          applyTheme("obsidian", true, !!msg.clearCustomBg);
+        case "theme_changed": {
+          const thLabels = {
+            obsidian: "Obsidian Dark", titanium: "Titanium Silk", eclipse: "Solar Eclipse",
+            kyoto: "Kyoto Rain", glacial: "Glacial Abyss", monolith: "Basalt Coast",
+            nebula: "Deep Violet", matcha: "Moss Shadow"
+          };
+          const nextTh = msg.theme || "obsidian";
+          applyTheme(nextTh, true, !!msg.clearCustomBg);
           saveState();
           if (state.openPanel === "settings") renderPanel();
-          showToast("Тема: Obsidian Dark");
+          showToast(`Тема: ${thLabels[state.theme] || state.theme}`);
           break;
+        }
         case "winter_mode_changed": {
           const cur = loadQuickNt();
           cur.winterMode = !!msg.enabled;
