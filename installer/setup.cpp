@@ -309,7 +309,7 @@ static bool RunInstall(const std::wstring& target_dir, bool desktop_lnk, bool st
                                static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
             };
             put_sz(L"DisplayName", L"MopsX Browser");
-            put_sz(L"DisplayVersion", L"1.2.0");
+            put_sz(L"DisplayVersion", L"1.5.3");
             put_sz(L"Publisher", L"Hentai Studios");
             put_sz(L"InstallLocation", target_dir);
             put_sz(L"DisplayIcon", ico_path);

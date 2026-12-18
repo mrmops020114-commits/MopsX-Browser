@@ -2573,12 +2573,15 @@
       });
     });
 
-    function applyTheme(theme) {
+    function applyTheme(theme, clearCustomBg = false) {
       const t = THEME_WALLPAPERS[theme] ? theme : "sunset";
+      if (clearCustomBg) {
+        try { localStorage.removeItem("mopsx_custom_bg_v1"); } catch {}
+      }
       document.documentElement.setAttribute("data-theme", t);
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
-      bgPhoto.style.backgroundImage = customBg ? `url('${customBg}')` : `url('${THEME_WALLPAPERS[t]}')`;
+      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[t]}")`;
       try { localStorage.setItem("mopsx_theme_cache", t); } catch {}
       if (typeof liveCanvas !== "undefined" && typeof syncLiveWallpaper === "function") syncLiveWallpaper();
       if (typeof syncNyFgSnow === "function") syncNyFgSnow();
@@ -2734,7 +2737,7 @@
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       const curTh = document.documentElement.getAttribute("data-theme") || "sunset";
-      bgPhoto.style.backgroundImage = customBg ? `url('${customBg}')` : `url('${THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.sunset}')`;
+      bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.sunset}")`;
 
       const rootSt = document.documentElement.style;
       if (ntLayout.iconGradMode === "custom" && ntLayout.iconColorA && ntLayout.iconColorC) {
@@ -3109,7 +3112,32 @@
     }, { passive: true });
 
     function initLiveWebGL() {
-      if (!liveCanvas || liveGl) return !!liveGl;
+      if (!liveCanvas) return false;
+      if (liveGl) {
+        if (typeof liveGl.isContextLost === "function" && liveGl.isContextLost()) {
+          liveGl = null;
+          liveProg = null;
+          liveTex = null;
+          liveTexReady = false;
+        } else {
+          return true;
+        }
+      }
+      if (!liveCanvas._ctxBound) {
+        liveCanvas._ctxBound = true;
+        liveCanvas.addEventListener("webglcontextlost", (e) => {
+          e.preventDefault();
+          liveGl = null;
+          liveProg = null;
+          liveTex = null;
+          liveTexReady = false;
+          liveCanvas.style.opacity = "0";
+          bgPhoto.classList.toggle("is-drifting", liveActiveMode !== "off");
+        });
+        liveCanvas.addEventListener("webglcontextrestored", () => {
+          if (typeof syncLiveWallpaper === "function") syncLiveWallpaper();
+        });
+      }
       const gl = liveCanvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
       if (!gl) return false;
       const vsSrc = `
@@ -3322,17 +3350,30 @@
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       const curTh = document.documentElement.getAttribute("data-theme") || "sunset";
       const wantUrl = customBg || THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.sunset;
-      if (wantUrl === liveTexUrl && liveTexReady) return;
+      if (wantUrl === liveTexUrl && liveTexReady && liveGl && !(liveGl.isContextLost && liveGl.isContextLost())) return;
       liveTexUrl = wantUrl;
       liveTexReady = false;
+      if (liveCanvas) liveCanvas.style.opacity = "0";
       const img = new Image();
       img.onload = () => {
         if (!initLiveWebGL() || wantUrl !== liveTexUrl) return;
-        liveTexSize = [img.naturalWidth || 1920, img.naturalHeight || 1080];
-        liveGl.bindTexture(liveGl.TEXTURE_2D, liveTex);
-        liveGl.texImage2D(liveGl.TEXTURE_2D, 0, liveGl.RGBA, liveGl.RGBA, liveGl.UNSIGNED_BYTE, img);
-        liveTexReady = true;
-        if (liveCanvas && liveActiveMode !== "off") liveCanvas.style.opacity = "1";
+        try {
+          liveTexSize = [img.naturalWidth || 1920, img.naturalHeight || 1080];
+          liveGl.bindTexture(liveGl.TEXTURE_2D, liveTex);
+          liveGl.texImage2D(liveGl.TEXTURE_2D, 0, liveGl.RGBA, liveGl.RGBA, liveGl.UNSIGNED_BYTE, img);
+          liveTexReady = true;
+          if (liveCanvas && liveActiveMode !== "off") liveCanvas.style.opacity = "1";
+        } catch {
+          liveTexReady = false;
+          if (liveCanvas) liveCanvas.style.opacity = "0";
+          bgPhoto.classList.toggle("is-drifting", liveActiveMode !== "off");
+        }
+      };
+      img.onerror = () => {
+        if (wantUrl !== liveTexUrl) return;
+        liveTexReady = false;
+        if (liveCanvas) liveCanvas.style.opacity = "0";
+        bgPhoto.classList.toggle("is-drifting", liveActiveMode !== "off");
       };
       img.src = wantUrl;
     }
@@ -3360,6 +3401,12 @@
       liveSmoothMouse[1] += (liveMouse[1] - liveSmoothMouse[1]) * 0.08;
 
       if (!liveTexReady || !liveGl || !liveProg) return;
+      if (typeof liveGl.isContextLost === "function" && liveGl.isContextLost()) {
+        liveTexReady = false;
+        liveCanvas.style.opacity = "0";
+        bgPhoto.classList.toggle("is-drifting", liveActiveMode !== "off");
+        return;
+      }
       const modeInt = MODE_IDS[liveActiveMode] || 1;
       const power = Math.max(0.3, Math.min(1.5, Number(ntLayout.livePower ?? 100) / 100));
       const lightPct = typeof ntLayout.bgLight === "number"
@@ -3551,12 +3598,22 @@
       const dy = (e.clientY / Math.max(1, window.innerHeight)) - 0.5;
       st.setProperty("--lg-angle", `${(134 + dx * 28 - dy * 18).toFixed(1)}deg`);
     }, { passive: true });
+    window.addEventListener("storage", (e) => {
+      if (e.key === "mopsx_theme_cache" && e.newValue) {
+        applyTheme(e.newValue, false);
+      } else if (e.key === "mopsx_custom_bg_v1") {
+        applyTheme(document.documentElement.getAttribute("data-theme") || "sunset", false);
+      } else if (e.key === "mopsx_newtab_layout_v1") {
+        ntLayout = loadLayout();
+        applyLayout();
+      }
+    });
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.addEventListener("message", (e) => {
         const m = e.data;
         if (!m) return;
         if (m.type === "stats") {
-          if (m.theme) applyTheme(m.theme);
+          if (m.theme) applyTheme(m.theme, false);
           if (m.searchEngine) setNtEngineUi(m.searchEngine);
           const bEl = document.getElementById("ws-blocked");
           const tEl = document.getElementById("ws-tabs");
@@ -3567,7 +3624,7 @@
         } else if (m.type === "setting_sync" && m.key === "searchEngine" && m.value) {
           setNtEngineUi(m.value);
         } else if (m.type === "theme_changed" && m.theme) {
-          applyTheme(m.theme);
+          applyTheme(m.theme, !!m.clearCustomBg);
         } else if (m.type === "nt_layout_changed") {
           ntLayout = loadLayout();
           applyLayout();

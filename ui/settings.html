@@ -2105,7 +2105,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.5.2</span>
+              <span class="badge" id="upd-cur-ver">v1.5.3</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -2291,14 +2291,22 @@
         toast._t = setTimeout(() => el.classList.remove("show"), 2000);
       }
 
-      function setThemeVisual(theme) {
-        if (!theme || !THEME_NAMES[theme]) return;
-        document.documentElement.setAttribute("data-theme", theme);
-        try { localStorage.setItem("mopsx_theme_cache", theme); } catch {}
-        $("theme-badge").textContent = THEME_NAMES[theme];
+      function setThemeVisual(theme, clearCustomBg = false) {
+        const valid = (theme && THEME_NAMES[theme]) ? theme : "sunset";
+        if (clearCustomBg) {
+          try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
+          if (typeof ntLayout === "object" && ntLayout) {
+            ntLayout.customAutoA = "";
+            ntLayout.customAutoC = "";
+          }
+        }
+        document.documentElement.setAttribute("data-theme", valid);
+        try { localStorage.setItem("mopsx_theme_cache", valid); } catch {}
+        $("theme-badge").textContent = THEME_NAMES[valid];
         document.querySelectorAll(".theme-card").forEach((c) => {
-          c.classList.toggle("active", c.dataset.theme === theme);
+          c.classList.toggle("active", c.dataset.theme === valid);
         });
+        if (typeof applySettingsVisuals === "function") applySettingsVisuals();
         if (typeof syncSettingsSnow === "function") syncSettingsSnow();
       }
 
@@ -3271,6 +3279,13 @@
           ntLayout = loadNtLayout();
           renderNtControls();
         }
+        if (e.key === "mopsx_theme_cache" && e.newValue) {
+          setThemeVisual(e.newValue, false);
+        }
+        if (e.key === CUSTOM_BG_KEY) {
+          applySettingsVisuals();
+          renderNtControls();
+        }
         if (e.key === "mopsx_ui_lang" && window.mopsI18n) {
           window.mopsI18n.applyDom(document.body);
           if ($("sel-ui-lang")) $("sel-ui-lang").value = window.mopsI18n.getLang();
@@ -3283,7 +3298,7 @@
           if (!msg || typeof msg !== "object") return;
           if (msg.type === "settings_state") applySettingsState(msg);
           if (msg.type === "default_browser_status") updateDefaultStatus(!!msg.isDefault);
-          if (msg.type === "theme_changed" && msg.theme) setThemeVisual(msg.theme);
+          if (msg.type === "theme_changed" && msg.theme) setThemeVisual(msg.theme, !!msg.clearCustomBg);
           if (msg.type === "lang_changed" && msg.lang && window.mopsI18n) {
             window.mopsI18n.setLang(msg.lang);
             window.mopsI18n.applyDom(document.body);
@@ -3325,10 +3340,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "1.5.2",
+          version: "1.5.3",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 1.5.2",
+          title: "Вышло обновление MopsX 1.5.3",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);

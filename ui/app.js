@@ -31,7 +31,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "1.5.2",
+    appVersion: "1.5.3",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -279,13 +279,18 @@
     document.documentElement.classList.toggle("quiet-ui", !!nt.quietUi);
   }
 
-  function applyTheme(theme, silent = false) {
-    state.theme = theme;
-    document.documentElement.setAttribute("data-theme", theme);
-    try { localStorage.setItem("mopsx_theme_cache", theme); } catch {}
+  const VALID_THEMES = new Set(["sunset", "obsidian", "nord", "emerald", "snow", "cyberpunk", "sakura", "aurora", "crimson", "desert", "newyear"]);
+  function applyTheme(theme, silent = false, clearCustomBg = false) {
+    const valid = VALID_THEMES.has(theme) ? theme : "sunset";
+    if (clearCustomBg) {
+      try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
+    }
+    state.theme = valid;
+    document.documentElement.setAttribute("data-theme", valid);
+    try { localStorage.setItem("mopsx_theme_cache", valid); } catch {}
     applyCustomVisuals();
     if (typeof syncGlobalSnow === "function") syncGlobalSnow();
-    if (!silent) send({ action: "set_theme", theme });
+    if (!silent) send({ action: "set_theme", theme: valid });
   }
 
   function applyLayoutMode() {
@@ -4270,7 +4275,7 @@
               aurora: "Aurora", crimson: "Crimson Noir", desert: "Golden Dunes",
               newyear: "Новогодняя"
             };
-            applyTheme(msg.theme, true);
+            applyTheme(msg.theme, true, !!msg.clearCustomBg);
             saveState();
             if (state.openPanel === "settings") renderPanel();
             showToast(`Тема: ${labels[msg.theme] || msg.theme}`);
@@ -4375,6 +4380,15 @@
     st.setProperty("--lg-angle", `${(134 + dx * 28 - dy * 18).toFixed(1)}deg`);
   }, { passive: true });
 
+  window.addEventListener("storage", (e) => {
+    if (e.key === "mopsx_theme_cache" && e.newValue) {
+      applyTheme(e.newValue, true, false);
+      if (state.openPanel === "settings") renderPanel();
+    } else if (e.key === CUSTOM_BG_KEY || e.key === NT_LAYOUT_KEY) {
+      applyCustomVisuals();
+      if (state.openPanel === "settings") renderPanel();
+    }
+  });
   // Global New Year snow across browser chrome
   var syncGlobalSnow = window.createMopsSnow
     ? window.createMopsSnow($("global-snow-canvas"), () => state.theme === "newyear", { count: 78 })
