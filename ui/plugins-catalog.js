@@ -74,17 +74,46 @@ const mountChess=()=>{
 if(document.getElementById('mopsx-chess-hud')){try{if(window.__mopsxChessEnsure)window.__mopsxChessEnsure();}catch(_){}return;}
 const root=document.documentElement||document.body;
 if(!root)return;
+const PGLYPH={P:'♙',N:'♘',B:'♗',R:'♖',Q:'♕',K:'♔',p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'};
 const hud=document.createElement('div');
 hud.id='mopsx-chess-hud';
-hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:248px;padding:11px 12px;border-radius:14px;background:rgba(13,17,28,0.88);backdrop-filter:blur(16px);border:1px solid rgba(99,102,241,0.45);color:#f1f5f9;font:500 12px system-ui,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,0.45);user-select:none;';
-hud.innerHTML='<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;cursor:move;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1)"><strong style="font-size:12.5px;letter-spacing:-0.01em">Chess Ассистент</strong><div style="display:flex;gap:5px"><button id="mx-ch-arrbtn" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.16);color:#7dd3fc;font:600 10.5px inherit;cursor:pointer">Стрелка</button><button id="mx-ch-min" style="padding:2px 7px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font:600 10.5px inherit;cursor:pointer">—</button></div></div><div id="mx-ch-body"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px"><button id="mx-ch-turn" style="padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font:600 11px inherit;cursor:pointer">Ход: Белые</button><span id="mx-ch-eval" style="padding:3px 8px;border-radius:8px;background:rgba(34,197,94,0.18);color:#86efac;font:700 11.5px monospace">+0.00</span></div><div id="mx-ch-status" style="font-size:11px;color:#94a3b8;margin-bottom:6px">Ожидание доски...</div><div id="mx-ch-moves" style="display:flex;flex-direction:column;gap:4px"></div></div>';
+hud.style.cssText='position:fixed;top:64px;right:18px;z-index:2147483644;width:256px;border-radius:8px;overflow:hidden;background:#1b1d22;border:1px solid #30343e;color:#f1f3f5;font:500 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.42);user-select:none;';
+hud.innerHTML='<div id="mx-ch-drag" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;cursor:move;border-bottom:1px solid #2b2f38;background:#202329">'
++'<div style="display:flex;align-items:center;gap:7px;min-width:0">'
++'<span id="mx-ch-dot" style="width:7px;height:7px;border-radius:50%;background:#6b7280;flex-shrink:0"></span>'
++'<strong style="font-size:12.5px;font-weight:600;color:#f3f4f6">Chess</strong>'
++'<span id="mx-ch-site" style="padding:1px 5px;border-radius:4px;background:#2a2e37;font-size:10px;font-weight:500;color:#9ca3af;display:none"></span>'
++'<span id="mx-ch-mini-eval" style="padding:1px 5px;border-radius:4px;background:#2a2e37;color:#e5e7eb;font:600 10.5px ui-monospace,Consolas,monospace;display:none">+0.00</span>'
++'</div>'
++'<div style="display:flex;gap:4px;flex-shrink:0">'
++'<button id="mx-ch-arrbtn" title="Показать / скрыть стрелку" style="width:22px;height:22px;display:grid;place-items:center;border-radius:4px;border:1px solid #3a404d;background:#2a2f3a;color:#93c5fd;font:600 12px inherit;cursor:pointer">↗</button>'
++'<button id="mx-ch-min" title="Свернуть / развернуть" style="width:22px;height:22px;display:grid;place-items:center;border-radius:4px;border:1px solid #343944;background:transparent;color:#9ca3af;font:600 12px inherit;cursor:pointer">—</button>'
++'</div></div>'
++'<div id="mx-ch-body" style="padding:9px 11px 10px;display:flex;flex-direction:column;gap:8px">'
++'<div style="display:flex;align-items:center;gap:8px">'
++'<div style="flex:1;height:6px;border-radius:3px;background:#2c313b;overflow:hidden">'
++'<div id="mx-ch-bar" style="height:100%;width:50%;background:#e5e7eb;transition:width 180ms ease"></div></div>'
++'<span id="mx-ch-eval" style="min-width:48px;text-align:right;padding:1px 6px;border-radius:4px;background:#262a33;border:1px solid #343944;color:#e5e7eb;font:600 11px ui-monospace,Consolas,monospace">+0.00</span>'
++'</div>'
++'<div id="mx-ch-moves" style="display:flex;flex-direction:column;gap:4px"></div>'
++'<div id="mx-ch-empty" style="padding:9px;border-radius:5px;background:#22252c;border:1px solid #2e323c;text-align:center;font-size:11px;color:#9ca3af;line-height:1.35">Откройте партию на chess.com или lichess.org</div>'
++'<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid #2b2f38">'
++'<button id="mx-ch-turn" style="padding:3px 8px;border-radius:4px;border:1px solid #343944;background:#262a33;color:#e5e7eb;font:500 10.8px inherit;cursor:pointer">Ход: Белые</button>'
++'<span id="mx-ch-status" style="font-size:10.5px;font-weight:500;color:#9ca3af">Ожидание</span>'
++'</div></div>';
 root.appendChild(hud);
 const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');
 ov.id='mopsx-chess-arrow-layer';
 ov.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;';
-ov.innerHTML='<defs><marker id="mx-arr-head" markerWidth="4.5" markerHeight="4.5" refX="2.8" refY="2.25" orient="auto"><polygon points="0 0.3, 4.2 2.25, 0 4.2" fill="#22d3ee"/></marker></defs><rect id="mx-sq-from" rx="4" fill="rgba(34,211,238,0.26)" stroke="rgba(34,211,238,0.75)" stroke-width="2" visibility="hidden"/><rect id="mx-sq-to" rx="4" fill="rgba(74,222,128,0.28)" stroke="rgba(74,222,128,0.85)" stroke-width="2" visibility="hidden"/><line id="mx-best-line" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" stroke-opacity="0.86" marker-end="url(#mx-arr-head)" visibility="hidden"/>';
+ov.innerHTML='<defs>'
++'<marker id="mx-arr-head" markerWidth="4" markerHeight="4" refX="2.6" refY="2" orient="auto"><polygon points="0 0.2, 3.8 2, 0 3.8" fill="#3b82f6"/></marker>'
++'<marker id="mx-arr-head-alt" markerWidth="4" markerHeight="4" refX="2.6" refY="2" orient="auto"><polygon points="0 0.2, 3.8 2, 0 3.8" fill="#10b981"/></marker>'
++'</defs>'
++'<rect id="mx-sq-from" rx="3" fill="rgba(59,130,246,0.18)" stroke="rgba(59,130,246,0.72)" stroke-width="1.5" visibility="hidden"/>'
++'<rect id="mx-sq-to" rx="3" fill="rgba(16,185,129,0.2)" stroke="rgba(16,185,129,0.75)" stroke-width="1.5" visibility="hidden"/>'
++'<line id="mx-best-line" stroke="#3b82f6" stroke-width="5.5" stroke-linecap="round" stroke-opacity="0.88" marker-end="url(#mx-arr-head)" visibility="hidden"/>';
 root.appendChild(ov);
-let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null,lastUrl=location.href,lastPieceCount=0,hadBoard=false;
+let showArrow=true,manualTurn='',lastKey='',collapsed=false,dragSt=null,curTopMoves=[],curInfo=null,selectedIdx=0,lastUrl=location.href,lastPieceCount=0,hadBoard=false;
 const ensureAttached=()=>{
   const host=document.documentElement||document.body;
   if(!host)return;
@@ -99,56 +128,104 @@ const onUp=()=>{dragSt=null;};
 dragBar.addEventListener('mousedown',e=>{if(e.target.tagName==='BUTTON')return;const r=hud.getBoundingClientRect();dragSt={dx:e.clientX-r.left,dy:e.clientY-r.top};});
 window.addEventListener('mousemove',onMove);
 window.addEventListener('mouseup',onUp);
-hud.querySelector('#mx-ch-min').onclick=()=>{collapsed=!collapsed;hud.querySelector('#mx-ch-body').style.display=collapsed?'none':'block';};
-hud.querySelector('#mx-ch-arrbtn').onclick=()=>{showArrow=!showArrow;hud.querySelector('#mx-ch-arrbtn').style.opacity=showArrow?'1':'0.45';drawArrow(curTopMoves[0],curInfo);};
+const syncCollapse=()=>{
+  hud.querySelector('#mx-ch-body').style.display=collapsed?'none':'flex';
+  hud.querySelector('#mx-ch-min').textContent=collapsed?'+':'—';
+  hud.querySelector('#mx-ch-mini-eval').style.display=(collapsed&&curTopMoves.length)?'inline-block':'none';
+  hud.style.width=collapsed?'188px':'256px';
+};
+hud.querySelector('#mx-ch-min').onclick=()=>{collapsed=!collapsed;syncCollapse();};
+hud.querySelector('#mx-ch-arrbtn').onclick=()=>{showArrow=!showArrow;const ab=hud.querySelector('#mx-ch-arrbtn');ab.style.opacity=showArrow?'1':'0.45';ab.style.borderColor=showArrow?'#3a404d':'#2b2f38';drawArrow(curTopMoves[selectedIdx]||curTopMoves[0],curInfo,selectedIdx>0);};
 hud.querySelector('#mx-ch-turn').onclick=()=>{manualTurn=(manualTurn==='w'?'b':'w');lastKey='';tick();};
 const sqCenter=(idx,info)=>{const r=idx>>3,c=idx&7;const rv=info.flipped?(7-r):r,cv=info.flipped?(7-c):c;const sq=info.rect.width/8;return{x:info.rect.left+cv*sq+sq/2,y:info.rect.top+rv*sq+sq/2,left:info.rect.left+cv*sq,top:info.rect.top+rv*sq,sq};};
-const drawArrow=(mv,info)=>{
+const drawArrow=(mv,info,isAlt=false)=>{
   const sf=ov.querySelector('#mx-sq-from'),st=ov.querySelector('#mx-sq-to'),ln=ov.querySelector('#mx-best-line');
   if(!showArrow||!mv||!info){sf.setAttribute('visibility','hidden');st.setAttribute('visibility','hidden');ln.setAttribute('visibility','hidden');return;}
   const a=sqCenter(mv.f,info),b=sqCenter(mv.t,info);
-  const pad=2;
+  const pad=2.5;
+  const col=isAlt?'#10b981':'#3b82f6';
   sf.setAttribute('x',a.left+pad);sf.setAttribute('y',a.top+pad);sf.setAttribute('width',a.sq-pad*2);sf.setAttribute('height',a.sq-pad*2);sf.setAttribute('visibility','visible');
+  sf.setAttribute('stroke',isAlt?'rgba(16,185,129,0.75)':'rgba(59,130,246,0.72)');
+  sf.setAttribute('fill',isAlt?'rgba(16,185,129,0.18)':'rgba(59,130,246,0.18)');
   st.setAttribute('x',b.left+pad);st.setAttribute('y',b.top+pad);st.setAttribute('width',b.sq-pad*2);st.setAttribute('height',b.sq-pad*2);st.setAttribute('visibility','visible');
+  ln.setAttribute('stroke',col);
+  ln.setAttribute('marker-end',isAlt?'url(#mx-arr-head-alt)':'url(#mx-arr-head)');
   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,trim=a.sq*0.24;
   ln.setAttribute('x1',a.x);ln.setAttribute('y1',a.y);ln.setAttribute('x2',b.x-dx/len*trim);ln.setAttribute('y2',b.y-dy/len*trim);ln.setAttribute('visibility','visible');
 };
-const fmtCp=(cp)=>Math.abs(cp)>80000?(cp>0?'+Мат':'-Мат'):((cp>=0?'+':'')+(cp/100).toFixed(2));
+const fmtCp=(cp)=>Math.abs(cp)>80000?(cp>0?'+M':'-M'):((cp>=0?'+':'')+(cp/100).toFixed(2));
+const evalPct=(cp)=>{if(Math.abs(cp)>80000)return cp>0?98:2;const s=50+50*Math.tanh(cp/420);return Math.max(4,Math.min(96,s));};
 const uciToIdx=(s)=>(8-Number(s[1]))*8+(s.charCodeAt(0)-97);
-const renderMoves=(moves,info,tag)=>{
+const setDot=(mode)=>{
+  const d=hud.querySelector('#mx-ch-dot');
+  if(mode==='sf'){d.style.background='#22c55e';}
+  else if(mode==='local'){d.style.background='#3b82f6';}
+  else{d.style.background='#6b7280';}
+};
+const paintEval=(cp)=>{
+  const ev=hud.querySelector('#mx-ch-eval'),mev=hud.querySelector('#mx-ch-mini-eval'),bar=hud.querySelector('#mx-ch-bar');
+  const txt=fmtCp(cp);
+  ev.textContent=txt;mev.textContent=txt;
+  bar.style.width=evalPct(cp).toFixed(1)+'%';
+  if(cp>=60){ev.style.color='#86efac';ev.style.background='#1c2d23';ev.style.borderColor='#2c4c38';mev.style.color='#86efac';mev.style.background='#1c2d23';}
+  else if(cp<=-60){ev.style.color='#fca5a5';ev.style.background='#2d1e22';ev.style.borderColor='#4f2d34';mev.style.color='#fca5a5';mev.style.background='#2d1e22';}
+  else{ev.style.color='#e5e7eb';ev.style.background='#262a33';ev.style.borderColor='#343944';mev.style.color='#e5e7eb';mev.style.background='#262a33';}
+};
+const renderMoves=(moves,info,tag,mode)=>{
   curTopMoves=moves;curInfo=info;
-  const box=hud.querySelector('#mx-ch-moves');box.innerHTML='';
-  if(!moves.length){hud.querySelector('#mx-ch-eval').textContent='—';drawArrow(null,null);return;}
-  hud.querySelector('#mx-ch-eval').textContent=fmtCp(moves[0].cp);
-  hud.querySelector('#mx-ch-status').textContent=(info.site||'Доска')+' · '+tag;
-  moves.forEach((m,i)=>{const b=document.createElement('button');b.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;border:1px solid '+(i===0?'rgba(34,211,238,0.45)':'rgba(255,255,255,0.1)')+';background:'+(i===0?'rgba(34,211,238,0.14)':'rgba(255,255,255,0.04)')+';color:#f8fafc;font:600 11.5px inherit;cursor:pointer';
-  b.innerHTML='<span>'+(i+1)+'. '+m.from+' → '+m.to+'</span><span style="font-family:monospace;color:#7dd3fc">'+fmtCp(m.cp)+'</span>';
-  b.onclick=()=>{drawArrow(m,info);};box.appendChild(b);});
-  drawArrow(moves[0],info);
+  if(selectedIdx>=moves.length)selectedIdx=0;
+  const box=hud.querySelector('#mx-ch-moves'),emp=hud.querySelector('#mx-ch-empty'),st=hud.querySelector('#mx-ch-status'),siteEl=hud.querySelector('#mx-ch-site');
+  box.innerHTML='';
+  if(!moves.length){emp.style.display='block';siteEl.style.display='none';st.textContent='Ожидание';setDot('wait');hud.querySelector('#mx-ch-eval').textContent='—';hud.querySelector('#mx-ch-mini-eval').style.display='none';drawArrow(null,null);return;}
+  emp.style.display='none';
+  if(info&&info.site){siteEl.textContent=info.site;siteEl.style.display='inline-block';}
+  st.textContent=tag;
+  st.style.color=mode==='sf'?'#86efac':'#93c5fd';
+  setDot(mode);
+  paintEval(moves[0].cp);
+  if(collapsed)hud.querySelector('#mx-ch-mini-eval').style.display='inline-block';
+  moves.forEach((m,i)=>{
+    const act=i===selectedIdx;
+    const gl=PGLYPH[m.piece||info.board[m.f]||'']||'•';
+    const b=document.createElement('button');
+    b.type='button';
+    b.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;border:1px solid '+(act?(i===0?'#3b82f6':'#10b981'):'#2d313b')+';background:'+(act?(i===0?'rgba(59,130,246,0.14)':'rgba(16,185,129,0.12)'):'#22252c')+';color:#f3f4f6;font:500 11.5px inherit;cursor:pointer;';
+    b.innerHTML='<span style="display:flex;align-items:center;gap:7px;min-width:0">'
+    +'<span style="width:16px;height:16px;display:grid;place-items:center;border-radius:3px;background:#2d323d;color:#d1d5db;font-size:10px;font-weight:600">'+(i+1)+'</span>'
+    +'<span style="font-size:13.5px;line-height:1">'+gl+'</span>'
+    +'<span>'+m.from+' <span style="color:#6b7280">→</span> '+m.to+'</span>'
+    +'</span>'
+    +'<span style="font:600 11px ui-monospace,Consolas,monospace;color:'+(m.cp>=60?'#86efac':(m.cp<=-60?'#fca5a5':'#d1d5db'))+'">'+fmtCp(m.cp)+'</span>';
+    b.onmouseenter=()=>{drawArrow(m,info,i>0);};
+    b.onmouseleave=()=>{drawArrow(curTopMoves[selectedIdx]||curTopMoves[0],curInfo,selectedIdx>0);};
+    b.onclick=()=>{selectedIdx=i;renderMoves(curTopMoves,curInfo,tag,mode);};
+    box.appendChild(b);
+  });
+  drawArrow(moves[selectedIdx]||moves[0],info,selectedIdx>0);
 };
 const tick=async()=>{
   try{
     ensureAttached();
-    if(location.href!==lastUrl){lastUrl=location.href;lastKey='';manualTurn='';curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;}
+    if(location.href!==lastUrl){lastUrl=location.href;lastKey='';manualTurn='';selectedIdx=0;curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;}
     const info=readDomBoard();
-    if(!info){lastKey='';manualTurn='';curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;hud.querySelector('#mx-ch-status').textContent='Откройте партию на chess.com или lichess.org';drawArrow(null,null);return;}
-    if(!hadBoard||info.pieceCount>lastPieceCount+2){manualTurn='';lastKey='';}
+    if(!info){lastKey='';manualTurn='';selectedIdx=0;curTopMoves=[];curInfo=null;lastPieceCount=0;hadBoard=false;renderMoves([],null,'Ожидание','wait');return;}
+    if(!hadBoard||info.pieceCount>lastPieceCount+2){manualTurn='';lastKey='';selectedIdx=0;}
     hadBoard=true;lastPieceCount=info.pieceCount;
     const side=manualTurn||(info.lastMoved==='w'?'b':(info.lastMoved==='b'?'w':'w'));
     hud.querySelector('#mx-ch-turn').textContent='Ход: '+(side==='w'?'Белые':'Чёрные');
     const fen=toFen(info.board,side);const k=fen+'|'+info.flipped+'|'+Math.round(info.rect.left)+'|'+Math.round(info.rect.top)+'|'+Math.round(info.rect.width);
-    if(k===lastKey){if(curTopMoves[0])drawArrow(curTopMoves[0],info);return;}
-    lastKey=k;
+    if(k===lastKey){if(curTopMoves[0])drawArrow(curTopMoves[selectedIdx]||curTopMoves[0],info,selectedIdx>0);return;}
+    lastKey=k;selectedIdx=0;
     const local=analyzeLocal(info.board,side);
-    renderMoves(local,info,'Локальный анализ');
+    renderMoves(local,info,'Локально','local');
     try{const ac=new AbortController();setTimeout(()=>ac.abort(),1800);const resp=await fetch('https://chess-api.com/v1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fen,depth:12}),signal:ac.signal});
-    if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
-    const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish');}}}catch{}
+    if(resp.ok){const d=await resp.json();if(d&&d.from&&d.to&&k===lastKey){const sfMv={from:d.from,to:d.to,f:uciToIdx(d.from),t:uciToIdx(d.to),piece:info.board[uciToIdx(d.from)],cp:d.mate?(d.mate>0?90000:-90000):Math.round((d.eval||0)*100),uci:d.from+d.to};
+    const rest=local.filter(x=>x.from+x.to!==sfMv.from+sfMv.to).slice(0,2);renderMoves([sfMv,...rest],info,'Stockfish 12','sf');}}}catch{}
   }catch(_){}
 };
-const onScroll=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
-const onResize=()=>{if(curTopMoves[0])drawArrow(curTopMoves[0],readDomBoard());};
-const onNav=()=>{lastUrl='';lastKey='';manualTurn='';curTopMoves=[];ensureAttached();tick();};
+const onScroll=()=>{if(curTopMoves[0])drawArrow(curTopMoves[selectedIdx]||curTopMoves[0],readDomBoard(),selectedIdx>0);};
+const onResize=()=>{if(curTopMoves[0])drawArrow(curTopMoves[selectedIdx]||curTopMoves[0],readDomBoard(),selectedIdx>0);};
+const onNav=()=>{lastUrl='';lastKey='';manualTurn='';selectedIdx=0;curTopMoves=[];ensureAttached();tick();};
 const iv=setInterval(tick,550);window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onResize);window.addEventListener('popstate',onNav);window.addEventListener('hashchange',onNav);tick();
 window.__mopsxChessEnsure=()=>{ensureAttached();tick();};
 window.__mopsxPluginCleanup=window.__mopsxPluginCleanup||{};

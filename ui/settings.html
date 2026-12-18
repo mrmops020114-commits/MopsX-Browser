@@ -13,9 +13,9 @@
     :root {
       --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
       --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-      --radius: 14px;
-      --radius-sm: 10px;
-      --fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      --radius: 8px;
+      --radius-sm: 6px;
+      --fast: 110ms ease;
     }
 
     :root,
@@ -312,10 +312,15 @@
       font-family: var(--font);
       color: var(--text-0);
       background:
-        linear-gradient(var(--overlay), var(--overlay)),
+        linear-gradient(rgba(16, 18, 23, 0.74), rgba(16, 18, 23, 0.74)),
         var(--wallpaper) center / cover fixed no-repeat;
       -webkit-font-smoothing: antialiased;
       user-select: none;
+    }
+    html[data-theme="snow"], html[data-theme="snow"] body {
+      background:
+        linear-gradient(rgba(243, 244, 246, 0.88), rgba(243, 244, 246, 0.88)),
+        var(--wallpaper) center / cover fixed no-repeat;
     }
 
     .layout {
@@ -327,14 +332,18 @@
 
     /* Left navigation rail */
     .sidebar {
-      background: var(--sidebar-bg);
-      backdrop-filter: blur(26px) saturate(150%);
-      border-right: 1px solid var(--border);
-      padding: 26px 16px 20px;
+      background: rgba(18, 20, 26, 0.68);
+      backdrop-filter: blur(26px) saturate(1.18);
+      border-right: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 22px 14px 18px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
       overflow-y: auto;
+    }
+    html[data-theme="snow"] .sidebar {
+      background: rgba(255, 255, 255, 0.74);
+      border-right-color: rgba(15, 23, 42, 0.1);
     }
 
     .brand {
@@ -347,62 +356,36 @@
 
     .brand-pug-wrap {
       position: relative;
-      width: 40px;
-      height: 40px;
+      width: 34px;
+      height: 34px;
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transform-origin: center 82%;
-      animation: setPugBreathe 4.2s ease-in-out infinite;
     }
     .brand-pug-img {
-      width: 40px;
-      height: 40px;
+      width: 34px;
+      height: 34px;
       object-fit: contain;
-      filter: drop-shadow(0 3px 8px rgba(0,0,0,0.48)) drop-shadow(0 0 10px color-mix(in srgb, var(--icon-a) 55%, transparent));
-    }
-    .brand:hover .brand-pug-wrap {
-      animation: setPugHop 640ms cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
     }
     .brand svg.brand-ny-hat {
       position: absolute;
-      top: -11px;
+      top: -9px;
       left: 52%;
-      width: 31px;
-      height: 21px;
+      width: 26px;
+      height: 18px;
       transform: translateX(-50%) rotate(-5deg);
-      filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));
-    }
-    @keyframes setPugBreathe {
-      0%, 100% { transform: translateY(0) scale(1, 1); }
-      50% { transform: translateY(-1px) scale(0.988, 1.024); }
-    }
-    @keyframes setPugHop {
-      0% { transform: scale(1, 1); }
-      20% { transform: translateY(2px) scale(1.12, 0.88) rotate(-4deg); }
-      55% { transform: translateY(-5px) scale(0.96, 1.09) rotate(7deg); }
-      100% { transform: translateY(-1px) scale(1.06, 1.06) rotate(-3deg); }
     }
 
     .brand svg {
-      width: 34px;
-      height: 34px;
+      width: 28px;
+      height: 28px;
       flex-shrink: 0;
       overflow: visible;
-      filter: drop-shadow(0 0 10px color-mix(in srgb, var(--icon-a) 50%, transparent));
     }
-    .brand .clyde-body { transform-origin: 50px 55px; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
-    .brand:hover .clyde-body { transform: scale(1.08) rotate(-5deg); }
-    .brand .clyde-ear { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
-    .brand .cear-l { transform-origin: 25px 30px; }
-    .brand .cear-r { transform-origin: 75px 30px; }
-    .brand:hover .cear-l { transform: rotate(22deg) translate(-2px, -2px); }
-    .brand:hover .cear-r { transform: rotate(-22deg) translate(2px, -2px); }
-    @keyframes setClydeBlink { 0%, 100% { transform: scaleY(1); } 45% { transform: scaleY(0.10); } }
+    .brand .clyde-body { transform-origin: 50px 55px; }
+    .brand .clyde-ear { transform-origin: 50px 50px; }
     .brand .clyde-eye { transform-origin: 50px 51px; }
-    .brand:hover .ce-l { animation: setClydeBlink 320ms ease 40ms; }
-    .brand:hover .ce-r { animation: setClydeBlink 320ms ease 100ms; }
     .ideas-full-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
     .idea-btn {
       display: flex; flex-direction: column; gap: 6px; padding: 10px;
@@ -502,13 +485,18 @@
     }
 
     .nav-btn.active {
-      background: var(--bg-active);
-      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 3px 0 0 var(--accent);
       color: var(--text-0);
       font-weight: 600;
     }
+    html[data-theme="snow"] .nav-btn.active {
+      background: rgba(15, 23, 42, 0.065);
+      border-color: rgba(15, 23, 42, 0.08);
+    }
 
-    .nav-btn.active svg { opacity: 1; color: var(--accent-2); }
+    .nav-btn.active svg { opacity: 1; color: var(--accent); }
 
     .sidebar-foot {
       margin-top: auto;
@@ -564,20 +552,31 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      animation: sectionIn 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes sectionIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .section.hidden { display: none; }
 
     .card {
-      background: var(--card-bg);
-      backdrop-filter: blur(22px) saturate(145%);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 22px;
+      background: rgba(24, 26, 33, 0.64);
+      backdrop-filter: blur(26px) saturate(1.22);
+      border: 1px solid rgba(255, 255, 255, 0.095);
+      border-radius: 11px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      gap: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 160ms ease;
+    }
+    html[data-theme="snow"] .card {
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(15, 23, 42, 0.1);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
 
     .card-title {
@@ -592,13 +591,13 @@
     }
 
     .badge {
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: var(--bg-active);
-      border: 1px solid var(--border-strong);
-      color: var(--text-0);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-1);
     }
 
     .row {
@@ -652,7 +651,7 @@
       background: var(--card-inner);
       border: 1px solid var(--border);
       border-radius: 999px;
-      transition: background var(--fast), border-color var(--fast);
+      transition: background 190ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
     }
     .slider::before {
       content: "";
@@ -661,17 +660,24 @@
       height: 16px;
       left: 3px;
       top: 3px;
-      border-radius: 50%;
+      border-radius: 999px;
       background: var(--text-1);
-      transition: transform var(--fast), background var(--fast);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), width 130ms ease, background 150ms ease;
+    }
+    .switch:active .slider::before {
+      width: 20px;
     }
     .switch input:checked + .slider {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      background: var(--accent);
       border-color: transparent;
     }
     .switch input:checked + .slider::before {
       transform: translateX(18px);
       background: #ffffff;
+    }
+    .switch:active input:checked + .slider::before {
+      transform: translateX(14px);
     }
 
     /* Controls */
@@ -721,7 +727,7 @@
     .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
     .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      background: var(--accent);
       border-color: transparent;
       color: #ffffff;
       font-weight: 600;
@@ -732,31 +738,28 @@
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
-    /* Add-ons Store (AMO-style grid & hero) */
+    /* Add-ons Store */
     .store-hero {
       position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 20px 22px;
-      border-radius: 18px;
-      background:
-        radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--icon-c) 32%, transparent), transparent 55%),
-        linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 22%, var(--card-bg)), color-mix(in srgb, var(--icon-b) 16%, var(--card-bg)));
-      border: 1px solid color-mix(in srgb, var(--icon-a) 45%, var(--border));
-      overflow: hidden;
+      padding: 16px 18px;
+      border-radius: 8px;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
     }
-    .store-hero-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text-0); margin-bottom: 4px; }
-    .store-hero-sub { font-size: 13px; color: var(--text-1); opacity: 0.9; }
+    .store-hero-title { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--text-0); margin-bottom: 3px; }
+    .store-hero-sub { font-size: 12.6px; color: var(--text-2); }
     .store-stat-pill {
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-0);
+      padding: 5px 11px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      font-size: 11.8px;
+      font-weight: 500;
+      color: var(--text-1);
       white-space: nowrap;
     }
     .store-bar {
@@ -768,31 +771,32 @@
     .store-cats {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
     .store-cat-btn {
-      height: 30px;
-      padding: 0 13px;
-      border-radius: 999px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 6px;
       border: 1px solid var(--border);
-      background: var(--card-inner);
+      background: transparent;
       color: var(--text-1);
       font-family: inherit;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 500;
       cursor: pointer;
       transition: background var(--fast), border-color var(--fast), color var(--fast);
     }
     .store-cat-btn:hover { background: var(--bg-hover); color: var(--text-0); }
     .store-cat-btn.active {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--icon-a) 30%, transparent), color-mix(in srgb, var(--icon-c) 24%, transparent));
-      border-color: color-mix(in srgb, var(--icon-a) 68%, transparent);
-      color: #fff;
+      background: var(--bg-active);
+      border-color: var(--border-strong);
+      color: var(--text-0);
+      font-weight: 600;
     }
     .store-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
     @media (max-width: 960px) {
       .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -805,101 +809,108 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 11px;
-      padding: 15px;
-      border-radius: 15px;
-      background: var(--card-inner);
+      padding: 14px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
-      transition: transform var(--fast), border-color var(--fast), background var(--fast);
+      transition: border-color 160ms ease, background 160ms ease, box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .store-card:hover {
-      transform: translateY(-2px);
-      border-color: color-mix(in srgb, var(--icon-a) 55%, var(--border));
-      background: var(--bg-hover);
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.075);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+    }
+    .store-card:hover .store-ic {
+      transform: scale(1.06);
     }
     .store-card.is-installed {
-      border-color: rgba(74, 222, 128, 0.36);
+      border-color: rgba(52, 211, 153, 0.34);
     }
-    .store-card-top { display: flex; align-items: flex-start; gap: 12px; }
+    .store-card-top { display: flex; align-items: flex-start; gap: 11px; }
     .store-ic {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
       display: grid;
       place-items: center;
       flex-shrink: 0;
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 8px 18px rgba(0, 0, 0, 0.28);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .store-card.is-installed .store-ic {
+      color: var(--shield);
+      border-color: rgba(52, 211, 153, 0.32);
+      background: rgba(52, 211, 153, 0.1);
     }
     .store-ic svg {
-      width: 23px;
-      height: 23px;
-      stroke: #fff;
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
       fill: none;
-      stroke-width: 1.9;
+      stroke-width: 1.8;
       stroke-linecap: round;
       stroke-linejoin: round;
-      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.26));
     }
     .store-meta { min-width: 0; flex: 1; }
-    .store-name { font-size: 14px; font-weight: 700; color: var(--text-0); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .store-name { font-size: 13.5px; font-weight: 600; color: var(--text-0); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .store-rec-pill {
       font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(251, 191, 36, 0.16);
-      border: 1px solid rgba(251, 191, 36, 0.38);
-      color: #fbbf24;
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text-2);
     }
-    .store-submeta { font-size: 11.4px; color: var(--text-2); margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .store-desc { font-size: 12.2px; color: var(--text-1); line-height: 1.42; }
+    .store-submeta { font-size: 11.2px; color: var(--text-2); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .store-desc { font-size: 12px; color: var(--text-1); line-height: 1.42; }
     .store-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--border);
     }
-    .store-stats { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-2); }
+    .store-stats { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-2); }
     .store-type-badge {
       font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--icon-a) 16%, transparent);
-      border: 1px solid color-mix(in srgb, var(--icon-a) 38%, transparent);
-      color: var(--text-0);
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-2);
     }
     .store-tag {
-      font-size: 10.5px;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text-1);
+      font-size: 10.4px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-2);
     }
     .store-add-btn {
-      height: 30px;
-      padding: 0 12px;
-      border-radius: 9px;
-      border: 1px solid color-mix(in srgb, var(--icon-a) 62%, transparent);
-      background: linear-gradient(135deg, var(--icon-a), var(--icon-b));
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: var(--accent);
       color: #fff;
       font-family: inherit;
-      font-size: 11.8px;
-      font-weight: 600;
+      font-size: 11.6px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      transition: filter var(--fast), transform var(--fast);
+      transition: filter var(--fast);
     }
-    .store-add-btn:hover { filter: brightness(1.09); transform: translateY(-1px); }
+    .store-add-btn:hover { filter: brightness(1.07); }
     .store-add-btn.added {
-      background: rgba(74, 222, 128, 0.16);
-      border-color: rgba(74, 222, 128, 0.44);
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.34);
       color: #4ade80;
       cursor: default;
-      transform: none;
       filter: none;
     }
 
@@ -976,34 +987,33 @@
       cursor: grabbing;
     }
     .range-input::-webkit-slider-runnable-track {
-      height: 7px;
+      height: 4px;
       border-radius: 999px;
       background: linear-gradient(
         90deg,
-        var(--icon-a) 0%,
-        var(--icon-b) var(--pct, 50%),
-        rgba(255, 255, 255, 0.13) var(--pct, 50%),
-        rgba(255, 255, 255, 0.13) 100%
+        var(--accent) 0%,
+        var(--accent) var(--pct, 50%),
+        rgba(255, 255, 255, 0.16) var(--pct, 50%),
+        rgba(255, 255, 255, 0.16) 100%
       );
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: none;
     }
     .range-input::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
       margin-top: -5px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #fff, var(--icon-a));
-      border: 2px solid #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.42), 0 0 0 3px rgba(124,140,255,0.22);
-      cursor: grab;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      background: #ffffff;
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: transform 0.1s ease;
     }
     .range-input:hover::-webkit-slider-thumb,
     .range-input:active::-webkit-slider-thumb {
-      transform: scale(1.14);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.55), 0 0 0 5px rgba(124,140,255,0.32);
+      transform: scale(1.08);
     }
     .range-val {
       min-width: 50px;
@@ -1080,10 +1090,10 @@
       font-weight: 600;
       text-shadow: 0 1px 4px rgba(0,0,0,0.7);
     }
-    .theme-card:hover { transform: translateY(-2px); border-color: var(--text-1); }
+    .theme-card:hover { border-color: var(--text-1); }
     .theme-card.active {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--bg-active);
+      box-shadow: 0 0 0 1px var(--accent);
     }
 
     /* Radio Cards (Tracking Prevention / Search) */
@@ -1171,6 +1181,16 @@
       .nav-btn { white-space: nowrap; }
       .content { padding: 22px 18px 50px; }
     }
+    .nav-btn:active, .seg button:active, .store-cat-btn:active, .store-add-btn:active {
+      transform: scale(0.97);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
 
     /* Custom Dark Glass Color Picker */
     .cp-swatch-btn {
@@ -1186,12 +1206,11 @@
       background: linear-gradient(135deg, var(--icon-a), var(--icon-c));
     }
     .cp-popover {
-      position: fixed; width: 244px; padding: 12px; border-radius: 16px;
-      background: color-mix(in srgb, var(--card-bg, #131622) 96%, #080a10 4%);
-      backdrop-filter: blur(28px) saturate(150%);
-      border: 1px solid color-mix(in srgb, var(--icon-a) 40%, var(--border));
-      box-shadow: 0 18px 44px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.14);
-      z-index: 950; display: flex; flex-direction: column; gap: 10px;
+      position: fixed; width: 244px; padding: 11px; border-radius: 9px;
+      background: color-mix(in srgb, var(--card-bg, #181a20) 97%, #14161b 3%);
+      border: 1px solid var(--border);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.52);
+      z-index: 950; display: flex; flex-direction: column; gap: 9px;
     }
     .cp-popover.hidden { display: none; }
     .cp-sv {
@@ -1222,8 +1241,8 @@
     }
     .cp-hex:focus { border-color: var(--icon-a); }
     .cp-ok-btn {
-      height: 28px; padding: 0 11px; border: none; border-radius: 8px;
-      background: linear-gradient(135deg, var(--icon-a), var(--icon-c)); color: #fff;
+      height: 28px; padding: 0 11px; border: none; border-radius: 6px;
+      background: var(--accent); color: #fff;
       font-family: inherit; font-size: 11.6px; font-weight: 600; cursor: pointer;
     }
     .cp-presets { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
@@ -2105,7 +2124,7 @@
                 <div class="row-label">MopsX Browser</div>
                 <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v1.5.5</span>
+              <span class="badge" id="upd-cur-ver">v1.6.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -2169,8 +2188,8 @@
         <section class="section hidden" data-sec="plugins">
           <div class="store-hero" data-keywords="каталог магазин плагины дополнения расширения рекомендованные">
             <div>
-              <div class="store-hero-title">Каталог дополнений MopsX</div>
-              <div class="store-hero-sub">Рекомендованные моды, защита от слежки и улучшение сайтов в один клик</div>
+              <div class="store-hero-title">Каталог расширений</div>
+              <div class="store-hero-sub">Скрипты и стили для сайтов</div>
             </div>
             <span class="store-stat-pill" id="store-stat-pill">0 установлено · 30 в каталоге</span>
           </div>
@@ -3088,7 +3107,11 @@
           top.className = "store-card-top";
           const ic = document.createElement("div");
           ic.className = "store-ic";
-          ic.style.background = `linear-gradient(135deg, ${item.colorA || "var(--icon-a)"}, ${item.colorB || "var(--icon-c)"})`;
+          if (item.colorA) {
+            ic.style.background = `${item.colorA}20`;
+            ic.style.borderColor = `${item.colorA}40`;
+            ic.style.color = item.colorA;
+          }
           ic.innerHTML = iconFn(item);
           const meta = document.createElement("div");
           meta.className = "store-meta";
@@ -3124,7 +3147,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "store-add-btn" + (installed ? " added" : "");
-          btn.textContent = installed ? "✓ Установлено" : "+ Добавить";
+          btn.textContent = installed ? "Установлено" : "Добавить";
           btn.disabled = installed;
           btn.addEventListener("click", () => {
             if (settingsPlugins.some((p) => p && p.id === item.id)) return;
@@ -3340,10 +3363,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "1.5.5",
+          version: "1.6.0",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 1.5.5",
+          title: "Вышло обновление MopsX 1.6.0",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);

@@ -153,13 +153,9 @@
           <svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>
           <span id="dl-dot" class="dl-dot hidden"></span>
         </button>
-        <button id="btn-panel-plugins" class="icon-btn dl-icon-btn" title="Плагины и моды">
+        <button id="btn-panel-plugins" class="icon-btn dl-icon-btn" title="Расширения">
           <svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>
           <span id="plug-dot" class="plug-badge hidden">0</span>
-        </button>
-        <button id="btn-panel-friends" class="icon-btn dl-icon-btn" title="Друзья и аккаунт">
-          <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span id="friends-dot" class="fr-nav-dot hidden"></span>
         </button>
         <button id="btn-incognito" class="icon-btn" title="Окно Инкогнито (Ctrl+Shift+N)">
           <svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M6 12l2-6h8l2 6"/><circle cx="8.8" cy="16.8" r="2.4"/><circle cx="15.2" cy="16.8" r="2.4"/><line x1="11.2" y1="16.8" x2="12.8" y2="16.8"/></svg>
@@ -313,7 +309,7 @@
         </span>
         <div>
           <div class="dlp-title">Загрузки</div>
-          <div class="dlp-sub" id="dlp-sub">Быстрая передача файлов</div>
+          <div class="dlp-sub" id="dlp-sub">Файлы</div>
         </div>
       </div>
       <div class="dlp-head-actions">
@@ -401,8 +397,8 @@
           <svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>
         </span>
         <div>
-          <div class="dlp-title">Плагины</div>
-          <div class="dlp-sub" id="plugp-sub">Моды и скрипты для сайтов</div>
+          <div class="dlp-title">Расширения</div>
+          <div class="dlp-sub" id="plugp-sub">Скрипты и стили для сайтов</div>
         </div>
       </div>
       <div class="dlp-head-actions">
@@ -450,108 +446,9 @@
     <div class="plug-footer">
       <button id="plugp-open-store" type="button" class="plug-store-foot-btn">
         <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        <span>Открыть полный магазин дополнений</span>
-        <span>→</span>
+        <span>Каталог расширений</span>
+        <span>›</span>
       </button>
-    </div>
-  </section>
-
-  <!-- Floating Frosted Friends & Account Popover -->
-  <section id="friends-popover" class="dl-popover friends-popover hidden" aria-label="Друзья и профиль">
-    <div class="dlp-header">
-      <div class="dlp-title-wrap">
-        <span class="dlp-ic fr-head-ic" id="fr-my-avatar"><span class="fr-ava-inner">М</span></span>
-        <div>
-          <div class="dlp-title" id="fr-head-name">Друзья MopsX</div>
-          <div class="dlp-sub" id="fr-conn-sub">Подключение к сети...</div>
-        </div>
-      </div>
-      <div class="dlp-head-actions">
-        <button id="fr-close" class="icon-btn mini" title="Закрыть">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
-
-    <div id="fr-guest-box" class="fr-guest-box hidden">
-      <div class="fr-guest-txt">Войди или создай аккаунт MopsX с почтой, ником и авой, чтобы видеть, на каких сайтах сидят друзья.</div>
-      <button id="fr-open-auth-btn" type="button" class="panel-btn bh-btn-accent" style="width:100%">Войти или создать аккаунт</button>
-    </div>
-
-    <div id="fr-tabs-wrap" class="fr-tabs-wrap">
-      <div class="fr-tabs" id="fr-tabs">
-        <button type="button" class="plug-tab active" data-ftab="friends">Друзья</button>
-        <button type="button" class="plug-tab" data-ftab="profile">Профиль и приватность</button>
-      </div>
-    </div>
-
-    <!-- Tab 1: Friends -->
-    <div id="fr-pane-friends" class="fr-pane">
-      <div id="fr-id-strip" class="fr-id-strip">
-        <span class="fr-id-lbl">Твой ID:</span>
-        <span class="fr-id-val" id="fr-id-val">MOPS-....-....</span>
-        <button id="fr-id-copy" type="button" class="fr-copy-pill">Скопировать</button>
-      </div>
-
-      <div id="fr-add-bar" class="fr-add-bar">
-        <input id="fr-add-id" type="text" class="bh-input" placeholder="Почта друга или ID (MOPS-XXXX-XXXX)" maxlength="64" />
-        <button id="fr-add-btn" type="button" class="panel-btn bh-btn-accent">Добавить</button>
-      </div>
-
-      <div id="fr-body" class="dlp-body bhp-body"></div>
-    </div>
-
-    <!-- Tab 2: Profile & Privacy Settings -->
-    <div id="fr-pane-profile" class="fr-pane fr-prof-pane hidden">
-      <div class="fr-sec-block">
-        <div class="fr-sec-title">Аватарка и никнейм</div>
-        <div class="fr-prof-card">
-          <label class="fr-prof-ava" id="fr-prof-ava" title="Нажми, чтобы выбрать новое фото">
-            <span class="fr-ava-inner"></span>
-            <span class="fr-prof-cam"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
-            <input id="fr-ava-file" type="file" accept="image/*" hidden />
-          </label>
-          <div class="fr-prof-inputs">
-            <input id="fr-nick-in" type="text" class="bh-input fr-nick-in" placeholder="Твой никнейм" maxlength="24" />
-            <div class="fr-color-wrap">
-              <span class="fr-color-lbl">Цвет:</span>
-              <div class="fr-colors" id="fr-color-row"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="fr-sec-block">
-        <div class="fr-sec-title">Что видят друзья, когда ты в браузере</div>
-        <div class="fr-priv-list" id="fr-priv-row">
-          <button type="button" class="fr-priv-opt active" data-priv="all">
-            <span class="fr-priv-name">Сайт и название страницы</span>
-            <span class="fr-priv-desc">Друзья видят домен и заголовок открытой вкладки (почта/банки скрыты всегда)</span>
-          </button>
-          <button type="button" class="fr-priv-opt" data-priv="domain">
-            <span class="fr-priv-name">Только адрес сайта</span>
-            <span class="fr-priv-desc">Например, youtube.com или github.com — без названия страницы</span>
-          </button>
-          <button type="button" class="fr-priv-opt" data-priv="online">
-            <span class="fr-priv-name">Только статус «В сети»</span>
-            <span class="fr-priv-desc">Скрывает все сайты — видно только, что ты онлайн</span>
-          </button>
-          <button type="button" class="fr-priv-opt" data-priv="hidden">
-            <span class="fr-priv-name">Невидимка</span>
-            <span class="fr-priv-desc">Для всех друзей ты отображаешься не в сети</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="fr-sec-block">
-        <div class="fr-sec-title">Аккаунт и перенос на другой ПК</div>
-        <div class="fr-backup-actions">
-          <button id="fr-copy-key" type="button" class="panel-btn">Скопировать ключ</button>
-          <input id="fr-import-in" type="text" class="bh-input" placeholder="Вставить MOPSX-ACC:..." />
-          <button id="fr-import-btn" type="button" class="panel-btn bh-btn-accent">Войти</button>
-        </div>
-        <button id="fr-logout-btn" type="button" class="fr-logout-full">Выйти из аккаунта</button>
-      </div>
     </div>
   </section>
 
@@ -587,7 +484,7 @@
         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </div>
       <div class="upd-meta">
-        <span class="upd-ver" id="upd-ver">v1.5.5</span>
+        <span class="upd-ver" id="upd-ver">v1.6.0</span>
         <h3 id="upd-title">Доступно обновление MopsX</h3>
       </div>
     </div>
@@ -601,62 +498,6 @@
       <button id="upd-install" type="button" class="panel-btn bh-btn-accent">Обновить сейчас</button>
     </div>
   </section>
-
-  <!-- Clean Studio First-Run Account Onboarding Screen -->
-  <div id="auth-overlay" class="auth-overlay hidden">
-    <section id="auth-modal" class="upd-modal auth-modal" role="dialog" aria-label="Аккаунт MopsX">
-      <div class="auth-hero">
-        <label class="auth-ava-preview" id="auth-ava-prev" title="Нажми, чтобы загрузить свою аву">
-          <span class="fr-ava-inner"></span>
-          <span class="auth-ava-cam">
-            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          </span>
-          <input id="auth-ava-file" type="file" accept="image/*" hidden />
-        </label>
-        <div class="auth-brand-tag">MopsX ID · P2P</div>
-        <h3 id="auth-heading">Создай свой профиль</h3>
-        <div class="auth-sub" id="auth-sub">Добавляй друзей по почте или ID и смотри, на каком сайте они сейчас</div>
-      </div>
-
-      <div class="auth-tabs" id="auth-tabs">
-        <button type="button" class="auth-tab active" data-amode="reg">Создать аккаунт</button>
-        <button type="button" class="auth-tab" data-amode="login">Войти по почте</button>
-      </div>
-
-      <div id="auth-ava-picker" class="auth-ava-picker">
-        <div class="auth-presets" id="auth-presets"></div>
-        <label class="panel-btn auth-upload-lbl" for="auth-ava-file">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-          <span>Своя ава</span>
-        </label>
-      </div>
-
-      <div class="auth-fields">
-        <div class="auth-field" id="auth-nick-wrap">
-          <span class="auth-fic"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
-          <input id="auth-nick" type="text" class="auth-in" placeholder="Никнейм (например: Мопсик)" maxlength="24" />
-        </div>
-        <div class="auth-field">
-          <span class="auth-fic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><polyline points="22,6 12,13 2,6"/></svg></span>
-          <input id="auth-email" type="email" class="auth-in" placeholder="Почта (name@mail.com)" maxlength="64" />
-        </div>
-        <div class="auth-field">
-          <span class="auth-fic"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2.5"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          <input id="auth-pass" type="password" class="auth-in" placeholder="Пароль (минимум 4 символа)" maxlength="64" />
-          <button id="auth-pass-eye" type="button" class="auth-eye-btn" title="Показать / скрыть пароль" tabindex="-1">
-            <svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div id="auth-err" class="auth-err hidden"></div>
-
-      <div class="auth-foot">
-        <button id="auth-skip" type="button" class="panel-btn">Позже</button>
-        <button id="auth-submit" type="button" class="auth-cta">Создать аккаунт</button>
-      </div>
-    </section>
-  </div>
 
   <!-- Frameless native resize grips (all 8 directions) -->
   <div class="resize-grip rg-top" data-edge="top"></div>
@@ -724,7 +565,6 @@
   <script src="stats.js"></script>
   <script src="snow.js"></script>
   <script src="plugins-catalog.js"></script>
-  <script src="friends.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
