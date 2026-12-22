@@ -4098,6 +4098,10 @@
         ntLayout = loadLayout();
         applyLayout();
       }
+      if (e.key === STORAGE_KEY) {
+        shortcuts = loadShortcuts();
+        renderDials();
+      }
       if (e.key === "mopsx_ui_lang" && window.mopsI18n) {
         window.mopsI18n.applyDom(document.body);
         updateClock();

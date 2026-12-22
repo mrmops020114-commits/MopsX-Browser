@@ -1552,6 +1552,192 @@
     html[data-theme="snow"].liquid-glass .nav-btn.active {
       background-color: rgba(255, 255, 255, 0.48) !important;
     }
+
+    /* Config Share System */
+    .cfg-checks {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 720px) {
+      .cfg-checks { grid-template-columns: 1fr; }
+    }
+    .cfg-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .cfg-check:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+    .cfg-check input[type="checkbox"] {
+      margin-top: 2px;
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .cfg-check-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .cfg-check-title {
+      font-size: 12.8px;
+      font-weight: 600;
+      color: var(--text-0);
+      line-height: 1.25;
+    }
+    .cfg-check-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      line-height: 1.3;
+    }
+    .cfg-code {
+      width: 100%;
+      min-height: 82px;
+      max-height: 180px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(8, 10, 16, 0.42);
+      color: var(--text-0);
+      font-family: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+      font-size: 11.6px;
+      line-height: 1.45;
+      word-break: break-all;
+      outline: none;
+    }
+    .cfg-code:focus {
+      border-color: var(--border-strong);
+    }
+    html[data-theme="snow"] .cfg-code {
+      background: rgba(15, 23, 42, 0.045);
+      color: #0f172a;
+    }
+    .cfg-note {
+      font-size: 11.5px;
+      color: var(--text-2);
+      line-height: 1.4;
+    }
+    .cfg-preview {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+    }
+    html[data-theme="snow"] .cfg-preview {
+      background: rgba(15, 23, 42, 0.03);
+    }
+    .cfg-preview.hidden { display: none; }
+    .cfg-prev-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cfg-prev-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-0);
+    }
+    .cfg-prev-meta {
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+    .cfg-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .cfg-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+    }
+    .cfg-pill.is-custom-js {
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fcd34d;
+    }
+    html[data-theme="snow"] .cfg-pill {
+      background: rgba(15, 23, 42, 0.055);
+      color: #334155;
+    }
+    html[data-theme="snow"] .cfg-pill.is-custom-js {
+      border-color: rgba(217, 119, 6, 0.45);
+      color: #92400e;
+    }
+    .cfg-plug-mode {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .cfg-presets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cfg-preset-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .cfg-preset-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .cfg-preset-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-0);
+    }
+    .cfg-preset-sub {
+      font-size: 11px;
+      color: var(--text-2);
+    }
+    .cfg-status {
+      font-size: 12px;
+      color: var(--danger);
+    }
+    .cfg-status.ok {
+      color: var(--shield);
+    }
+    .cfg-status.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -1651,6 +1837,12 @@
             <path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/>
           </svg>
           Плагины
+        </button>
+        <button class="nav-btn" data-sec="configs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          Конфиги
         </button>
       </nav>
 
@@ -2490,6 +2682,123 @@
             </div>
           </div>
         </section>
+
+        <!-- 7. CONFIGS (SHARE & IMPORT) -->
+        <section class="section hidden" data-sec="configs">
+          <div class="card" data-keywords="конфиг экспорт код поделиться друг тема плагины настройки профиль">
+            <div class="card-title">
+              <span>Поделиться конфигом</span>
+              <span class="badge" id="cfg-export-size">Не создан</span>
+            </div>
+            <div class="row row-col">
+              <div class="row-info">
+                <div class="row-label">Название конфига</div>
+                <div class="row-desc">Друг увидит его при вставке кода</div>
+              </div>
+              <input type="text" class="text-input" id="cfg-export-name" maxlength="40" placeholder="Например: Ночной сетап" />
+            </div>
+            <div class="cfg-checks" id="cfg-export-checks">
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="theme" checked />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Тема и вид браузера</span>
+                  <span class="cfg-check-sub">Тема, форма углов, шрифт, стекло, цвет от сайта, зима</span>
+                </span>
+              </label>
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="sounds" checked />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Звуки интерфейса</span>
+                  <span class="cfg-check-sub">Пакеты звука для клика и наведения</span>
+                </span>
+              </label>
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="newtab" checked />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Новая вкладка и виджеты</span>
+                  <span class="cfg-check-sub">Макет, часы, маскот, док, виджеты и цвета иконок</span>
+                </span>
+              </label>
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="settings" checked />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Основные настройки</span>
+                  <span class="cfg-check-sub">Язык, поиск, Shield, вкладки, зум, автосон, ИИ, валюта</span>
+                </span>
+              </label>
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="plugins" checked />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Плагины и расширения</span>
+                  <span class="cfg-check-sub">Каталожные (короткой ссылкой) и свои скрипты</span>
+                </span>
+              </label>
+              <label class="cfg-check">
+                <input type="checkbox" data-csec="shortcuts" />
+                <span class="cfg-check-txt">
+                  <span class="cfg-check-title">Ярлыки новой вкладки</span>
+                  <span class="cfg-check-sub">Плитки быстрого доступа (по желанию)</span>
+                </span>
+              </label>
+            </div>
+            <div class="cfg-note">Личные данные (история, куки, закладки, заметки, город погоды и своё загруженное фото-фон) в код не включаются.</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-cfg-gen">Сгенерировать код</button>
+              <button type="button" class="btn" id="btn-cfg-copy">Копировать код</button>
+              <button type="button" class="btn" id="btn-cfg-download">Сохранить файл .mopsx</button>
+            </div>
+            <textarea id="cfg-export-out" class="cfg-code" readonly placeholder="Нажми «Сгенерировать код» — получишь короткий код вида MOPSX1.… для отправки другу"></textarea>
+          </div>
+
+          <div class="card" data-keywords="импорт конфиг вставить код друга применить загрузить файл">
+            <div class="card-title">
+              <span>Импортировать конфиг друга</span>
+              <span class="badge">MOPSX1</span>
+            </div>
+            <textarea id="cfg-import-in" class="cfg-code" placeholder="Вставь сюда код MOPSX1.… или JSON-конфиг..."></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btn-cfg-paste">Вставить из буфера</button>
+              <button type="button" class="btn" id="btn-cfg-file">Загрузить файл</button>
+              <button type="button" class="btn btn-primary" id="btn-cfg-parse">Проверить код</button>
+              <input type="file" id="cfg-file-input" accept=".mopsx,.json,.txt" class="hidden" style="display:none" />
+            </div>
+            <div id="cfg-import-status" class="cfg-status hidden"></div>
+            <div id="cfg-preview" class="cfg-preview hidden">
+              <div class="cfg-prev-head">
+                <div>
+                  <div class="cfg-prev-title" id="cfg-prev-name">Конфиг</div>
+                  <div class="cfg-prev-meta" id="cfg-prev-meta"></div>
+                </div>
+                <span class="badge" id="cfg-prev-count"></span>
+              </div>
+              <div id="cfg-prev-sections" class="cfg-checks"></div>
+              <div id="cfg-prev-plugins-wrap" class="cfg-plug-mode hidden">
+                <span class="row-desc" style="margin:0">Режим импорта плагинов:</span>
+                <div class="seg" id="cfg-plug-mode-seg">
+                  <button type="button" data-pmode="merge" class="active">Добавить к моим</button>
+                  <button type="button" data-pmode="replace">Заменить все</button>
+                </div>
+              </div>
+              <div id="cfg-prev-plug-chips" class="cfg-chip-row"></div>
+              <div class="btn-row" style="justify-content:flex-end">
+                <button type="button" class="btn" id="btn-cfg-cancel-prev">Отмена</button>
+                <button type="button" class="btn btn-primary" id="btn-cfg-apply">Применить выбранное</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-keywords="профили сохранённые пресеты конфиги локальные">
+            <div class="card-title">
+              <span>Сохранённые профили</span>
+              <span class="badge" id="cfg-saved-badge">0</span>
+            </div>
+            <div class="row">
+              <input type="text" class="text-input" id="cfg-save-name" maxlength="40" placeholder="Название профиля (например: Для учёбы)" />
+              <button type="button" class="btn btn-primary" id="btn-cfg-save-local">Сохранить текущий</button>
+            </div>
+            <div id="cfg-saved-list" class="cfg-presets-list"></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -2530,12 +2839,14 @@
         search: ["Поиск", "Выбор поисковой системы для адресной строки и новой вкладки"],
         privacy: ["Приватность и защита", "Защита от отслеживания, MopsX Shield и управление данными сайтов"],
         performance: ["Производительность", "Экономия ОЗУ, автосон вкладок и ускорение запуска"],
-        plugins: ["Плагины и моды", "Встроенные расширения, пользовательские CSS-темы и JS-скрипты"]
+        plugins: ["Плагины и моды", "Встроенные расширения, пользовательские CSS-темы и JS-скрипты"],
+        configs: ["Конфиги", "Обмен кодом оформления, настроек и плагинов с друзьями"]
       };
 
       const $ = (id) => document.getElementById(id);
       let activeSec = "general";
       let zoomFactor = 1.0;
+      let lastUiState = {};
 
       // Apply cached theme visually immediately so there is no flash on load.
       try {
@@ -2809,6 +3120,7 @@
           try { ui = JSON.parse(ui); } catch { ui = null; }
         }
         if (ui && typeof ui === "object") {
+          lastUiState = { ...lastUiState, ...ui };
           if (typeof ui.verticalTabs === "boolean") $("chk-vertical").checked = ui.verticalTabs;
         }
       }
@@ -3170,6 +3482,10 @@
           if (e.key === CLICK_KEY) syncClick();
           if (e.key === HOVER_KEY) syncHover();
         });
+        window.addEventListener("mopsx_cfg_sync", () => {
+          syncClick();
+          syncHover();
+        });
       })();
       (() => {
         const SHAPE_KEY = "mopsx_ui_shape";
@@ -3207,6 +3523,10 @@
         window.addEventListener("storage", (e) => {
           if (e.key === SHAPE_KEY) syncShape(e.newValue);
           if (e.key === SITE_COLOR_KEY) syncSiteCol();
+        });
+        window.addEventListener("mopsx_cfg_sync", () => {
+          syncShape();
+          syncSiteCol();
         });
       })();
       (() => {
@@ -3263,6 +3583,10 @@
         window.addEventListener("storage", (e) => {
           if (e.key === FONT_KEY) syncFont(e.newValue);
           if (e.key === GLASS_OP_KEY || e.key === GLASS_BLUR_KEY) syncGlass();
+        });
+        window.addEventListener("mopsx_cfg_sync", () => {
+          syncFont();
+          syncGlass();
         });
       })();
       $("rng-bg-light").addEventListener("input", (e) => {
@@ -3967,6 +4291,769 @@
       var syncSettingsSnow = window.createMopsSnow
         ? window.createMopsSnow($("settings-snow"), () => document.documentElement.classList.contains("winter-mode"), { count: 70 })
         : () => {};
+
+      // ======================================================================
+      // Config Share System (MOPSX1. deflated base64url + local profiles)
+      // ======================================================================
+      (() => {
+        const SAVED_CFG_KEY = "mopsx_saved_configs_v1";
+        const SHORTCUTS_KEY = "mopsx_shortcuts_v1";
+        const SOUND_CLICK_KEY = "mopsx_ui_sound_click";
+        const SOUND_HOVER_KEY = "mopsx_ui_sound_hover";
+        const SHAPE_KEY = "mopsx_ui_shape";
+        const FONT_KEY = "mopsx_ui_font";
+        const SITE_COLOR_KEY = "mopsx_site_color";
+        const GLASS_OP_KEY = "mopsx_glass_opacity";
+        const GLASS_BLUR_KEY = "mopsx_glass_blur";
+        const TRANS_LANG_KEY = "mopsx_trans_lang";
+        const AI_PROV_KEY = "mopsx_ai_provider";
+        const FX_FROM_KEY = "mopsx_fx_from";
+        const FX_TO_KEY = "mopsx_fx_to";
+
+        const VALID_SHAPES = new Set(["sharp", "soft", "pill"]);
+        const VALID_FONTS = new Set(["default", "geo", "mono", "serif"]);
+        const VALID_SOUNDS = new Set(["off", "glass", "metal", "wood", "bamboo", "crystal", "stone", "synth", "ceramic", "porcelain"]);
+        const VALID_ENGINES = new Set(["google", "yandex", "duckduckgo", "bing", "brave", "ecosia"]);
+        const VALID_AI = new Set(["chatgpt", "gemini", "deepseek", "claude", "perplexity"]);
+        const VALID_FX = new Set(["USD", "EUR", "RUB", "UAH", "KZT", "BYN", "GBP", "JPY", "CNY", "TRY", "PLN", "CHF", "CAD"]);
+        const VALID_PRESETS = new Set(["center", "left", "top", "bottom", "corner", "custom"]);
+        const VALID_CSTYLE = new Set(["clean", "minimal", "serif", "bold", "glass", "neon"]);
+        const VALID_DSTYLE = new Set(["glass", "flat", "pill", "icons"]);
+        const VALID_MSTYLE = new Set(["icon", "plush"]);
+
+        const clampNum = (v, lo, hi, fb) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fb;
+        };
+        const isSafeUrl = (u) => {
+          if (typeof u !== "string") return false;
+          const s = u.trim();
+          if (!s || s.length > 512) return false;
+          if (s === "aether://newtab" || s === "mopsx://newtab" || s === NEWTAB_URL) return true;
+          try {
+            const p = new URL(s);
+            return p.protocol === "http:" || p.protocol === "https:";
+          } catch { return false; }
+        };
+        const safeHex = (v, fb) => (typeof v === "string" && /^#[0-9a-f]{3,8}$/i.test(v.trim())) ? v.trim() : fb;
+        const lsGet = (k, fb = "") => { try { const v = localStorage.getItem(k); return v === null ? fb : v; } catch { return fb; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+
+        function bytesToB64Url(bytes) {
+          let bin = "";
+          const chunk = 0x4000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+          }
+          return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+        function b64UrlToBytes(b64u) {
+          const clean = b64u.replace(/-/g, "+").replace(/_/g, "/");
+          const pad = clean.length % 4 === 0 ? "" : "=".repeat(4 - (clean.length % 4));
+          const bin = atob(clean + pad);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+        async function encodeConfigCode(obj) {
+          const jsonBytes = new TextEncoder().encode(JSON.stringify(obj));
+          if (typeof CompressionStream === "function") {
+            try {
+              const cs = new CompressionStream("deflate-raw");
+              const w = cs.writable.getWriter();
+              w.write(jsonBytes);
+              w.close();
+              const buf = await new Response(cs.readable).arrayBuffer();
+              return "MOPSX1." + bytesToB64Url(new Uint8Array(buf));
+            } catch {}
+          }
+          return "MOPSX1J." + bytesToB64Url(jsonBytes);
+        }
+        async function decodeConfigCode(rawInput) {
+          const raw = String(rawInput || "").trim();
+          if (!raw) throw new Error("Пустой код");
+          if (raw.length > 260000) throw new Error("Код слишком большой (лимит 260 КБ)");
+          let jsonText = "";
+          if (raw.startsWith("MOPSX1.")) {
+            if (typeof DecompressionStream !== "function") {
+              throw new Error("Сжатые коды не поддерживаются этой версией WebView2");
+            }
+            const bytes = b64UrlToBytes(raw.slice(7).replace(/\s+/g, ""));
+            const ds = new DecompressionStream("deflate-raw");
+            const w = ds.writable.getWriter();
+            w.write(bytes);
+            w.close();
+            const buf = await new Response(ds.readable).arrayBuffer();
+            if (buf.byteLength > 1024 * 1024) throw new Error("Распакованный конфиг слишком большой");
+            jsonText = new TextDecoder().decode(buf);
+          } else if (raw.startsWith("MOPSX1J.")) {
+            const bytes = b64UrlToBytes(raw.slice(8).replace(/\s+/g, ""));
+            jsonText = new TextDecoder().decode(bytes);
+          } else if (raw.startsWith("{")) {
+            jsonText = raw;
+          } else {
+            throw new Error("Неверный формат — нужен код MOPSX1.… или JSON");
+          }
+          const parsed = JSON.parse(jsonText);
+          if (!parsed || typeof parsed !== "object" || !parsed.sections || typeof parsed.sections !== "object") {
+            throw new Error("Повреждённая структура конфига");
+          }
+          return sanitizeConfig(parsed);
+        }
+
+        function sanitizePluginList(arr) {
+          if (!Array.isArray(arr)) return [];
+          const catMap = new Map(STORE_CATALOG.map((c) => [c.id, c]));
+          const out = [];
+          const seen = new Set();
+          for (const item of arr) {
+            if (!item || typeof item !== "object" || out.length >= 60) break;
+            const id = String(item.id || "").trim().slice(0, 64);
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
+            const enabled = !!item.enabled;
+            const cat = catMap.get(id);
+            if (item.ref && cat) {
+              out.push({ ...cat, enabled });
+              continue;
+            }
+            if (cat && !("js" in item) && !("css" in item)) {
+              out.push({ ...cat, enabled });
+              continue;
+            }
+            const name = String(item.name || cat?.name || "Плагин").trim().slice(0, 64);
+            const desc = String(item.desc || cat?.desc || "").trim().slice(0, 240);
+            const matches = String(item.matches || cat?.matches || "*").trim().slice(0, 240) || "*";
+            const css = String(item.css || "").slice(0, 32000);
+            const js = String(item.js || "").slice(0, 64000);
+            const colorA = safeHex(item.colorA, cat?.colorA || "#6366f1");
+            const colorB = safeHex(item.colorB, cat?.colorB || colorA);
+            out.push({ id, name, desc, matches, css, js, enabled, colorA, colorB });
+          }
+          return out;
+        }
+
+        function isCustomJsPlugin(pl) {
+          if (!pl || !pl.js || !pl.js.trim()) return false;
+          const cat = STORE_CATALOG.find((c) => c.id === pl.id);
+          return !cat || cat.js !== pl.js;
+        }
+
+        function sanitizeConfig(raw) {
+          const sec = raw.sections || {};
+          const clean = {
+            v: 1,
+            name: String(raw.name || "Конфиг MopsX").trim().slice(0, 40) || "Конфиг MopsX",
+            ts: Number.isFinite(Number(raw.ts)) ? Number(raw.ts) : Date.now(),
+            appVer: String(raw.appVer || "2.0.0").slice(0, 16),
+            sections: {}
+          };
+
+          if (sec.theme && typeof sec.theme === "object") {
+            const t = sec.theme;
+            clean.sections.theme = {
+              theme: THEME_NAMES[t.theme] ? t.theme : "obsidian",
+              winterMode: !!t.winterMode,
+              uiShape: VALID_SHAPES.has(t.uiShape) ? t.uiShape : "soft",
+              uiFont: VALID_FONTS.has(t.uiFont) ? t.uiFont : "default",
+              siteColor: t.siteColor !== false,
+              glassOpacity: Math.round(clampNum(t.glassOpacity, 8, 96, 52)),
+              glassBlur: Math.round(clampNum(t.glassBlur, 0, 40, 22)),
+              liquidGlass: !!t.liquidGlass,
+              quietUi: !!t.quietUi
+            };
+          }
+          if (sec.sounds && typeof sec.sounds === "object") {
+            clean.sections.sounds = {
+              clickPack: VALID_SOUNDS.has(sec.sounds.clickPack) ? sec.sounds.clickPack : "off",
+              hoverPack: VALID_SOUNDS.has(sec.sounds.hoverPack) ? sec.sounds.hoverPack : "off"
+            };
+          }
+          if (sec.newtab && typeof sec.newtab === "object") {
+            const n = sec.newtab;
+            const normPos = (p, fb) => ({
+              x: Math.round(clampNum(p?.x, 0, 100, fb.x)),
+              y: Math.round(clampNum(p?.y, 0, 100, fb.y))
+            });
+            clean.sections.newtab = {
+              preset: VALID_PRESETS.has(n.preset) ? n.preset : DEFAULT_NT_LAYOUT.preset,
+              clockStyle: VALID_CSTYLE.has(n.clockStyle) ? n.clockStyle : DEFAULT_NT_LAYOUT.clockStyle,
+              dockStyle: VALID_DSTYLE.has(n.dockStyle) ? n.dockStyle : DEFAULT_NT_LAYOUT.dockStyle,
+              bgBlur: Math.round(clampNum(n.bgBlur, 0, 40, 0)),
+              bgDim: Math.round(clampNum(n.bgDim, 0, 100, 0)),
+              bgLight: Math.round(clampNum(n.bgLight, 0, 100, 100)),
+              liveWall: n.liveWall !== false,
+              liveStyle: typeof n.liveStyle === "string" ? n.liveStyle.slice(0, 24) : "auto",
+              livePower: Math.round(clampNum(n.livePower, 0, 200, 100)),
+              iconGradMode: typeof n.iconGradMode === "string" ? n.iconGradMode.slice(0, 16) : "auto",
+              iconColorA: safeHex(n.iconColorA, DEFAULT_NT_LAYOUT.iconColorA),
+              iconColorC: safeHex(n.iconColorC, DEFAULT_NT_LAYOUT.iconColorC),
+              clockScale: Math.round(clampNum(n.clockScale, 50, 160, 100)),
+              mascotScale: Math.round(clampNum(n.mascotScale, 50, 160, 100)),
+              mascotStyle: VALID_MSTYLE.has(n.mascotStyle) ? n.mascotStyle : "icon",
+              showSeconds: !!n.showSeconds,
+              clock24h: n.clock24h !== false,
+              showGreeting: n.showGreeting !== false,
+              showMascot: n.showMascot !== false,
+              showSearch: n.showSearch !== false,
+              showDock: n.showDock !== false,
+              widgetWeather: n.widgetWeather !== false,
+              widgetNotes: !!n.widgetNotes,
+              widgetFocus: !!n.widgetFocus,
+              widgetStats: !!n.widgetStats,
+              widgetMusic: n.widgetMusic !== false,
+              weatherPos: normPos(n.weatherPos, DEFAULT_NT_LAYOUT.weatherPos),
+              notesPos: normPos(n.notesPos, DEFAULT_NT_LAYOUT.notesPos),
+              focusPos: normPos(n.focusPos, DEFAULT_NT_LAYOUT.focusPos),
+              statsPos: normPos(n.statsPos, DEFAULT_NT_LAYOUT.statsPos),
+              musicPos: normPos(n.musicPos, DEFAULT_NT_LAYOUT.musicPos),
+              greetingPos: normPos(n.greetingPos, DEFAULT_NT_LAYOUT.greetingPos),
+              mascotPos: normPos(n.mascotPos, DEFAULT_NT_LAYOUT.mascotPos),
+              clockPos: normPos(n.clockPos, DEFAULT_NT_LAYOUT.clockPos),
+              searchPos: normPos(n.searchPos, DEFAULT_NT_LAYOUT.searchPos),
+              dockPos: normPos(n.dockPos, DEFAULT_NT_LAYOUT.dockPos)
+            };
+          }
+          if (sec.settings && typeof sec.settings === "object") {
+            const s = sec.settings;
+            const validLang = (window.mopsI18n && Array.isArray(window.mopsI18n.langs) && window.mopsI18n.langs.some((l) => l.code === s.uiLang))
+              ? s.uiLang
+              : (typeof s.uiLang === "string" && /^[a-z]{2,5}$/i.test(s.uiLang) ? s.uiLang.toLowerCase() : "ru");
+            const activeHome = isSafeUrl(s.homeUrl) ? s.homeUrl.trim() : NEWTAB_URL;
+            clean.sections.settings = {
+              uiLang: validLang,
+              searchEngine: VALID_ENGINES.has(s.searchEngine) ? s.searchEngine : "google",
+              homeUrl: activeHome,
+              restoreSession: s.restoreSession !== false,
+              verticalTabs: !!s.verticalTabs,
+              showBookmarksBar: s.showBookmarksBar !== false,
+              alwaysOnTop: !!s.alwaysOnTop,
+              defaultZoom: Math.round(clampNum(s.defaultZoom, 0.5, 2.0, 1.0) * 10) / 10,
+              shield: s.shield !== false,
+              trackingLevel: Math.round(clampNum(s.trackingLevel, 0, 3, 2)),
+              httpsOnly: !!s.httpsOnly,
+              clearOnExit: !!s.clearOnExit,
+              autoSleep: Math.round(clampNum(s.autoSleep, 0, 1440, 5)),
+              prewarm: s.prewarm !== false,
+              transLang: (typeof s.transLang === "string" && /^[a-z-]{2,8}$/i.test(s.transLang)) ? s.transLang : "ru",
+              aiProvider: VALID_AI.has(s.aiProvider) ? s.aiProvider : "chatgpt",
+              fxFrom: VALID_FX.has(s.fxFrom) ? s.fxFrom : "USD",
+              fxTo: VALID_FX.has(s.fxTo) ? s.fxTo : "RUB"
+            };
+          }
+          if (Array.isArray(sec.plugins)) {
+            clean.sections.plugins = sanitizePluginList(sec.plugins);
+          }
+          if (Array.isArray(sec.shortcuts)) {
+            clean.sections.shortcuts = sec.shortcuts
+              .filter((x) => x && typeof x === "object" && isSafeUrl(x.url))
+              .slice(0, 24)
+              .map((x) => ({
+                name: String(x.name || "").trim().slice(0, 40) || "Сайт",
+                url: x.url.trim()
+              }));
+          }
+          if (!Object.keys(clean.sections).length) {
+            throw new Error("В конфиге нет поддерживаемых разделов");
+          }
+          return clean;
+        }
+
+        function buildExportPayload(selectedKeys, name) {
+          const curTheme = document.documentElement.getAttribute("data-theme") || "obsidian";
+          const sections = {};
+          if (selectedKeys.has("theme")) {
+            sections.theme = {
+              theme: THEME_NAMES[curTheme] ? curTheme : "obsidian",
+              winterMode: !!ntLayout.winterMode,
+              uiShape: VALID_SHAPES.has(lsGet(SHAPE_KEY, "soft")) ? lsGet(SHAPE_KEY, "soft") : "soft",
+              uiFont: VALID_FONTS.has(lsGet(FONT_KEY, "default")) ? lsGet(FONT_KEY, "default") : "default",
+              siteColor: lsGet(SITE_COLOR_KEY, "1") !== "0",
+              glassOpacity: Math.round(clampNum(lsGet(GLASS_OP_KEY, "52"), 8, 96, 52)),
+              glassBlur: Math.round(clampNum(lsGet(GLASS_BLUR_KEY, "22"), 0, 40, 22)),
+              liquidGlass: !!ntLayout.liquidGlass,
+              quietUi: !!ntLayout.quietUi
+            };
+          }
+          if (selectedKeys.has("sounds")) {
+            const c = lsGet(SOUND_CLICK_KEY, "off");
+            const h = lsGet(SOUND_HOVER_KEY, "off");
+            sections.sounds = {
+              clickPack: VALID_SOUNDS.has(c) ? c : "off",
+              hoverPack: VALID_SOUNDS.has(h) ? h : "off"
+            };
+          }
+          if (selectedKeys.has("newtab")) {
+            const ntCopy = { ...ntLayout };
+            delete ntCopy.weatherCity;
+            delete ntCopy.customAutoA;
+            delete ntCopy.customAutoC;
+            delete ntCopy.winterMode;
+            delete ntCopy.liquidGlass;
+            delete ntCopy.quietUi;
+            sections.newtab = ntCopy;
+          }
+          if (selectedKeys.has("settings")) {
+            const activeEng = document.querySelector("#search-radios .radio-card.active")?.dataset.engine || "google";
+            const activeTrk = Number(document.querySelector("#tracking-radios .radio-card.active")?.dataset.level ?? 2);
+            const activeSlp = Number(document.querySelector("#sleep-seg button.active")?.dataset.min ?? 5);
+            const isCustomHome = $("home-mode")?.value === "custom";
+            const homeVal = isCustomHome ? (($("home-url-input")?.value || "").trim() || NEWTAB_URL) : NEWTAB_URL;
+            sections.settings = {
+              uiLang: window.mopsI18n ? window.mopsI18n.getLang() : lsGet("mopsx_ui_lang", "ru"),
+              searchEngine: VALID_ENGINES.has(activeEng) ? activeEng : "google",
+              homeUrl: isSafeUrl(homeVal) ? homeVal : NEWTAB_URL,
+              restoreSession: !!$("chk-restore")?.checked,
+              verticalTabs: !!$("chk-vertical")?.checked,
+              showBookmarksBar: lastUiState.showBookmarksBar !== false,
+              alwaysOnTop: !!$("chk-ontop")?.checked,
+              defaultZoom: zoomFactor,
+              shield: !!$("chk-shield")?.checked,
+              trackingLevel: activeTrk,
+              httpsOnly: !!$("chk-https-only")?.checked,
+              clearOnExit: !!$("chk-clear-exit")?.checked,
+              autoSleep: activeSlp,
+              prewarm: !!$("chk-prewarm")?.checked,
+              transLang: lsGet(TRANS_LANG_KEY, "ru"),
+              aiProvider: VALID_AI.has(lsGet(AI_PROV_KEY, "chatgpt")) ? lsGet(AI_PROV_KEY, "chatgpt") : "chatgpt",
+              fxFrom: VALID_FX.has(lsGet(FX_FROM_KEY, "USD")) ? lsGet(FX_FROM_KEY, "USD") : "USD",
+              fxTo: VALID_FX.has(lsGet(FX_TO_KEY, "RUB")) ? lsGet(FX_TO_KEY, "RUB") : "RUB"
+            };
+          }
+          if (selectedKeys.has("plugins")) {
+            const catMap = new Map(STORE_CATALOG.map((c) => [c.id, c]));
+            sections.plugins = settingsPlugins.map((pl) => {
+              if (!pl || !pl.id) return null;
+              const cat = catMap.get(pl.id);
+              if (cat && (pl.js || "") === (cat.js || "") && (pl.css || "") === (cat.css || "") && (pl.matches || "*") === (cat.matches || "*")) {
+                return { id: pl.id, enabled: !!pl.enabled, ref: 1 };
+              }
+              return {
+                id: pl.id,
+                name: pl.name || "Плагин",
+                desc: pl.desc || "",
+                matches: pl.matches || "*",
+                css: pl.css || "",
+                js: pl.js || "",
+                enabled: !!pl.enabled,
+                colorA: pl.colorA || "#6366f1",
+                colorB: pl.colorB || pl.colorA || "#6366f1"
+              };
+            }).filter(Boolean);
+          }
+          if (selectedKeys.has("shortcuts")) {
+            try {
+              const sc = JSON.parse(lsGet(SHORTCUTS_KEY, "[]"));
+              if (Array.isArray(sc)) {
+                sections.shortcuts = sc.filter((x) => x && isSafeUrl(x.url)).slice(0, 24).map((x) => ({
+                  name: String(x.name || "Сайт").slice(0, 40),
+                  url: x.url.trim()
+                }));
+              }
+            } catch {}
+          }
+          return {
+            v: 1,
+            name: String(name || "Мой конфиг MopsX").trim().slice(0, 40) || "Мой конфиг MopsX",
+            ts: Date.now(),
+            appVer: ($("upd-cur-ver")?.textContent || "2.0.0").replace(/^v/i, ""),
+            sections
+          };
+        }
+
+        function applyParsedConfig(cfg, pickedKeys, plugMode) {
+          const sec = cfg.sections || {};
+          let applied = 0;
+
+          if (pickedKeys.has("theme") && sec.theme) {
+            const t = sec.theme;
+            lsSet(SHAPE_KEY, t.uiShape);
+            lsSet(FONT_KEY, t.uiFont);
+            lsSet(SITE_COLOR_KEY, t.siteColor ? "1" : "0");
+            lsSet(GLASS_OP_KEY, String(t.glassOpacity));
+            lsSet(GLASS_BLUR_KEY, String(t.glassBlur));
+            ntLayout.winterMode = !!t.winterMode;
+            ntLayout.liquidGlass = !!t.liquidGlass;
+            ntLayout.quietUi = !!t.quietUi;
+            setThemeVisual(t.theme, true);
+            post({ action: "settings_update", key: "theme", value: t.theme });
+            post({ action: "settings_update", key: "winterMode", value: !!t.winterMode });
+            renderNtControls();
+            commitNtLayout();
+            applied++;
+          }
+          if (pickedKeys.has("sounds") && sec.sounds) {
+            lsSet(SOUND_CLICK_KEY, sec.sounds.clickPack);
+            lsSet(SOUND_HOVER_KEY, sec.sounds.hoverPack);
+            if (window.mopsUiSounds) {
+              window.mopsUiSounds.setClickPack(sec.sounds.clickPack);
+              window.mopsUiSounds.setHoverPack(sec.sounds.hoverPack);
+            }
+            applied++;
+          }
+          if (pickedKeys.has("newtab") && sec.newtab) {
+            const keepWeatherCity = ntLayout.weatherCity || "";
+            const keepWinter = ntLayout.winterMode;
+            const keepLg = ntLayout.liquidGlass;
+            const keepQuiet = ntLayout.quietUi;
+            ntLayout = {
+              ...cloneDefaultLayout(),
+              ...sec.newtab,
+              weatherCity: keepWeatherCity,
+              winterMode: pickedKeys.has("theme") && sec.theme ? !!sec.theme.winterMode : keepWinter,
+              liquidGlass: pickedKeys.has("theme") && sec.theme ? !!sec.theme.liquidGlass : keepLg,
+              quietUi: pickedKeys.has("theme") && sec.theme ? !!sec.theme.quietUi : keepQuiet
+            };
+            renderNtControls();
+            commitNtLayout();
+            applied++;
+          }
+          if (pickedKeys.has("settings") && sec.settings) {
+            const s = sec.settings;
+            if (window.mopsI18n) {
+              const code = window.mopsI18n.setLang(s.uiLang);
+              window.mopsI18n.applyDom(document.body);
+              if ($("sel-ui-lang")) $("sel-ui-lang").value = code;
+            }
+            lsSet(TRANS_LANG_KEY, s.transLang);
+            lsSet(AI_PROV_KEY, s.aiProvider);
+            lsSet(FX_FROM_KEY, s.fxFrom);
+            lsSet(FX_TO_KEY, s.fxTo);
+            lastUiState.verticalTabs = s.verticalTabs;
+            lastUiState.showBookmarksBar = s.showBookmarksBar;
+            if ($("chk-restore")) $("chk-restore").checked = s.restoreSession;
+            if ($("chk-vertical")) $("chk-vertical").checked = s.verticalTabs;
+            if ($("chk-ontop")) $("chk-ontop").checked = s.alwaysOnTop;
+            if ($("chk-shield")) $("chk-shield").checked = s.shield;
+            if ($("chk-https-only")) $("chk-https-only").checked = s.httpsOnly;
+            if ($("chk-clear-exit")) $("chk-clear-exit").checked = s.clearOnExit;
+            if ($("chk-prewarm")) $("chk-prewarm").checked = s.prewarm;
+            zoomFactor = s.defaultZoom;
+            renderZoom();
+            const isDefHome = s.homeUrl === NEWTAB_URL || s.homeUrl === "aether://newtab" || s.homeUrl === "mopsx://newtab";
+            if ($("home-mode")) $("home-mode").value = isDefHome ? "newtab" : "custom";
+            if ($("home-custom-row")) $("home-custom-row").classList.toggle("hidden", isDefHome);
+            if ($("home-url-input")) $("home-url-input").value = isDefHome ? "" : s.homeUrl;
+            document.querySelectorAll("#search-radios .radio-card").forEach((c) => c.classList.toggle("active", c.dataset.engine === s.searchEngine));
+            document.querySelectorAll("#tracking-radios .radio-card").forEach((c) => c.classList.toggle("active", Number(c.dataset.level) === s.trackingLevel));
+            document.querySelectorAll("#sleep-seg button").forEach((b) => b.classList.toggle("active", Number(b.dataset.min) === s.autoSleep));
+
+            [
+              ["uiLang", s.uiLang],
+              ["searchEngine", s.searchEngine],
+              ["homeUrl", s.homeUrl],
+              ["restoreSession", s.restoreSession],
+              ["verticalTabs", s.verticalTabs],
+              ["showBookmarksBar", s.showBookmarksBar],
+              ["alwaysOnTop", s.alwaysOnTop],
+              ["defaultZoom", s.defaultZoom],
+              ["shield", s.shield],
+              ["trackingLevel", s.trackingLevel],
+              ["httpsOnly", s.httpsOnly],
+              ["clearOnExit", s.clearOnExit],
+              ["autoSleep", s.autoSleep],
+              ["prewarm", s.prewarm]
+            ].forEach(([k, v]) => post({ action: "settings_update", key: k, value: v }));
+            applied++;
+          }
+          if (pickedKeys.has("plugins") && Array.isArray(sec.plugins)) {
+            let nextPlugins;
+            if (plugMode === "replace") {
+              nextPlugins = sec.plugins.slice();
+            } else {
+              const map = new Map(settingsPlugins.map((p) => [p.id, p]));
+              sec.plugins.forEach((p) => map.set(p.id, p));
+              nextPlugins = Array.from(map.values());
+            }
+            savePluginsFromSettings(nextPlugins);
+            applied++;
+          }
+          if (pickedKeys.has("shortcuts") && Array.isArray(sec.shortcuts)) {
+            lsSet(SHORTCUTS_KEY, JSON.stringify(sec.shortcuts));
+            applied++;
+          }
+          window.dispatchEvent(new Event("mopsx_cfg_sync"));
+          return applied;
+        }
+
+        const SEC_DESC = {
+          theme: (t) => `Тема: ${THEME_NAMES[t.theme] || t.theme} · ${t.uiShape} · ${t.uiFont}${t.winterMode ? " · зима" : ""}`,
+          sounds: (s) => `Клик: ${s.clickPack} · Наведение: ${s.hoverPack}`,
+          newtab: (n) => `Макет: ${n.preset} · Часы: ${n.clockStyle} · Док: ${n.dockStyle}`,
+          settings: (s) => `Поиск: ${s.searchEngine} · Язык: ${s.uiLang} · Зум: ${Math.round(s.defaultZoom * 100)}%${s.verticalTabs ? " · вертикальные" : ""}`,
+          plugins: (p) => `Плагинов: ${p.length} (вкл: ${p.filter((x) => x.enabled).length})`,
+          shortcuts: (sc) => `Ярлыков: ${sc.length}`
+        };
+        const SEC_TITLE = {
+          theme: "Тема и вид браузера",
+          sounds: "Звуки интерфейса",
+          newtab: "Новая вкладка и виджеты",
+          settings: "Основные настройки",
+          plugins: "Плагины",
+          shortcuts: "Ярлыки новой вкладки"
+        };
+
+        let pendingImport = null;
+        let plugImportMode = "merge";
+        const getSelectedExportKeys = () => {
+          const s = new Set();
+          document.querySelectorAll("#cfg-export-checks input[data-csec]:checked").forEach((inp) => s.add(inp.dataset.csec));
+          return s;
+        };
+        const setImportStatus = (txt, isOk = false) => {
+          const el = $("cfg-import-status");
+          if (!el) return;
+          if (!txt) { el.classList.add("hidden"); return; }
+          el.textContent = txt;
+          el.classList.toggle("ok", !!isOk);
+          el.classList.remove("hidden");
+        };
+
+        async function runExportCode(copyAfter = false) {
+          const keys = getSelectedExportKeys();
+          if (!keys.size) { toast("Выбери хотя бы один раздел"); return ""; }
+          const payload = buildExportPayload(keys, $("cfg-export-name")?.value || "Мой конфиг MopsX");
+          const code = await encodeConfigCode(payload);
+          const out = $("cfg-export-out");
+          if (out) out.value = code;
+          if ($("cfg-export-size")) $("cfg-export-size").textContent = `${code.length} симв.`;
+          if (copyAfter) {
+            try { await navigator.clipboard.writeText(code); toast("Код конфига скопирован"); } catch { out?.select(); toast("Выдели и скопируй код"); }
+          } else {
+            toast("Код конфига готов");
+          }
+          return code;
+        }
+        $("btn-cfg-gen")?.addEventListener("click", () => runExportCode(false));
+        $("btn-cfg-copy")?.addEventListener("click", async () => {
+          const cur = ($("cfg-export-out")?.value || "").trim();
+          if (!cur) { await runExportCode(true); return; }
+          try { await navigator.clipboard.writeText(cur); toast("Код конфига скопирован"); } catch { $("cfg-export-out")?.select(); toast("Выдели и скопируй код"); }
+        });
+        $("btn-cfg-download")?.addEventListener("click", async () => {
+          const keys = getSelectedExportKeys();
+          if (!keys.size) { toast("Выбери хотя бы один раздел"); return; }
+          const nm = ($("cfg-export-name")?.value || "mopsx-config").trim().replace(/[^\wа-яА-ЯёЁ-]+/g, "_") || "mopsx-config";
+          const code = await runExportCode(false);
+          const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${nm}.mopsx`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          toast("Файл .mopsx сохранён");
+        });
+
+        function renderImportPreview(cfg) {
+          pendingImport = cfg;
+          const box = $("cfg-preview");
+          const secsBox = $("cfg-prev-sections");
+          const chipsBox = $("cfg-prev-plug-chips");
+          const modeWrap = $("cfg-prev-plugins-wrap");
+          if (!box || !secsBox) return;
+          $("cfg-prev-name").textContent = cfg.name;
+          const dt = new Date(cfg.ts);
+          const dStr = Number.isFinite(dt.getTime()) ? dt.toLocaleDateString("ru-RU") : "";
+          $("cfg-prev-meta").textContent = `MopsX v${cfg.appVer}${dStr ? ` · ${dStr}` : ""}`;
+          const keys = Object.keys(cfg.sections);
+          $("cfg-prev-count").textContent = `Разделов: ${keys.length}`;
+          secsBox.innerHTML = "";
+          keys.forEach((k) => {
+            const lbl = document.createElement("label");
+            lbl.className = "cfg-check";
+            const inp = document.createElement("input");
+            inp.type = "checkbox";
+            inp.checked = true;
+            inp.dataset.isec = k;
+            const wrap = document.createElement("span");
+            wrap.className = "cfg-check-txt";
+            const t = document.createElement("span");
+            t.className = "cfg-check-title";
+            t.textContent = SEC_TITLE[k] || k;
+            const s = document.createElement("span");
+            s.className = "cfg-check-sub";
+            s.textContent = SEC_DESC[k] ? SEC_DESC[k](cfg.sections[k]) : "";
+            wrap.append(t, s);
+            lbl.append(inp, wrap);
+            secsBox.appendChild(lbl);
+          });
+          if (Array.isArray(cfg.sections.plugins) && cfg.sections.plugins.length) {
+            modeWrap?.classList.remove("hidden");
+            if (chipsBox) {
+              chipsBox.innerHTML = "";
+              cfg.sections.plugins.forEach((pl) => {
+                const chip = document.createElement("span");
+                const isCustom = isCustomJsPlugin(pl);
+                chip.className = "cfg-pill" + (isCustom ? " is-custom-js" : "");
+                chip.textContent = (pl.enabled ? "" : "[выкл] ") + pl.name + (isCustom ? " · свой JS" : "");
+                chipsBox.appendChild(chip);
+              });
+            }
+          } else {
+            modeWrap?.classList.add("hidden");
+            if (chipsBox) chipsBox.innerHTML = "";
+          }
+          box.classList.remove("hidden");
+        }
+
+        async function parseImportInput() {
+          const raw = ($("cfg-import-in")?.value || "").trim();
+          if (!raw) {
+            pendingImport = null;
+            $("cfg-preview")?.classList.add("hidden");
+            setImportStatus("", false);
+            return;
+          }
+          try {
+            const cfg = await decodeConfigCode(raw);
+            setImportStatus("Код проверен — выбери разделы и нажми «Применить выбранное».", true);
+            renderImportPreview(cfg);
+          } catch (err) {
+            pendingImport = null;
+            $("cfg-preview")?.classList.add("hidden");
+            setImportStatus(err?.message || "Не удалось разобрать код", false);
+          }
+        }
+        let parseTimer = 0;
+        $("cfg-import-in")?.addEventListener("input", () => {
+          clearTimeout(parseTimer);
+          parseTimer = setTimeout(parseImportInput, 260);
+        });
+        $("btn-cfg-parse")?.addEventListener("click", parseImportInput);
+        $("btn-cfg-paste")?.addEventListener("click", async () => {
+          try {
+            const txt = await navigator.clipboard.readText();
+            if ($("cfg-import-in")) $("cfg-import-in").value = txt;
+            parseImportInput();
+          } catch {
+            toast("Вставь код вручную через Ctrl+V");
+            $("cfg-import-in")?.focus();
+          }
+        });
+        $("btn-cfg-file")?.addEventListener("click", () => $("cfg-file-input")?.click());
+        $("cfg-file-input")?.addEventListener("change", (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => {
+            if ($("cfg-import-in")) $("cfg-import-in").value = String(r.result || "");
+            parseImportInput();
+          };
+          r.readAsText(f, "utf-8");
+          e.target.value = "";
+        });
+        $("cfg-plug-mode-seg")?.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-pmode]");
+          if (!btn) return;
+          plugImportMode = btn.dataset.pmode === "replace" ? "replace" : "merge";
+          document.querySelectorAll("#cfg-plug-mode-seg button").forEach((b) => {
+            b.classList.toggle("active", b.dataset.pmode === plugImportMode);
+          });
+        });
+        $("btn-cfg-cancel-prev")?.addEventListener("click", () => {
+          pendingImport = null;
+          $("cfg-preview")?.classList.add("hidden");
+          setImportStatus("", false);
+        });
+        $("btn-cfg-apply")?.addEventListener("click", () => {
+          if (!pendingImport) return;
+          const picked = new Set();
+          document.querySelectorAll("#cfg-prev-sections input[data-isec]:checked").forEach((inp) => picked.add(inp.dataset.isec));
+          if (!picked.size) { toast("Выбери хотя бы один раздел"); return; }
+          const cnt = applyParsedConfig(pendingImport, picked, plugImportMode);
+          setImportStatus(`Применено разделов: ${cnt}. Всё обновлено.`, true);
+          toast(`Конфиг «${pendingImport.name}» применён`);
+        });
+
+        // Saved local profiles
+        function loadSavedProfiles() {
+          try {
+            const arr = JSON.parse(lsGet(SAVED_CFG_KEY, "[]"));
+            return Array.isArray(arr) ? arr : [];
+          } catch { return []; }
+        }
+        function saveProfilesList(list) {
+          lsSet(SAVED_CFG_KEY, JSON.stringify(list.slice(0, 20)));
+        }
+        function renderSavedProfiles() {
+          const list = loadSavedProfiles();
+          if ($("cfg-saved-badge")) $("cfg-saved-badge").textContent = String(list.length);
+          const box = $("cfg-saved-list");
+          if (!box) return;
+          box.innerHTML = "";
+          if (!list.length) {
+            box.innerHTML = `<div class="cfg-note">Пока нет сохранённых профилей. Сохрани текущий сетап, чтобы быстро переключаться или отправлять друзьям.</div>`;
+            return;
+          }
+          list.forEach((p, idx) => {
+            const row = document.createElement("div");
+            row.className = "cfg-preset-row";
+            const info = document.createElement("div");
+            info.className = "cfg-preset-info";
+            const nm = document.createElement("div");
+            nm.className = "cfg-preset-name";
+            nm.textContent = p.name || "Профиль";
+            const sub = document.createElement("div");
+            sub.className = "cfg-preset-sub";
+            const dt = new Date(p.ts || Date.now()).toLocaleDateString("ru-RU");
+            const secNames = Object.keys(p.sections || {}).map((k) => SEC_TITLE[k] || k).join(" · ");
+            sub.textContent = `${dt} · ${secNames}`;
+            info.append(nm, sub);
+            const acts = document.createElement("div");
+            acts.className = "btn-row";
+            acts.style.gap = "6px";
+            const bApply = document.createElement("button");
+            bApply.type = "button";
+            bApply.className = "btn btn-primary";
+            bApply.textContent = "Применить";
+            bApply.addEventListener("click", () => {
+              try {
+                const clean = sanitizeConfig(p);
+                applyParsedConfig(clean, new Set(Object.keys(clean.sections)), "replace");
+                toast(`Профиль «${clean.name}» применён`);
+              } catch { toast("Профиль повреждён"); }
+            });
+            const bCode = document.createElement("button");
+            bCode.type = "button";
+            bCode.className = "btn";
+            bCode.textContent = "Код";
+            bCode.addEventListener("click", async () => {
+              const code = await encodeConfigCode(p);
+              try { await navigator.clipboard.writeText(code); toast("Код профиля скопирован"); } catch {
+                if ($("cfg-export-out")) $("cfg-export-out").value = code;
+                toast("Код выведен выше в поле экспорта");
+              }
+            });
+            const bDel = document.createElement("button");
+            bDel.type = "button";
+            bDel.className = "btn btn-danger";
+            bDel.textContent = "Удалить";
+            bDel.addEventListener("click", () => {
+              const next = loadSavedProfiles();
+              next.splice(idx, 1);
+              saveProfilesList(next);
+              renderSavedProfiles();
+            });
+            acts.append(bApply, bCode, bDel);
+            row.append(info, acts);
+            box.appendChild(row);
+          });
+        }
+        $("btn-cfg-save-local")?.addEventListener("click", () => {
+          const nm = ($("cfg-save-name")?.value || "").trim() || `Профиль ${loadSavedProfiles().length + 1}`;
+          const keys = getSelectedExportKeys();
+          const useKeys = keys.size ? keys : new Set(["theme", "sounds", "newtab", "settings", "plugins"]);
+          const payload = buildExportPayload(useKeys, nm);
+          const list = loadSavedProfiles();
+          list.unshift(payload);
+          saveProfilesList(list);
+          if ($("cfg-save-name")) $("cfg-save-name").value = "";
+          renderSavedProfiles();
+          toast(`Профиль «${nm}» сохранён`);
+        });
+        renderSavedProfiles();
+      })();
     })();
   </script>
   <svg id="lg-svg-defs" style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">

@@ -259,6 +259,11 @@
     playClick(classify(el), undefined, false);
   }, { passive: true });
 
+  window.addEventListener("storage", (e) => {
+    if (e.key === CLICK_KEY) clickPack = readKey(CLICK_KEY);
+    if (e.key === HOVER_KEY) hoverPack = readKey(HOVER_KEY);
+  });
+
   window.mopsUiSounds = {
     CLICK_KEY,
     HOVER_KEY,

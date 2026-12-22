@@ -6080,18 +6080,26 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             }
             return;
         }
-        if (action == "open_settings_plugins") {
+        if (action == "open_settings_plugins" || action == "open_settings_section") {
+            std::string sec = (action == "open_settings_plugins") ? "plugins" : JsonGetString(json, "section");
+            if (sec != "general" && sec != "home" && sec != "search" && sec != "privacy" &&
+                sec != "performance" && sec != "plugins" && sec != "configs") {
+                sec = "general";
+            }
             bool found = false;
             for (auto& pt : tabs) {
                 if (pt->url == kSettingsUrl) {
                     SwitchTab(pt->id);
-                    if (pt->webview) pt->webview->PostWebMessageAsJson(L"{\"type\":\"open_section\",\"section\":\"plugins\"}");
+                    if (pt->webview) {
+                        std::string msg = "{\"type\":\"open_section\",\"section\":\"" + sec + "\"}";
+                        pt->webview->PostWebMessageAsJson(Utf8ToWide(msg).c_str());
+                    }
                     found = true;
                     break;
                 }
             }
             if (!found) {
-                pending_settings_section = "plugins";
+                pending_settings_section = sec;
                 CreateTab(kSettingsUrl, true);
             }
             return;

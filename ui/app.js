@@ -2661,6 +2661,13 @@
             onClick: () => { state.quickView = "updates"; renderPanel(); loadAnalyticsAndReleases(false); }
           },
           {
+            label: "Конфиги и обмен",
+            color: "#a78bfa",
+            icon: `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><path d="M12.5 14.5h4M14.5 12.5v4"/></svg>`,
+            rightText: "Код",
+            onClick: () => { togglePanel("settings"); send({ action: "open_settings_section", section: "configs" }); }
+          },
+          {
             label: "Все настройки",
             color: "#cbd5e1",
             icon: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>`,
@@ -5192,6 +5199,23 @@
     } else if (e.key === GLASS_OP_KEY || e.key === GLASS_BLUR_KEY) {
       applyGlassSettings();
       if (state.openPanel === "settings") renderPanel();
+    } else if (e.key === "mopsx_trans_lang" && e.newValue) {
+      selectedTransLang = e.newValue;
+    } else if (e.key === "mopsx_ai_provider" && e.newValue) {
+      if (typeof AI_PROVIDERS === "object" && AI_PROVIDERS[e.newValue]) {
+        aiProvider = e.newValue;
+        if (typeof syncAiProvBtns === "function") syncAiProvBtns();
+      }
+    } else if (e.key === "mopsx_fx_from" && e.newValue) {
+      if (typeof FX_CODES !== "undefined" && FX_CODES.has(e.newValue)) {
+        fxFrom = e.newValue;
+        if (typeof updateCurrView === "function") updateCurrView();
+      }
+    } else if (e.key === "mopsx_fx_to" && e.newValue) {
+      if (typeof FX_CODES !== "undefined" && FX_CODES.has(e.newValue)) {
+        fxTo = e.newValue;
+        if (typeof updateCurrView === "function") updateCurrView();
+      }
     }
   });
   // Global Winter Mode snow across browser chrome
