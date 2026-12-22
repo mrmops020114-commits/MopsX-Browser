@@ -2747,15 +2747,15 @@
               <button type="button" class="btn" id="btn-cfg-copy">Копировать код</button>
               <button type="button" class="btn" id="btn-cfg-download">Сохранить файл .mopsx</button>
             </div>
-            <textarea id="cfg-export-out" class="cfg-code" readonly placeholder="Нажми «Сгенерировать код» — получишь короткий код вида MOPSX1.… для отправки другу"></textarea>
+            <textarea id="cfg-export-out" class="cfg-code" readonly placeholder="Нажми «Сгенерировать код» — получишь короткий код вида MX2.… для отправки другу"></textarea>
           </div>
 
           <div class="card" data-keywords="импорт конфиг вставить код друга применить загрузить файл">
             <div class="card-title">
               <span>Импортировать конфиг друга</span>
-              <span class="badge">MOPSX1</span>
+              <span class="badge">MX2 / MOPSX1</span>
             </div>
-            <textarea id="cfg-import-in" class="cfg-code" placeholder="Вставь сюда код MOPSX1.… или JSON-конфиг..."></textarea>
+            <textarea id="cfg-import-in" class="cfg-code" placeholder="Вставь сюда код MX2.… (или старый MOPSX1.… / JSON)..."></textarea>
             <div class="btn-row">
               <button type="button" class="btn" id="btn-cfg-paste">Вставить из буфера</button>
               <button type="button" class="btn" id="btn-cfg-file">Загрузить файл</button>
@@ -4293,7 +4293,7 @@
         : () => {};
 
       // ======================================================================
-      // Config Share System (MOPSX1. deflated base64url + local profiles)
+      // Config Share System (MX2. compact binary delta codec + MOPSX1 compat)
       // ======================================================================
       (() => {
         const SAVED_CFG_KEY = "mopsx_saved_configs_v1";
@@ -4339,6 +4339,432 @@
         const lsGet = (k, fb = "") => { try { const v = localStorage.getItem(k); return v === null ? fb : v; } catch { return fb; } };
         const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
 
+        // Fixed append-only tables for ultra-compact MX2. binary delta codes
+        const MX2_THEMES = ["obsidian", "titanium", "eclipse", "kyoto", "glacial", "monolith", "nebula", "matcha"];
+        const MX2_SHAPES = ["sharp", "soft", "pill"];
+        const MX2_FONTS = ["default", "geo", "mono", "serif"];
+        const MX2_SOUNDS = ["off", "glass", "metal", "wood", "bamboo", "crystal", "stone", "synth", "ceramic", "porcelain"];
+        const MX2_ENGINES = ["google", "yandex", "duckduckgo", "bing", "brave", "ecosia"];
+        const MX2_AI = ["chatgpt", "gemini", "deepseek", "claude", "perplexity"];
+        const MX2_FX = ["USD", "EUR", "RUB", "UAH", "KZT", "BYN", "GBP", "JPY", "CNY", "TRY", "PLN", "CHF", "CAD"];
+        const MX2_PRESETS = ["center", "left", "top", "bottom", "corner", "custom"];
+        const MX2_CSTYLE = ["clean", "minimal", "serif", "bold", "glass", "neon"];
+        const MX2_DSTYLE = ["glass", "flat", "pill", "icons"];
+        const MX2_MSTYLE = ["icon", "plush"];
+        const MX2_LANGS = ["ru", "en", "uk", "be", "kk", "de", "fr", "es", "it", "pt", "pl", "tr", "nl", "cs", "sv", "ar", "hi", "zh", "ja", "ko"];
+        const MX2_CAT_IDS = [
+          "cat-ai-assist", "cat-chess-assist", "cat-hide-cookies", "cat-pip-video",
+          "cat-vid-speed", "cat-audio-boost", "cat-code-copy", "cat-yt-ambient",
+          "cat-yt-shorts-hide", "cat-yt-frame-shot", "cat-media-loop", "cat-auto-pause-tab",
+          "cat-link-preview", "cat-stop-autoplay", "cat-referrer-clean", "cat-hide-chats",
+          "cat-blur-spoilers", "cat-color-picker", "cat-word-counter", "cat-pomodoro",
+          "cat-focus-read", "cat-word-highlight", "cat-form-draft", "cat-img-lightbox",
+          "cat-clean-print", "cat-unlock-scroll", "cat-sleek-scroll", "cat-warm-night",
+          "cat-input-glow", "cat-cinema-dim", "cat-custom-font", "cat-calculator", "cat-currency"
+        ];
+        const MX2_NT_BOOLS = [
+          "liveWall", "showSeconds", "clock24h", "showGreeting", "showMascot", "showSearch",
+          "showDock", "widgetWeather", "widgetNotes", "widgetFocus", "widgetStats", "widgetMusic"
+        ];
+        const MX2_NT_SLIDERS = [
+          ["bgBlur", 0, 40], ["bgDim", 0, 100], ["bgLight", 100, 100],
+          ["livePower", 100, 200], ["clockScale", 100, 160], ["mascotScale", 100, 160]
+        ];
+        const MX2_NT_POS = [
+          "weatherPos", "notesPos", "focusPos", "statsPos", "musicPos",
+          "greetingPos", "mascotPos", "clockPos", "searchPos", "dockPos"
+        ];
+        const MX2_SET_BOOLS = [
+          ["restoreSession", true], ["verticalTabs", false], ["showBookmarksBar", true], ["alwaysOnTop", false],
+          ["shield", true], ["httpsOnly", false], ["clearOnExit", false], ["prewarm", true]
+        ];
+        const MX2_TE = new TextEncoder();
+        const MX2_TD = new TextDecoder();
+        const mx2Idx = (arr, v, fb = 0) => { const i = arr.indexOf(v); return i >= 0 ? i : fb; };
+        const mx2HexToRgb = (hex, fb) => {
+          const s = String(hex || "").trim().replace(/^#/, "");
+          if (/^[0-9a-f]{3}$/i.test(s)) return [parseInt(s[0] + s[0], 16), parseInt(s[1] + s[1], 16), parseInt(s[2] + s[2], 16)];
+          if (/^[0-9a-f]{6,8}$/i.test(s)) return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+          return fb;
+        };
+        const mx2RgbToHex = (r, g, b) => "#" + [r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+        function makeBinWriter() {
+          const b = [];
+          const w = {
+            u8(v) { b.push(v & 255); },
+            u16(v) { b.push(v & 255, (v >> 8) & 255); },
+            vu(v) {
+              let n = Math.max(0, Math.floor(v));
+              while (n >= 0x80) { b.push((n & 0x7f) | 0x80); n = Math.floor(n / 128); }
+              b.push(n);
+            },
+            bytes(arr) { for (let i = 0; i < arr.length; i++) b.push(arr[i]); },
+            str(s) { const u = MX2_TE.encode(String(s || "")); w.vu(u.length); w.bytes(u); },
+            rgb(hex, fb) { const [r, g, bl] = mx2HexToRgb(hex, fb); b.push(r, g, bl); },
+            out() { return new Uint8Array(b); }
+          };
+          return w;
+        }
+        function makeBinReader(u8) {
+          let p = 0;
+          const r = {
+            u8() { if (p >= u8.length) throw new Error("Код обрезан"); return u8[p++]; },
+            u16() { return r.u8() | (r.u8() << 8); },
+            vu() {
+              let val = 0, mult = 1, n = 0;
+              while (true) {
+                const bt = r.u8();
+                val += (bt & 0x7f) * mult;
+                if (!(bt & 0x80)) return val;
+                mult *= 128;
+                if (++n > 5) throw new Error("Повреждённый код");
+              }
+            },
+            str(maxLen = 65536) {
+              const len = r.vu();
+              if (len > maxLen || p + len > u8.length) throw new Error("Повреждённый код");
+              const s = MX2_TD.decode(u8.subarray(p, p + len));
+              p += len;
+              return s;
+            },
+            rgb() { return mx2RgbToHex(r.u8(), r.u8(), r.u8()); }
+          };
+          return r;
+        }
+
+        function packMx2Body(obj) {
+          const sec = obj.sections || {};
+          const w = makeBinWriter();
+          let flags = 0;
+          const rawName = String(obj.name || "").trim();
+          const hasName = !!rawName && rawName !== "Мой конфиг MopsX" && rawName !== "Конфиг MopsX";
+          if (sec.theme) flags |= 1;
+          if (sec.sounds) flags |= 2;
+          if (sec.newtab) flags |= 4;
+          if (sec.settings) flags |= 8;
+          if (Array.isArray(sec.plugins)) flags |= 16;
+          if (Array.isArray(sec.shortcuts)) flags |= 32;
+          if (hasName) flags |= 64;
+          w.u8(flags);
+          if (hasName) w.str(rawName.slice(0, 40));
+
+          if (sec.theme) {
+            const t = sec.theme;
+            const sh = mx2Idx(MX2_SHAPES, t.uiShape, 1);
+            const fn = mx2Idx(MX2_FONTS, t.uiFont, 0);
+            const op = Math.round(clampNum(t.glassOpacity, 8, 96, 52));
+            const bl = Math.round(clampNum(t.glassBlur, 0, 40, 22));
+            const hasOp = op !== 52;
+            const hasBl = bl !== 22;
+            const hasExtra = sh !== 1 || fn !== 0 || hasOp || hasBl;
+            const b0 = mx2Idx(MX2_THEMES, t.theme, 0)
+              | (t.winterMode ? 8 : 0)
+              | (t.liquidGlass ? 16 : 0)
+              | (t.quietUi ? 32 : 0)
+              | (t.siteColor !== false ? 64 : 0)
+              | (hasExtra ? 128 : 0);
+            w.u8(b0);
+            if (hasExtra) {
+              w.u8(sh | (fn << 2) | (hasOp ? 16 : 0) | (hasBl ? 32 : 0));
+              if (hasOp) w.u8(op);
+              if (hasBl) w.u8(bl);
+            }
+          }
+          if (sec.sounds) {
+            const s = sec.sounds;
+            w.u8((mx2Idx(MX2_SOUNDS, s.clickPack, 0) << 4) | mx2Idx(MX2_SOUNDS, s.hoverPack, 0));
+          }
+          if (sec.newtab) {
+            const n = sec.newtab;
+            let bMask = 0, bDiff = false;
+            MX2_NT_BOOLS.forEach((k, i) => {
+              const v = !!n[k];
+              if (v) bMask |= (1 << i);
+              if (v !== !!DEFAULT_NT_LAYOUT[k]) bDiff = true;
+            });
+            let sSub = 0;
+            MX2_NT_SLIDERS.forEach(([k, def, max], i) => {
+              if (Math.round(clampNum(n[k], 0, max, def)) !== def) sSub |= (1 << i);
+            });
+            const ls = n.liveStyle || "auto";
+            const ig = n.iconGradMode || "auto";
+            const ca = safeHex(n.iconColorA, DEFAULT_NT_LAYOUT.iconColorA).toLowerCase();
+            const cc = safeHex(n.iconColorC, DEFAULT_NT_LAYOUT.iconColorC).toLowerCase();
+            let cSub = 0;
+            if (ls !== "auto") cSub |= 1;
+            if (ig !== "auto") cSub |= 2;
+            if (ca !== DEFAULT_NT_LAYOUT.iconColorA.toLowerCase()) cSub |= 4;
+            if (cc !== DEFAULT_NT_LAYOUT.iconColorC.toLowerCase()) cSub |= 8;
+            let pMask = 0;
+            MX2_NT_POS.forEach((k, i) => {
+              const d = DEFAULT_NT_LAYOUT[k];
+              const x = Math.round(clampNum(n[k]?.x, 0, 100, d.x));
+              const y = Math.round(clampNum(n[k]?.y, 0, 100, d.y));
+              if (x !== d.x || y !== d.y) pMask |= (1 << i);
+            });
+            const nm = (bDiff ? 1 : 0)
+              | ((n.preset && n.preset !== DEFAULT_NT_LAYOUT.preset) ? 2 : 0)
+              | ((n.clockStyle && n.clockStyle !== DEFAULT_NT_LAYOUT.clockStyle) ? 4 : 0)
+              | ((n.dockStyle && n.dockStyle !== DEFAULT_NT_LAYOUT.dockStyle) ? 8 : 0)
+              | ((n.mascotStyle === "plush") ? 16 : 0)
+              | (sSub ? 32 : 0)
+              | (cSub ? 64 : 0)
+              | (pMask ? 128 : 0);
+            w.u8(nm);
+            if (bDiff) w.u16(bMask);
+            if (nm & 2) w.u8(mx2Idx(MX2_PRESETS, n.preset, 0));
+            if (nm & 4) w.u8(mx2Idx(MX2_CSTYLE, n.clockStyle, 0));
+            if (nm & 8) w.u8(mx2Idx(MX2_DSTYLE, n.dockStyle, 0));
+            if (sSub) {
+              w.u8(sSub);
+              MX2_NT_SLIDERS.forEach(([k, def, max], i) => {
+                if (sSub & (1 << i)) w.u8(Math.round(clampNum(n[k], 0, max, def)));
+              });
+            }
+            if (cSub) {
+              w.u8(cSub);
+              if (cSub & 1) w.str(ls.slice(0, 24));
+              if (cSub & 2) w.str(ig.slice(0, 16));
+              if (cSub & 4) w.rgb(ca, [255, 123, 84]);
+              if (cSub & 8) w.rgb(cc, [255, 209, 102]);
+            }
+            if (pMask) {
+              w.u16(pMask);
+              MX2_NT_POS.forEach((k, i) => {
+                if (pMask & (1 << i)) {
+                  const d = DEFAULT_NT_LAYOUT[k];
+                  w.u8(Math.round(clampNum(n[k]?.x, 0, 100, d.x)));
+                  w.u8(Math.round(clampNum(n[k]?.y, 0, 100, d.y)));
+                }
+              });
+            }
+          }
+          if (sec.settings) {
+            const s = sec.settings;
+            let bMask = 0, bDiff = false;
+            MX2_SET_BOOLS.forEach(([k, def], i) => {
+              const v = s[k] === undefined ? def : !!s[k];
+              if (v) bMask |= (1 << i);
+              if (v !== def) bDiff = true;
+            });
+            const lng = s.uiLang || "ru";
+            const hm = s.homeUrl || NEWTAB_URL;
+            const isDefHome = !hm || hm === NEWTAB_URL || hm === "aether://newtab" || hm === "mopsx://newtab";
+            const z10 = Math.round(clampNum(s.defaultZoom, 0.5, 2.0, 1.0) * 10);
+            const trk = Math.round(clampNum(s.trackingLevel, 0, 3, 2));
+            const slp = Math.round(clampNum(s.autoSleep, 0, 1440, 5));
+            const tl = s.transLang || "ru";
+            const ai = s.aiProvider || "chatgpt";
+            const fxF = s.fxFrom || "USD";
+            const fxT = s.fxTo || "RUB";
+            let eSub = 0;
+            if (tl !== "ru") eSub |= 1;
+            if (ai !== "chatgpt") eSub |= 2;
+            if (fxF !== "USD") eSub |= 4;
+            if (fxT !== "RUB") eSub |= 8;
+            const sm = (bDiff ? 1 : 0)
+              | (lng !== "ru" ? 2 : 0)
+              | ((s.searchEngine && s.searchEngine !== "google") ? 4 : 0)
+              | (!isDefHome ? 8 : 0)
+              | (z10 !== 10 ? 16 : 0)
+              | (trk !== 2 ? 32 : 0)
+              | (slp !== 5 ? 64 : 0)
+              | (eSub ? 128 : 0);
+            w.u8(sm);
+            if (bDiff) w.u8(bMask);
+            if (sm & 2) {
+              const li = MX2_LANGS.indexOf(lng);
+              if (li >= 0) w.u8(li);
+              else { w.u8(0x80); w.str(lng.slice(0, 8)); }
+            }
+            if (sm & 4) w.u8(mx2Idx(MX2_ENGINES, s.searchEngine, 0));
+            if (sm & 8) w.str(hm.slice(0, 512));
+            if (sm & 16) w.u8(z10);
+            if (sm & 32) w.u8(trk);
+            if (sm & 64) w.vu(slp);
+            if (eSub) {
+              w.u8(eSub);
+              if (eSub & 1) w.str(tl.slice(0, 8));
+              if (eSub & 2) w.u8(mx2Idx(MX2_AI, ai, 0));
+              if (eSub & 4) w.u8(mx2Idx(MX2_FX, fxF, 0));
+              if (eSub & 8) w.u8(mx2Idx(MX2_FX, fxT, 2));
+            }
+          }
+          if (Array.isArray(sec.plugins)) {
+            const catMap = new Map(STORE_CATALOG.map((c) => [c.id, c]));
+            const refs = [];
+            const customs = [];
+            sec.plugins.slice(0, 60).forEach((pl) => {
+              if (!pl || !pl.id) return;
+              const ci = MX2_CAT_IDS.indexOf(pl.id);
+              const cat = catMap.get(pl.id);
+              const isPureRef = ci >= 0 && (pl.ref || (cat && (pl.js || "") === (cat.js || "") && (pl.css || "") === (cat.css || "") && (pl.matches || "*") === (cat.matches || "*")) || (!("js" in pl) && !("css" in pl)));
+              if (isPureRef) refs.push((pl.enabled ? 0x80 : 0) | ci);
+              else customs.push(pl);
+            });
+            w.vu(refs.length);
+            refs.forEach((rv) => w.u8(rv));
+            w.vu(customs.length);
+            customs.forEach((pl) => {
+              w.str(String(pl.id).slice(0, 64));
+              w.u8(pl.enabled ? 1 : 0);
+              w.str(String(pl.name || "Плагин").slice(0, 64));
+              w.str(String(pl.desc || "").slice(0, 240));
+              w.str(String(pl.matches || "*").slice(0, 240));
+              w.str(String(pl.css || "").slice(0, 32000));
+              w.str(String(pl.js || "").slice(0, 64000));
+              w.rgb(pl.colorA, [99, 102, 241]);
+              w.rgb(pl.colorB || pl.colorA, [99, 102, 241]);
+            });
+          }
+          if (Array.isArray(sec.shortcuts)) {
+            const list = sec.shortcuts.filter((x) => x && isSafeUrl(x.url)).slice(0, 24);
+            w.vu(list.length);
+            list.forEach((x) => {
+              w.str(String(x.name || "Сайт").slice(0, 40));
+              const u = String(x.url).trim();
+              if (u.startsWith("https://")) { w.u8(1); w.str(u.slice(8, 512)); }
+              else if (u.startsWith("http://")) { w.u8(2); w.str(u.slice(7, 512)); }
+              else { w.u8(0); w.str(u.slice(0, 512)); }
+            });
+          }
+          return w.out();
+        }
+
+        function unpackMx2Body(bytes) {
+          const r = makeBinReader(bytes);
+          const flags = r.u8();
+          const name = (flags & 64) ? r.str(160) : "Конфиг MopsX";
+          const sections = {};
+          if (flags & 1) {
+            const b0 = r.u8();
+            let sh = "soft", fn = "default", op = 52, bl = 22;
+            if (b0 & 128) {
+              const ex = r.u8();
+              sh = MX2_SHAPES[ex & 3] || "soft";
+              fn = MX2_FONTS[(ex >> 2) & 3] || "default";
+              if (ex & 16) op = r.u8();
+              if (ex & 32) bl = r.u8();
+            }
+            sections.theme = {
+              theme: MX2_THEMES[b0 & 7] || "obsidian",
+              winterMode: !!(b0 & 8),
+              liquidGlass: !!(b0 & 16),
+              quietUi: !!(b0 & 32),
+              siteColor: !!(b0 & 64),
+              uiShape: sh,
+              uiFont: fn,
+              glassOpacity: op,
+              glassBlur: bl
+            };
+          }
+          if (flags & 2) {
+            const sb = r.u8();
+            sections.sounds = {
+              clickPack: MX2_SOUNDS[(sb >> 4) & 15] || "off",
+              hoverPack: MX2_SOUNDS[sb & 15] || "off"
+            };
+          }
+          if (flags & 4) {
+            const nm = r.u8();
+            const n = cloneDefaultLayout();
+            delete n.weatherCity; delete n.customAutoA; delete n.customAutoC;
+            delete n.winterMode; delete n.liquidGlass; delete n.quietUi;
+            if (nm & 1) {
+              const bm = r.u16();
+              MX2_NT_BOOLS.forEach((k, i) => { n[k] = !!(bm & (1 << i)); });
+            }
+            if (nm & 2) n.preset = MX2_PRESETS[r.u8()] || "center";
+            if (nm & 4) n.clockStyle = MX2_CSTYLE[r.u8()] || "clean";
+            if (nm & 8) n.dockStyle = MX2_DSTYLE[r.u8()] || "glass";
+            if (nm & 16) n.mascotStyle = "plush";
+            if (nm & 32) {
+              const sSub = r.u8();
+              MX2_NT_SLIDERS.forEach(([k], i) => { if (sSub & (1 << i)) n[k] = r.u8(); });
+            }
+            if (nm & 64) {
+              const cSub = r.u8();
+              if (cSub & 1) n.liveStyle = r.str(64);
+              if (cSub & 2) n.iconGradMode = r.str(32);
+              if (cSub & 4) n.iconColorA = r.rgb();
+              if (cSub & 8) n.iconColorC = r.rgb();
+            }
+            if (nm & 128) {
+              const pm = r.u16();
+              MX2_NT_POS.forEach((k, i) => { if (pm & (1 << i)) n[k] = { x: r.u8(), y: r.u8() }; });
+            }
+            sections.newtab = n;
+          }
+          if (flags & 8) {
+            const sm = r.u8();
+            const s = {
+              uiLang: "ru", searchEngine: "google", homeUrl: NEWTAB_URL,
+              restoreSession: true, verticalTabs: false, showBookmarksBar: true, alwaysOnTop: false,
+              defaultZoom: 1.0, shield: true, trackingLevel: 2, httpsOnly: false,
+              clearOnExit: false, autoSleep: 5, prewarm: true,
+              transLang: "ru", aiProvider: "chatgpt", fxFrom: "USD", fxTo: "RUB"
+            };
+            if (sm & 1) {
+              const bm = r.u8();
+              MX2_SET_BOOLS.forEach(([k], i) => { s[k] = !!(bm & (1 << i)); });
+            }
+            if (sm & 2) {
+              const lv = r.u8();
+              s.uiLang = (lv & 0x80) ? r.str(16) : (MX2_LANGS[lv] || "ru");
+            }
+            if (sm & 4) s.searchEngine = MX2_ENGINES[r.u8()] || "google";
+            if (sm & 8) s.homeUrl = r.str(600);
+            if (sm & 16) s.defaultZoom = r.u8() / 10;
+            if (sm & 32) s.trackingLevel = r.u8();
+            if (sm & 64) s.autoSleep = r.vu();
+            if (sm & 128) {
+              const eSub = r.u8();
+              if (eSub & 1) s.transLang = r.str(16);
+              if (eSub & 2) s.aiProvider = MX2_AI[r.u8()] || "chatgpt";
+              if (eSub & 4) s.fxFrom = MX2_FX[r.u8()] || "USD";
+              if (eSub & 8) s.fxTo = MX2_FX[r.u8()] || "RUB";
+            }
+            sections.settings = s;
+          }
+          if (flags & 16) {
+            const plugs = [];
+            const refCnt = Math.min(r.vu(), 60);
+            for (let i = 0; i < refCnt; i++) {
+              const rv = r.u8();
+              const cid = MX2_CAT_IDS[rv & 0x7f];
+              if (cid) plugs.push({ id: cid, enabled: !!(rv & 0x80), ref: 1 });
+            }
+            const cusCnt = Math.min(r.vu(), 60);
+            for (let i = 0; i < cusCnt; i++) {
+              plugs.push({
+                id: r.str(128),
+                enabled: !!r.u8(),
+                name: r.str(160),
+                desc: r.str(600),
+                matches: r.str(600),
+                css: r.str(48000),
+                js: r.str(96000),
+                colorA: r.rgb(),
+                colorB: r.rgb()
+              });
+            }
+            sections.plugins = plugs;
+          }
+          if (flags & 32) {
+            const scCnt = Math.min(r.vu(), 24);
+            const sc = [];
+            for (let i = 0; i < scCnt; i++) {
+              const nm = r.str(160);
+              const pfx = r.u8();
+              const rest = r.str(600);
+              sc.push({ name: nm, url: (pfx === 1 ? "https://" : (pfx === 2 ? "http://" : "")) + rest });
+            }
+            sections.shortcuts = sc;
+          }
+          return { v: 2, name, ts: 0, appVer: "2.0", sections };
+        }
+
         function bytesToB64Url(bytes) {
           let bin = "";
           const chunk = 0x4000;
@@ -4356,23 +4782,51 @@
           return out;
         }
         async function encodeConfigCode(obj) {
-          const jsonBytes = new TextEncoder().encode(JSON.stringify(obj));
-          if (typeof CompressionStream === "function") {
+          const raw = packMx2Body(obj);
+          let payload = raw;
+          let modeByte = 0;
+          if (raw.length >= 64 && typeof CompressionStream === "function") {
             try {
               const cs = new CompressionStream("deflate-raw");
               const w = cs.writable.getWriter();
-              w.write(jsonBytes);
+              w.write(raw);
               w.close();
-              const buf = await new Response(cs.readable).arrayBuffer();
-              return "MOPSX1." + bytesToB64Url(new Uint8Array(buf));
+              const comp = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+              if (comp.length < raw.length) {
+                payload = comp;
+                modeByte = 1;
+              }
             } catch {}
           }
-          return "MOPSX1J." + bytesToB64Url(jsonBytes);
+          const framed = new Uint8Array(payload.length + 1);
+          framed[0] = modeByte;
+          framed.set(payload, 1);
+          return "MX2." + bytesToB64Url(framed);
         }
         async function decodeConfigCode(rawInput) {
           const raw = String(rawInput || "").trim();
           if (!raw) throw new Error("Пустой код");
           if (raw.length > 260000) throw new Error("Код слишком большой (лимит 260 КБ)");
+          if (raw.startsWith("MX2.")) {
+            const framed = b64UrlToBytes(raw.slice(4).replace(/\s+/g, ""));
+            if (framed.length < 2) throw new Error("Повреждённый код MX2");
+            let body = framed.subarray(1);
+            if (framed[0] === 1) {
+              if (typeof DecompressionStream !== "function") {
+                throw new Error("Сжатые коды не поддерживаются этой версией WebView2");
+              }
+              const ds = new DecompressionStream("deflate-raw");
+              const w = ds.writable.getWriter();
+              w.write(body);
+              w.close();
+              const buf = await new Response(ds.readable).arrayBuffer();
+              if (buf.byteLength > 1024 * 1024) throw new Error("Распакованный конфиг слишком большой");
+              body = new Uint8Array(buf);
+            } else if (framed[0] !== 0) {
+              throw new Error("Неизвестный формат кода MX2");
+            }
+            return sanitizeConfig(unpackMx2Body(body));
+          }
           let jsonText = "";
           if (raw.startsWith("MOPSX1.")) {
             if (typeof DecompressionStream !== "function") {
@@ -4392,7 +4846,7 @@
           } else if (raw.startsWith("{")) {
             jsonText = raw;
           } else {
-            throw new Error("Неверный формат — нужен код MOPSX1.… или JSON");
+            throw new Error("Неверный формат — нужен код MX2.…, MOPSX1.… или JSON");
           }
           const parsed = JSON.parse(jsonText);
           if (!parsed || typeof parsed !== "object" || !parsed.sections || typeof parsed.sections !== "object") {
@@ -4853,9 +5307,8 @@
           const modeWrap = $("cfg-prev-plugins-wrap");
           if (!box || !secsBox) return;
           $("cfg-prev-name").textContent = cfg.name;
-          const dt = new Date(cfg.ts);
-          const dStr = Number.isFinite(dt.getTime()) ? dt.toLocaleDateString("ru-RU") : "";
-          $("cfg-prev-meta").textContent = `MopsX v${cfg.appVer}${dStr ? ` · ${dStr}` : ""}`;
+          const dStr = cfg.ts > 0 ? new Date(cfg.ts).toLocaleDateString("ru-RU") : "";
+          $("cfg-prev-meta").textContent = cfg.ts > 0 ? `MopsX v${cfg.appVer}${dStr ? ` · ${dStr}` : ""}` : "Компактный код MX2";
           const keys = Object.keys(cfg.sections);
           $("cfg-prev-count").textContent = `Разделов: ${keys.length}`;
           secsBox.innerHTML = "";
