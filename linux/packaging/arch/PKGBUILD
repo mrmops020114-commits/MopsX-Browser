@@ -1,6 +1,6 @@
 # Maintainer: Hentai Studios <mrmops020114@users.noreply.github.com>
 pkgname=mopsx-browser
-pkgver=2.1.0
+pkgver=2.3.0
 pkgrel=1
 pkgdesc="Fast, lightweight browser with prism tabs, custom themes, and plugins (GTK3 + WebKitGTK)"
 arch=('x86_64')

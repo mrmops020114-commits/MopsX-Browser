@@ -31,7 +31,7 @@ namespace fs = std::filesystem;
 
 namespace mopsx {
 
-static constexpr const char* kAppVersion = "2.1.0";
+static constexpr const char* kAppVersion = "2.3.0";
 static constexpr const char* kGhRepo = "mrmops020114-commits/MopsX-Browser";
 static constexpr const char* kLocalScheme = "mopsx";
 static constexpr const char* kLocalHost = "aether.local";
@@ -263,19 +263,28 @@ static void SpawnDetached(std::vector<std::string> args) {
 
 static fs::path ResolveUiDir(const char* argv0) {
     std::error_code ec;
+    auto normalize_dir = [&](fs::path p) -> fs::path {
+        fs::path c = fs::weakly_canonical(p, ec);
+        if (ec) { ec.clear(); c = p.lexically_normal(); }
+        std::string s = c.string();
+        while (s.size() > 1 && s.back() == '/') s.pop_back();
+        return fs::path(s);
+    };
     fs::path exe = fs::read_symlink("/proc/self/exe", ec);
     if (!ec) {
         fs::path base = exe.parent_path();
-        if (fs::is_directory(base / "ui", ec)) return fs::weakly_canonical(base / "ui", ec);
-        if (fs::is_directory(base / "../share/mopsx/ui", ec)) return fs::weakly_canonical(base / "../share/mopsx/ui", ec);
+        if (fs::is_directory(base / "ui", ec)) return normalize_dir(base / "ui");
+        if (fs::is_directory(base / "../share/mopsx/ui", ec)) return normalize_dir(base / "../share/mopsx/ui");
     }
+    ec.clear();
     if (argv0) {
         fs::path base = fs::absolute(argv0, ec).parent_path();
-        if (fs::is_directory(base / "ui", ec)) return fs::weakly_canonical(base / "ui", ec);
-        if (fs::is_directory(base / "../share/mopsx/ui", ec)) return fs::weakly_canonical(base / "../share/mopsx/ui", ec);
+        if (!ec && fs::is_directory(base / "ui", ec)) return normalize_dir(base / "ui");
+        if (!ec && fs::is_directory(base / "../share/mopsx/ui", ec)) return normalize_dir(base / "../share/mopsx/ui");
     }
-    if (fs::is_directory("/usr/share/mopsx/ui", ec)) return fs::weakly_canonical("/usr/share/mopsx/ui", ec);
-    return fs::current_path(ec) / "ui";
+    ec.clear();
+    if (fs::is_directory("/usr/share/mopsx/ui", ec)) return normalize_dir("/usr/share/mopsx/ui");
+    return normalize_dir(fs::current_path(ec) / "ui");
 }
 
 static cairo_region_t* BuildHoleRegion(int w, int h, int px, int py, int pw, int ph, int pr) {
@@ -692,8 +701,11 @@ struct Browser {
         AttachLocalBridge(t->ucm, false);
         ApplyAdblockFilter(t->ucm);
 
-        t->webview = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(web_ctx));
-        g_object_set(t->webview, "user-content-manager", t->ucm, nullptr);
+        t->webview = WEBKIT_WEB_VIEW(g_object_new(
+            WEBKIT_TYPE_WEB_VIEW,
+            "web-context", web_ctx,
+            "user-content-manager", t->ucm,
+            nullptr));
         ConfigureWebViewSettings(t->webview, false);
         webkit_web_view_set_is_muted(t->webview, t->muted);
 
@@ -886,7 +898,7 @@ struct Browser {
         SoupMessage* msg = soup_message_new("GET", url.c_str());
         if (!msg) return;
         SoupMessageHeaders* hdrs = soup_message_get_request_headers(msg);
-        soup_message_headers_append(hdrs, "User-Agent", "MopsX-Browser-Linux/2.1");
+        soup_message_headers_append(hdrs, "User-Agent", "MopsX-Browser-Linux/2.3");
         soup_message_headers_append(hdrs, "Accept", "application/vnd.github+json");
         struct Ctx { Browser* self; bool manual; };
         auto* ctx = new Ctx{ this, manual };
@@ -1005,23 +1017,48 @@ struct Browser {
             } else if (k == "searchEngine") {
                 search_engine = aether::JsonGetString(j, "value");
                 SaveSettings();
+                std::string sev = "{\"type\":\"setting_sync\",\"key\":\"searchEngine\",\"value\":" + aether::JsonQuoteUtf8(search_engine) + "}";
+                PostToChrome(sev);
+                BroadcastToLocalPages(sev);
+            } else if (k == "homeUrl") {
+                home_url = aether::JsonGetString(j, "value");
+                if (home_url.empty()) home_url = kNewTabVirtUrl;
+                SaveSettings();
+            } else if (k == "verticalTabs") {
+                bool b = aether::JsonGetBool(j, "value", false);
+                PostToChrome(std::string("{\"type\":\"setting_sync\",\"key\":\"verticalTabs\",\"value\":") + (b ? "true" : "false") + "}");
+            } else if (k == "showBookmarksBar") {
+                bool b = aether::JsonGetBool(j, "value", true);
+                PostToChrome(std::string("{\"type\":\"setting_sync\",\"key\":\"showBookmarksBar\",\"value\":") + (b ? "true" : "false") + "}");
+            } else if (k == "trackingLevel") {
+                tracking_level = std::clamp(aether::JsonGetInt(j, "value", 2), 0, 3);
+                SaveSettings();
+            } else if (k == "prewarm") {
+                prewarm_enabled = aether::JsonGetBool(j, "value", true);
+                SaveSettings();
             } else if (k == "shield") {
-                adblock.set_enabled(aether::JsonGetBool(j, "value", true));
+                bool b = aether::JsonGetBool(j, "value", true);
+                adblock.set_enabled(b);
                 for (auto& t : tabs) ApplyAdblockFilter(t->ucm);
                 SaveSettings();
+                EmitEvent("shield_state", std::string("\"enabled\":") + (b ? "true" : "false") +
+                          ",\"totalBlocked\":" + std::to_string(total_blocked));
             } else if (k == "httpsOnly") {
                 https_only = aether::JsonGetBool(j, "value", false);
                 SaveSettings();
+                PostToChrome(std::string("{\"type\":\"setting_sync\",\"key\":\"httpsOnly\",\"value\":") + (https_only ? "true" : "false") + "}");
             } else if (k == "restoreSession") {
                 restore_session = aether::JsonGetBool(j, "value", true);
                 SaveSettings();
             } else if (k == "clearOnExit") {
                 clear_on_exit = aether::JsonGetBool(j, "value", false);
                 SaveSettings();
+                PostToChrome(std::string("{\"type\":\"setting_sync\",\"key\":\"clearOnExit\",\"value\":") + (clear_on_exit ? "true" : "false") + "}");
             } else if (k == "alwaysOnTop") {
                 always_on_top = aether::JsonGetBool(j, "value", false);
                 gtk_window_set_keep_above(GTK_WINDOW(window), always_on_top ? TRUE : FALSE);
                 SaveSettings();
+                PostToChrome(std::string("{\"type\":\"setting_sync\",\"key\":\"alwaysOnTop\",\"value\":") + (always_on_top ? "true" : "false") + "}");
             } else if (k == "autoSleep") {
                 auto_sleep_minutes = std::max(0, aether::JsonGetInt(j, "value", 0));
                 SaveSettings();
@@ -1033,17 +1070,29 @@ struct Browser {
                 SaveSettings();
             }
         } else if (action == "settings_action") {
-            std::string act = aether::JsonGetString(j, "name");
+            std::string act = aether::JsonGetString(j, "cmd");
+            if (act.empty()) act = aether::JsonGetString(j, "name");
             if (act == "clear_cache") {
                 webkit_website_data_manager_clear(
                     webkit_web_context_get_website_data_manager(web_ctx),
                     WEBKIT_WEBSITE_DATA_DISK_CACHE, 0, nullptr, nullptr, nullptr);
                 EmitToast("Кэш очищен");
-            } else if (act == "clear_cookies") {
+            } else if (act == "clear_cookies" || act == "clear_site_data") {
                 webkit_website_data_manager_clear(
                     webkit_web_context_get_website_data_manager(web_ctx),
-                    WEBKIT_WEBSITE_DATA_COOKIES, 0, nullptr, nullptr, nullptr);
+                    static_cast<WebKitWebsiteDataTypes>(WEBKIT_WEBSITE_DATA_COOKIES | WEBKIT_WEBSITE_DATA_DISK_CACHE),
+                    0, nullptr, nullptr, nullptr);
                 EmitToast("Cookies и данные сайтов очищены");
+            } else if (act == "clear_history") {
+                PostToChrome("{\"type\":\"clear_history_cmd\"}");
+                EmitToast("История очищена");
+            } else if (act == "suspend_others") {
+                for (auto& pt : tabs) {
+                    if (!pt->suspended && pt->id != active_tab_id && !pt->pinned && !pt->audio_playing) {
+                        SuspendTab(pt.get());
+                    }
+                }
+                EmitToast("Фоновые вкладки усыплены");
             } else if (act == "devtools") {
                 if (Tab* t = ActiveTab(); t && t->webview) {
                     webkit_web_inspector_show(webkit_web_view_get_inspector(t->webview));
@@ -1051,7 +1100,7 @@ struct Browser {
             } else if (act == "open_downloads") {
                 const char* d = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
                 if (d && *d) OpenPathWithSystem(d);
-            } else if (act == "set_default") {
+            } else if (act == "set_default" || act == "set_default_browser") {
                 SpawnDetached({ "xdg-settings", "set", "default-web-browser", "mopsx-browser.desktop" });
                 EmitToast("Запрос на браузер по умолчанию отправлен");
             }
@@ -1079,6 +1128,7 @@ struct Browser {
             }
         } else if (action == "nt_layout_sync") {
             std::string ev = "{\"type\":\"nt_layout_changed\",\"layout\":" + aether::JsonQuoteUtf8(aether::JsonGetString(j, "layout")) + "}";
+            PostToChrome(ev);
             BroadcastToLocalPages(ev);
         } else if (action == "update_check_now") {
             CheckUpdatesAsync(true);
@@ -1268,8 +1318,20 @@ struct Browser {
             CreateTab(kSettingsVirtUrl, true);
             return;
         }
-        if (action == "open_settings_plugins") {
-            pending_settings_section = "plugins";
+        if (action == "open_settings_plugins" || action == "open_settings_section") {
+            std::string sec = (action == "open_settings_plugins") ? "plugins" : aether::JsonGetString(json, "section");
+            if (sec != "general" && sec != "home" && sec != "search" && sec != "privacy" &&
+                sec != "performance" && sec != "plugins" && sec != "configs") {
+                sec = "general";
+            }
+            for (auto& pt : tabs) {
+                if (pt->url == kSettingsVirtUrl && pt->webview) {
+                    SwitchTab(pt->id);
+                    PostJson(pt->webview, "{\"type\":\"open_section\",\"section\":" + aether::JsonQuoteUtf8(sec) + "}");
+                    return;
+                }
+            }
+            pending_settings_section = sec;
             CreateTab(kSettingsVirtUrl, true);
             return;
         }
@@ -1630,6 +1692,7 @@ struct Browser {
         std::error_code ec;
         fs::path target = fs::weakly_canonical(self->ui_dir / rel, ec);
         std::string root_s = self->ui_dir.string();
+        while (root_s.size() > 1 && root_s.back() == '/') root_s.pop_back();
         std::string target_s = target.string();
         if (ec || target_s.size() <= root_s.size() || target_s.compare(0, root_s.size(), root_s) != 0 ||
             target_s[root_s.size()] != '/' || !fs::is_regular_file(target, ec)) {
@@ -1952,8 +2015,11 @@ struct Browser {
 
         chrome_ucm = webkit_user_content_manager_new();
         AttachLocalBridge(chrome_ucm, true);
-        chrome_view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(web_ctx));
-        g_object_set(chrome_view, "user-content-manager", chrome_ucm, nullptr);
+        chrome_view = WEBKIT_WEB_VIEW(g_object_new(
+            WEBKIT_TYPE_WEB_VIEW,
+            "web-context", web_ctx,
+            "user-content-manager", chrome_ucm,
+            nullptr));
         ConfigureWebViewSettings(chrome_view, true);
         GdkRGBA bg = { 0.055, 0.063, 0.086, 1.0 };
         webkit_web_view_set_background_color(chrome_view, &bg);
