@@ -23,6 +23,7 @@ target_compile_options(MopsX PRIVATE
     -Wno-unused-parameter
     -municode
     -fstack-protector-strong
+    -flto=auto
 )
 
 target_link_options(MopsX PRIVATE
@@ -31,6 +32,7 @@ target_link_options(MopsX PRIVATE
     -static
     -static-libgcc
     -static-libstdc++
+    -flto=auto
     -Wl,--nxcompat
     -Wl,--dynamicbase
     -Wl,--high-entropy-va
@@ -47,6 +49,8 @@ target_link_libraries(MopsX PRIVATE
     gdi32
     user32
     winhttp
+    windowscodecs
+    comdlg32
 )
 
 add_custom_command(TARGET MopsX POST_BUILD

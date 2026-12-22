@@ -1098,6 +1098,169 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px rgba(0, 0, 0, 0.36);
     }
 
+    /* Independent UI sound pack picker */
+    .sound-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 6px;
+    }
+    .sound-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 3px;
+      min-height: 62px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+      color: var(--text-1);
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 16px rgba(0, 0, 0, 0.20);
+      transition: transform 220ms var(--ease-spring), border-color 165ms ease, background 165ms ease, box-shadow 200ms var(--ease-out), color 150ms ease;
+    }
+    .sound-card:hover {
+      border-color: rgba(255, 255, 255, 0.26);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
+      color: var(--text-0);
+      transform: translateY(-1.5px) scale(1.02);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .sound-card:active {
+      transform: translateY(0.5px) scale(0.95);
+      transition: transform 65ms ease;
+    }
+    .sound-card.active {
+      border-color: color-mix(in srgb, var(--icon-a) 68%, rgba(255, 255, 255, 0.28));
+      background: linear-gradient(160deg, color-mix(in srgb, var(--icon-a) 22%, rgba(255, 255, 255, 0.06)), color-mix(in srgb, var(--icon-b) 10%, rgba(255, 255, 255, 0.03)));
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 22px color-mix(in srgb, var(--icon-a) 24%, rgba(0, 0, 0, 0.30));
+    }
+    .sound-card .sc-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .sound-card .sc-top svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      opacity: 0.85;
+      flex-shrink: 0;
+    }
+    .sound-card .sc-sub {
+      font-size: 10.6px;
+      color: var(--text-2);
+      line-height: 1.2;
+    }
+    .sound-card.active .sc-sub {
+      color: rgba(241, 245, 249, 0.82);
+    }
+    html[data-theme="snow"] .sound-card {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #1e293b;
+      box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+    html[data-theme="snow"] .sound-card.active {
+      color: #0f172a;
+      border-color: color-mix(in srgb, var(--icon-a) 62%, transparent);
+      background: color-mix(in srgb, var(--icon-a) 16%, #ffffff);
+    }
+    @media (max-width: 900px) {
+      .sound-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Shape presets (sharp / soft / pill) synced with main chrome */
+    :root, html[data-shape="soft"] { --shape-btn: 10px; --shape-card: 14px; }
+    html[data-shape="sharp"] { --shape-btn: 3px; --shape-card: 6px; }
+    html[data-shape="pill"] { --shape-btn: 999px; --shape-card: 20px; }
+    html[data-shape] .btn,
+    html[data-shape] .nav-btn,
+    html[data-shape] .sound-card,
+    html[data-shape] .shape-card { border-radius: var(--shape-btn); }
+    html[data-shape] .card { border-radius: var(--shape-card); }
+    .shape-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .shape-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 13px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+      color: var(--text-1);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 220ms var(--ease-spring), border-color 165ms ease, background 165ms ease, color 150ms ease, box-shadow 200ms var(--ease-out);
+    }
+    .shape-card .sh-box {
+      width: 44px;
+      height: 18px;
+      border: 2px solid currentColor;
+      opacity: 0.88;
+    }
+    .shape-card[data-shape="sharp"] .sh-box { border-radius: 3px; }
+    .shape-card[data-shape="soft"] .sh-box { border-radius: 8px; }
+    .shape-card[data-shape="pill"] .sh-box { border-radius: 999px; }
+    .shape-card:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--text-0);
+      transform: translateY(-1.5px) scale(1.02);
+    }
+    .shape-card:active {
+      transform: scale(0.95);
+      transition: transform 65ms ease;
+    }
+    .shape-card.active {
+      border-color: color-mix(in srgb, var(--icon-a) 68%, rgba(255, 255, 255, 0.28));
+      background: linear-gradient(160deg, color-mix(in srgb, var(--icon-a) 22%, rgba(255, 255, 255, 0.06)), color-mix(in srgb, var(--icon-b) 10%, rgba(255, 255, 255, 0.03)));
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 20px color-mix(in srgb, var(--icon-a) 22%, rgba(0, 0, 0, 0.28));
+    }
+    html[data-theme="snow"] .shape-card {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: rgba(15, 23, 42, 0.10);
+      color: #1e293b;
+    }
+    html[data-theme="snow"] .shape-card.active {
+      color: #0f172a;
+      background: color-mix(in srgb, var(--icon-a) 16%, #ffffff);
+    }
+
+    /* Font presets synced with main chrome */
+    :root, html[data-font="default"] { --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+    html[data-font="geo"]  { --font: "Bahnschrift", "Segoe UI Variable Display", "Trebuchet MS", sans-serif; }
+    html[data-font="mono"] { --font: "Cascadia Code", "Cascadia Mono", "Consolas", monospace; }
+    html[data-font="serif"] { --font: "Georgia", "Palatino Linotype", serif; }
+    html[data-font] body, html[data-font] button, html[data-font] input, html[data-font] select { font-family: var(--font); }
+    .font-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 6px; }
+    .font-card .fn-prev { font-size: 18px; font-weight: 700; line-height: 1; }
+    .font-card[data-font-opt="default"] .fn-prev { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+    .font-card[data-font-opt="geo"] .fn-prev     { font-family: "Bahnschrift", "Trebuchet MS", sans-serif; }
+    .font-card[data-font-opt="mono"] .fn-prev    { font-family: "Cascadia Code", "Consolas", monospace; font-size: 15px; }
+    .font-card[data-font-opt="serif"] .fn-prev   { font-family: "Georgia", serif; }
+
     /* Radio Cards (Tracking Prevention / Search) */
     .radio-stack {
       display: flex;
@@ -1658,6 +1821,85 @@
                 <span class="slider"></span>
               </label>
             </div>
+            <div class="row row-col" data-keywords="звук звуки клик нажатие аудио sfx набор">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;">
+                <div class="row-info">
+                  <div class="row-label">Звук при нажатии</div>
+                  <div class="row-desc">Выбирается отдельно от темы — клик по карточке сразу включает и даёт послушать</div>
+                </div>
+                <span class="badge" id="sound-click-badge">Без звука</span>
+              </div>
+              <div class="sound-grid" id="sound-click-grid"></div>
+            </div>
+            <div class="row row-col" data-keywords="звук звуки наведение курсор hover аудио sfx набор">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;">
+                <div class="row-info">
+                  <div class="row-label">Звук при наведении</div>
+                  <div class="row-desc">Тихий звук при наведении курсора на кнопки и вкладки — тоже отдельно</div>
+                </div>
+                <span class="badge" id="sound-hover-badge">Без звука</span>
+              </div>
+              <div class="sound-grid" id="sound-hover-grid"></div>
+            </div>
+            <div class="row row-col" data-keywords="форма скругление углы острый мягкий круглый кнопки">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;">
+                <div class="row-info">
+                  <div class="row-label">Форма кнопок и вкладок</div>
+                  <div class="row-desc">Меняет скругление всех кнопок, вкладок, строки адреса и меню</div>
+                </div>
+                <span class="badge" id="shape-badge">Мягкий</span>
+              </div>
+              <div class="shape-grid" id="shape-grid">
+                <button type="button" class="shape-card" data-shape="sharp"><span class="sh-box"></span><span>Острый</span></button>
+                <button type="button" class="shape-card active" data-shape="soft"><span class="sh-box"></span><span>Мягкий</span></button>
+                <button type="button" class="shape-card" data-shape="pill"><span class="sh-box"></span><span>Круглый</span></button>
+              </div>
+            </div>
+            <div class="row" data-keywords="цвет сайт подсветка адаптивный youtube telegram steam">
+              <div class="row-info">
+                <div class="row-label">Цвет под сайт</div>
+                <div class="row-desc">Верх браузера плавно подстраивается под цвет открытого сайта (YouTube, Telegram, Steam и др.)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chk-site-color" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="row row-col" data-keywords="шрифт текст стиль код классика font">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;">
+                <div class="row-info">
+                  <div class="row-label">Шрифт интерфейса</div>
+                  <div class="row-desc">Меняет шрифт вкладок, кнопок и настроек</div>
+                </div>
+                <span class="badge" id="font-badge">Обычный</span>
+              </div>
+              <div class="font-grid" id="font-grid">
+                <button type="button" class="shape-card font-card active" data-font-opt="default"><span class="fn-prev">Aa</span><span>Обычный</span></button>
+                <button type="button" class="shape-card font-card" data-font-opt="geo"><span class="fn-prev">Aa</span><span>Стильный</span></button>
+                <button type="button" class="shape-card font-card" data-font-opt="mono"><span class="fn-prev">Aa</span><span>Код</span></button>
+                <button type="button" class="shape-card font-card" data-font-opt="serif"><span class="fn-prev">Aa</span><span>Классика</span></button>
+              </div>
+            </div>
+            <div class="row" data-keywords="стекло прозрачность плотность блюр матовость">
+              <div class="row-info">
+                <div class="row-label">Плотность стекла</div>
+                <div class="row-desc">Делает верх браузера, строку адреса и меню прозрачнее или плотнее</div>
+              </div>
+              <div class="range-wrap">
+                <input class="range-input" type="range" min="8" max="96" step="2" id="rng-glass-op" />
+                <span class="range-val" id="val-glass-op">52%</span>
+              </div>
+            </div>
+            <div class="row" data-keywords="стекло блюр размытие матовость">
+              <div class="row-info">
+                <div class="row-label">Матовость стекла (блюр)</div>
+                <div class="row-desc">Сила размытия фона под верхней панелью и меню</div>
+              </div>
+              <div class="range-wrap">
+                <input class="range-input" type="range" min="0" max="40" step="1" id="rng-glass-blur" />
+                <span class="range-val" id="val-glass-blur">22 px</span>
+              </div>
+            </div>
             <div class="row">
               <div class="row-info">
                 <div class="row-label">Яркость обоев</div>
@@ -2131,9 +2373,9 @@
             <div class="row">
               <div class="row-info">
                 <div class="row-label">MopsX Browser</div>
-                <div class="row-desc">C++20 Win32 + WebView2 Chromium · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
+                <div class="row-desc">C++20 Win32 + WebView2 / Linux GTK3 + WebKitGTK · Разработчики: Hentai Studios (mrmops020114-commits) и Antigravity AI</div>
               </div>
-              <span class="badge" id="upd-cur-ver">v2.0.0</span>
+              <span class="badge" id="upd-cur-ver">v2.1.0</span>
             </div>
             <div class="row">
               <div class="row-info">
@@ -2209,6 +2451,7 @@
               <div class="store-cats" id="store-cats">
                 <button type="button" class="store-cat-btn active" data-scat="Все">Все</button>
                 <button type="button" class="store-cat-btn" data-scat="Рекомендованные">Рекомендованные</button>
+                <button type="button" class="store-cat-btn" data-scat="Инструменты">Инструменты</button>
                 <button type="button" class="store-cat-btn" data-scat="Помощники">Помощники</button>
                 <button type="button" class="store-cat-btn" data-scat="YouTube и Видео">YouTube и Видео</button>
                 <button type="button" class="store-cat-btn" data-scat="Приватность">Приватность</button>
@@ -2866,6 +3109,162 @@
         commitNtLayout(ntLayout.winterMode ? "Зимний режим включён" : "Зимний режим выключен");
         post({ action: "settings_update", key: "winterMode", value: !!ntLayout.winterMode });
       });
+      (() => {
+        const CLICK_KEY = "mopsx_ui_sound_click";
+        const HOVER_KEY = "mopsx_ui_sound_hover";
+        const ITEMS = [
+          ["off", "Без звука", "По умолчанию"],
+          ["glass", "Стекло", "Мягкий thock"],
+          ["metal", "Металл", "Чёткий клик"],
+          ["wood", "Дерево", "Тёплый стук"],
+          ["bamboo", "Бамбук", "Капля воды"],
+          ["crystal", "Кристалл", "Звонкий лёд"],
+          ["stone", "Камень", "Глухой тук"],
+          ["synth", "Синт", "Мягкий плак"],
+          ["ceramic", "Керамика", "Ровный тап"],
+          ["porcelain", "Фарфор", "Лёгкий тик"]
+        ];
+        const LABELS = Object.fromEntries(ITEMS.map(([k, lbl]) => [k, lbl]));
+        const ICON_OFF = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+        const readKey = (key) => {
+          try { const v = localStorage.getItem(key); return (v && LABELS[v]) ? v : "off"; } catch { return "off"; }
+        };
+        const wireGrid = (gridId, badgeId, key, isHover) => {
+          const grid = $(gridId);
+          const badge = $(badgeId);
+          if (!grid) return () => {};
+          grid.innerHTML = ITEMS.map(([id, name, sub]) =>
+            `<button type="button" class="sound-card" data-sound="${id}"><span class="sc-top">${id === "off" ? ICON_OFF : ICON_ON}<span>${name}</span></span><span class="sc-sub">${sub}</span></button>`
+          ).join("");
+          const sync = (pack) => {
+            const p = (pack && LABELS[pack]) ? pack : readKey(key);
+            if (badge) badge.textContent = LABELS[p] || "Без звука";
+            grid.querySelectorAll(".sound-card").forEach((c) => {
+              c.classList.toggle("active", c.getAttribute("data-sound") === p);
+            });
+          };
+          sync();
+          grid.addEventListener("click", (e) => {
+            const card = e.target.closest(".sound-card[data-sound]");
+            if (!card) return;
+            const pack = card.getAttribute("data-sound") || "off";
+            if (window.mopsUiSounds) {
+              if (isHover) {
+                window.mopsUiSounds.setHoverPack(pack);
+                if (pack !== "off") window.mopsUiSounds.previewHover(pack);
+              } else {
+                window.mopsUiSounds.setClickPack(pack);
+                if (pack !== "off") window.mopsUiSounds.previewClick(pack);
+              }
+            } else {
+              try { localStorage.setItem(key, pack); } catch {}
+            }
+            sync(pack);
+          });
+          return sync;
+        };
+        const syncClick = wireGrid("sound-click-grid", "sound-click-badge", CLICK_KEY, false);
+        const syncHover = wireGrid("sound-hover-grid", "sound-hover-badge", HOVER_KEY, true);
+        window.addEventListener("storage", (e) => {
+          if (e.key === CLICK_KEY) syncClick();
+          if (e.key === HOVER_KEY) syncHover();
+        });
+      })();
+      (() => {
+        const SHAPE_KEY = "mopsx_ui_shape";
+        const SITE_COLOR_KEY = "mopsx_site_color";
+        const SHAPE_LABELS = { sharp: "Острый", soft: "Мягкий", pill: "Круглый" };
+        const sGrid = $("shape-grid");
+        const sBadge = $("shape-badge");
+        const chkSc = $("chk-site-color");
+        const syncShape = (val) => {
+          let sh = val;
+          if (!sh) { try { sh = localStorage.getItem(SHAPE_KEY) || "soft"; } catch { sh = "soft"; } }
+          if (!SHAPE_LABELS[sh]) sh = "soft";
+          document.documentElement.setAttribute("data-shape", sh);
+          if (sBadge) sBadge.textContent = SHAPE_LABELS[sh];
+          sGrid?.querySelectorAll(".shape-card").forEach((c) => {
+            c.classList.toggle("active", c.getAttribute("data-shape") === sh);
+          });
+        };
+        const syncSiteCol = () => {
+          if (!chkSc) return;
+          try { chkSc.checked = localStorage.getItem(SITE_COLOR_KEY) !== "0"; } catch { chkSc.checked = true; }
+        };
+        syncShape();
+        syncSiteCol();
+        sGrid?.addEventListener("click", (e) => {
+          const card = e.target.closest(".shape-card[data-shape]");
+          if (!card) return;
+          const sh = card.getAttribute("data-shape") || "soft";
+          try { localStorage.setItem(SHAPE_KEY, sh); } catch {}
+          syncShape(sh);
+        });
+        chkSc?.addEventListener("change", (e) => {
+          try { localStorage.setItem(SITE_COLOR_KEY, e.target.checked ? "1" : "0"); } catch {}
+        });
+        window.addEventListener("storage", (e) => {
+          if (e.key === SHAPE_KEY) syncShape(e.newValue);
+          if (e.key === SITE_COLOR_KEY) syncSiteCol();
+        });
+      })();
+      (() => {
+        const FONT_KEY = "mopsx_ui_font";
+        const GLASS_OP_KEY = "mopsx_glass_opacity";
+        const GLASS_BLUR_KEY = "mopsx_glass_blur";
+        const FONT_LABELS = { default: "Обычный", geo: "Стильный", mono: "Код", serif: "Классика" };
+        const fGrid = $("font-grid");
+        const fBadge = $("font-badge");
+        const rOp = $("rng-glass-op"), vOp = $("val-glass-op");
+        const rBl = $("rng-glass-blur"), vBl = $("val-glass-blur");
+        const syncFont = (val) => {
+          let f = val;
+          if (!f) { try { f = localStorage.getItem(FONT_KEY) || "default"; } catch { f = "default"; } }
+          if (!FONT_LABELS[f]) f = "default";
+          document.documentElement.setAttribute("data-font", f);
+          if (fBadge) fBadge.textContent = FONT_LABELS[f];
+          fGrid?.querySelectorAll(".font-card").forEach((c) => {
+            c.classList.toggle("active", c.getAttribute("data-font-opt") === f);
+          });
+        };
+        const syncGlass = () => {
+          let op = 52, bl = 22;
+          try {
+            const rop = localStorage.getItem(GLASS_OP_KEY);
+            const rbl = localStorage.getItem(GLASS_BLUR_KEY);
+            if (rop !== null) op = Math.max(8, Math.min(96, Number(rop)));
+            if (rbl !== null) bl = Math.max(0, Math.min(40, Number(rbl)));
+          } catch {}
+          if (rOp) rOp.value = String(op);
+          if (vOp) vOp.textContent = `${op}%`;
+          if (rBl) rBl.value = String(bl);
+          if (vBl) vBl.textContent = `${bl} px`;
+        };
+        syncFont();
+        syncGlass();
+        fGrid?.addEventListener("click", (e) => {
+          const card = e.target.closest(".font-card[data-font-opt]");
+          if (!card) return;
+          const f = card.getAttribute("data-font-opt") || "default";
+          try { localStorage.setItem(FONT_KEY, f); } catch {}
+          syncFont(f);
+        });
+        rOp?.addEventListener("input", (e) => {
+          const v = Number(e.target.value);
+          if (vOp) vOp.textContent = `${v}%`;
+          try { localStorage.setItem(GLASS_OP_KEY, String(v)); } catch {}
+        });
+        rBl?.addEventListener("input", (e) => {
+          const v = Number(e.target.value);
+          if (vBl) vBl.textContent = `${v} px`;
+          try { localStorage.setItem(GLASS_BLUR_KEY, String(v)); } catch {}
+        });
+        window.addEventListener("storage", (e) => {
+          if (e.key === FONT_KEY) syncFont(e.newValue);
+          if (e.key === GLASS_OP_KEY || e.key === GLASS_BLUR_KEY) syncGlass();
+        });
+      })();
       $("rng-bg-light").addEventListener("input", (e) => {
         ntLayout.bgLight = Number(e.target.value);
         ntLayout.bgDim = Math.max(0, 100 - ntLayout.bgLight);
@@ -3400,10 +3799,10 @@
       });
       $("btn-upd-copy-tpl")?.addEventListener("click", async () => {
         const tpl = JSON.stringify({
-          version: "2.0.0",
+          version: "2.1.0",
           releaseId: "push-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"),
           forceShow: true,
-          title: "Вышло обновление MopsX 2.0.0",
+          title: "Вышло обновление MopsX 2.1.0",
           notes: "Новые фичи и исправления.",
           url: "https://example.com/MopsX_Setup.exe"
         }, null, 2);
@@ -3596,5 +3995,6 @@
       </filter>
     </defs>
   </svg>
+  <script src="ui-sounds.js"></script>
 </body>
 </html>

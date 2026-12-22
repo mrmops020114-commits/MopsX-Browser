@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mrmops020114.MopsX</id>
+  <name>MopsX Browser</name>
+  <summary>Fast, lightweight browser with prism tabs, custom themes, and plugins</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.mrmops020114">
+    <name>Hentai Studios</name>
+  </developer>
+  <description>
+    <p>MopsX Browser is a lightweight native C++20 browser powered by GTK3 and WebKitGTK 4.1 on Linux (and Win32 + WebView2 on Windows). Features floating prism tabs, custom themes, Winter Mode, built-in ad/tracker shield, 600% audio booster, Firefox-style downloads, tab groups, and smooth clipped pop-slide animations.</p>
+  </description>
+  <launchable type="desktop-id">mopsx-browser.desktop</launchable>
+  <url type="homepage">https://github.com/mrmops020114-commits/MopsX-Browser</url>
+  <url type="bugtracker">https://github.com/mrmops020114-commits/MopsX-Browser/issues</url>
+  <provides>
+    <binary>mopsx-browser</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="2.1.0" date="2026-12-22">
+      <description>
+        <p>Native Linux port (AppImage, deb, rpm, Arch PKGBUILD, Flatpak, tar.gz), unified popSlide rAF animations on every popover and context menu, 600% audio booster, and Firefox-style downloads panel.</p>
+      </description>
+    </release>
+  </releases>
+</component>

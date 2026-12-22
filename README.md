@@ -1,15 +1,47 @@
-# MopsX Browser (v2.0.0)
+# MopsX Browser (v2.1.0)
 
 ![Downloads](https://img.shields.io/github/downloads/mrmops020114-commits/MopsX-Browser/total?label=Downloads&color=5b8af0&style=for-the-badge)
-![Latest Release](https://img.shields.io/badge/Version-v2.0.0-7c9cff?style=for-the-badge)
+![Latest Release](https://img.shields.io/badge/Version-v2.1.0-7c9cff?style=for-the-badge)
+![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-2dd4bf?style=for-the-badge)
 
-Быстрый, лёгкий браузер для Windows 10/11 (x64) на базе C++20 Win32 + Microsoft Edge WebView2. В крупном обновлении **v2.0.0** переработан весь интерфейс: фирменные плавающие вкладки-призмы, кристальный омнибокс и единый набор векторных иконок, флагманская тема `Obsidian Dark` с независимым **Зимним режимом** (шапка на маскоте и живой снег по всему браузеру), мгновенный музыкальный виджет, чистые расширения без предустановленного балласта и новые подменю настроек.
+Быстрый, лёгкий нативный браузер на базе **C++20**:
+- **Windows 10/11 (x64):** Win32 + Microsoft Edge WebView2
+- **Linux (x86_64):** GTK3 + WebKitGTK 4.1 + libsoup-3.0 (единый `ui/` и общий `AdBlocker` из `src/adblock.hpp`)
 
-## Скачать установщик (v2.0.0)
+## Скачать (v2.1.0)
 
-> **[Скачать MopsX_Setup.exe v2.0.0 (Windows 10/11 x64)](https://github.com/mrmops020114-commits/MopsX-Browser/releases/download/v2.0.0/MopsX_Setup.exe)**
+### Windows 10/11 (x64)
+> **[Скачать MopsX_Setup.exe v2.1.0](https://github.com/mrmops020114-commits/MopsX-Browser/releases/download/v2.1.0/MopsX_Setup.exe)**
 
-Все релизы доступны на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases). Установка выполняется в `AppData` без прав администратора; если WebView2 Runtime отсутствует, установщик загрузит его автоматически.
+Установка выполняется в `AppData` без прав администратора; при отсутствии WebView2 Runtime установщик подгрузит его автоматически.
+
+### Linux (x86_64 — все форматы)
+Нативный порт лежит в `linux/`, сборочные скрипты и манифесты — в `linux/packaging/`, CI-сборка — в `.github/workflows/build-linux.yml`.
+
+| Формат | Дистрибутивы | Установка |
+| --- | --- | --- |
+| `MopsX-2.1.0-x86_64.AppImage` | Универсальный (любой Linux, SteamOS) | `chmod +x MopsX-*.AppImage && ./MopsX-*.AppImage` |
+| `mopsx-browser_2.1.0_amd64.deb` | Ubuntu / Debian / Mint / Pop!_OS / Kali | `sudo apt install ./mopsx-browser_2.1.0_amd64.deb` |
+| `mopsx-browser-2.1.0-1.x86_64.rpm` | Fedora / RHEL / Nobara / openSUSE | `sudo dnf install ./mopsx-browser-2.1.0-1.x86_64.rpm` |
+| `mopsx-browser-2.1.0-1-x86_64.pkg.tar.zst` | Arch / Manjaro / EndeavourOS / CachyOS | `sudo pacman -U ./mopsx-browser-*.pkg.tar.zst` (или `makepkg -si` в `linux/packaging/arch`) |
+| `MopsX-2.1.0-x86_64.flatpak` | Любой Linux с Flatpak | `flatpak install --user ./MopsX-2.1.0-x86_64.flatpak` |
+| `MopsX-2.1.0-linux-x86_64.tar.gz` | Портативный архив | `tar -xzf MopsX-*-linux-x86_64.tar.gz && cd MopsX-*-linux-x86_64 && ./install.sh` |
+
+> Все релизы и пакеты доступны на странице [GitHub Releases](https://github.com/mrmops020114-commits/MopsX-Browser/releases).
+
+## Что нового в v2.1.0
+
+- **Нативный Linux-порт (`linux/`) и упаковщики под все форматы**:
+  - `C++20 + GTK3 + WebKitGTK 4.1 + libsoup-3.0`, кастомная схема `mopsx://aether.local/` с постоянным `localStorage` без открытия локального TCP-порта.
+  - Нативное вырезание скруглённого окна (`cairo_region_t`) под всплывающие меню и `popSlide`, встроенный `MopsX Shield` через `WebKitUserContentFilterStore`, режим Инкогнито (`webkit_web_context_new_ephemeral`), загрузки, скриншоты, печать, DevTools, поиск, масштаб по доменам, кастомное контекстное меню сайта, проверка обновлений и подсказки поиска.
+  - Скрипты упаковки в `linux/packaging/` (`.AppImage`, `.deb`, `.rpm`, `.tar.gz`, Arch `PKGBUILD`, Flatpak YAML) и готовый workflow `.github/workflows/build-linux.yml`.
+- **Единый движок анимаций `popSlide` (rAF + синхронный `popover_rect`)**:
+  - Плавный выезд `#side-panel` справа налево и синхронный спуск всех поповеров (`#bm-popover`, `#hist-popover`, `#ff-dl-panel`, `#trans-popover`, `#plug-popover`, `#calc-popover`, `#curr-popover`, `#vol-popover`, `#ai-popover`, `#chess-popover`, `#plug-more-popover`, `#find-bar`, `#omnibox-suggest`), контекстных меню (`#tab-ctx`, `#grp-ctx`, `#page-ctx`), `#grp-modal` и `#confirm-modal` без вспышки фона и без скачков на `1px`.
+  - Плавное закрытие при клике вне меню на веб-странице и при повторном нажатии на лету; поддержка `prefers-reduced-motion`.
+- **Панель загрузок в стиле Firefox (`#ff-dl-panel`)**:
+  - Компактная панель с иконками форматов, полосой прогресса, скоростью/ETA, паузой/отменой/открытием папки и подтягиванием недавних загрузок.
+- **Усилитель громкости до 600% (`cat-audio-boost`)**:
+  - Web Audio API (`GainNode` + лимитер `DynamicsCompressorNode`), пресеты `50–600%`, шаги `−25%/+25%`, быстрое отключение звука и горячие клавиши `Alt+↑ / ↓`.
 
 ## Сообщество
 
@@ -18,57 +50,28 @@
 ## Разработчики
 
 - **Hentai Studios** (`mrmops020114-commits`) — автор идеи, дизайн-директор, тестирование
-- **Antigravity AI** — соразработчик (C++20 Win32, WebView2, UI/UX, оптимизация ОЗУ, установщик)
+- **Antigravity AI** — соразработчик (C++20 Win32/WebView2, GTK3/WebKitGTK, UI/UX, упаковка)
 
-## Масштабное обновление v2.0.0
+## Сборка из исходников
 
-- **Уникальные плавающие вкладки-призмы**:
-  - Активная вкладка выделяется как матовый стеклянный остров со светящимся вертикальным индикатором слева (пульсирует при воспроизведении звука), тонким стеклянным кольцом под иконкой сайта и верхней световой гранью.
-  - Полностью сохранены перетаскивание, закрепление, автосон, индикатор звука и плавные анимации открытия/закрытия.
-- **Кристальный омнибокс и новые иконки панели**:
-  - Перерисован весь набор иконок верхней панели и адресной строки в едином скруглённом векторном стиле с `shape-rendering: geometricPrecision`.
-  - Убрана пикселизация рамки омнибокса; добавлен аккуратный капсульный бейдж `MopsX Shield` и скульптурные кнопки окна (`— □ ×`).
-- **8 новых тем + независимый Зимний режим**:
-  - Все старые темы удалены: оставлена флагманская `Obsidian Dark` и добавлены **7 совершенно новых тем** с 1080p-обоями (`Titanium Silk`, `Solar Eclipse`, `Kyoto Rain`, `Glacial Abyss`, `Basalt Coast`, `Deep Violet`, `Moss Shadow`) и поддержкой загрузки любых собственных обоев.
-  - Добавлен отдельный переключатель **Зимний режим** (в быстром меню и настройках): надевает новогоднюю шапку на маскота и запускает реалистичный снег на новой вкладке, в хроме, настройках и на открытых сайтах.
-- **Чистые плагины без начальных пресетов**:
-  - Убраны предустановленные встроенные плагины: при чистом запуске список пуст (и при обновлении со старых версий старые встроенные пресеты мигрируют автоматически, не трогая ваши загруженные).
-  - Поповер расширений на панели показывает **только установленные** расширения с удобным переходом в полный магазин на 30 расширений.
-- **Мгновенный музыкальный виджет**:
-  - Частота системного опроса GSMTC ускорена с `850 мс` до `260 мс`, а в интерфейсе добавлены оптимистичные переключения Play/Pause и перемотки без задержки (плюс опрос `700 мс` при воспроизведении).
-  - Кнопки `-10` / `+10` переделаны в чёткие круглые SVG-контролы с увеличенной скульптурной кнопкой паузы/воспроизведения.
-- **Полировка новой вкладки**:
-  - Возвращено мягкое свечение градиентным часам (`accent`), строка приветствия переведена в спокойный лёгкий текст без тяжёлой плашки, добавлен зазор над новогодней шапкой маскота.
-  - Карточки вариаций часов упрощены до матовой архитектуры без лишних рамок, виджет погоды поддерживает автодополнение городов, на новой вкладке работает живой поиск с подсказками.
-- **Редизайн быстрого меню, подменю и исправление обрезки поповеров**:
-  - Иконки быстрого меню переведены на спокойные монохромные стеклянные чипы (цвет появляется мягко при наведении и у активных статусов).
-  - Плавный выезд подменю и раздела настроек **слева**.
-  - Обновлены разделы **Язык** (живой поиск + 2-колоночная сетка с ISO-кодами и отметкой выбора), **Оформление**, **Аналитика** (стеклянные KPI-карточки, прокручиваемый список релизов и `%`-бейджи) и **Обновления**.
-  - Устранено обрезание краёв поповеров (убран `scale()` из `popReveal`, радиус окна приведён к `15 px`), три кнопки в **Закладках** выровнены в ровную сетку.
-
-## Основные возможности
-
-- **Каталог из 30 расширений + свои CSS/JS-скрипты**:
-  - Установка в один клик из магазина в настройках (сетка 3 колонки): **Chess Ассистент**, `Картинка в картинке+`, `Турбо-скорость видео`, `Усилитель громкости x3`, `Cookie-Щит`, `Скриншот кадра YouTube`, `Повтор A–B`, `Пипетка цветов Alt+P`, `Подсветка слов`, `Автосохранение черновиков` и другие.
-  - Исполнение скриптов без `unsafe-eval`, с автоматической очисткой при отключении.
-- **Модульная новая вкладка и живые обои**:
-  - WebGL-анимация обоев, свои изображения, `Зимний режим`, тихий режим и опциональный `Liquid Glass`.
-  - Свободное перетаскивание виджетов: 8 стилей часов, погода с подсказками городов, заметки, фокус-таймер и живой плеер с обложкой и перемоткой.
-- **Надёжные загрузки, 20 языков и встроенное обновление**:
-  - Завершение загрузок через Win32/WebView2 deferral с рабочим открытием файлов и папки.
-  - Переключение 20 языков (включая RTL), аналитика скачиваний и стран прямо в браузере и загрузка обновлений из GitHub Releases.
-- **Экономия ОЗУ и защита**:
-  - Отложенное восстановление фоновых вкладок, ручное и автоматическое усыпление, `COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW` и `--process-per-site`.
-  - `MopsX Shield`, режим HTTPS-Only, окно Инкогнито, блокировка опасных протоколов (`ms-msdt:`, `search-ms:`, `shell:`), контроль разрешений, подтверждение исполняемых загрузок, `DEP`, `ASLR` и `SetDefaultDllDirectories`.
-
-## Сборка из исходников (Windows x64, MinGW-w64 + CMake + Ninja)
-
-1. Поместите NuGet-пакет WebView2 в `third_party/webview2/` (заголовки и `x64/WebView2Loader.dll`).
-2. Запустите `build.bat` (или `cmake --build build --config Release`) для сборки `build/MopsX.exe`.
+### Windows (MinGW-w64 + CMake + Ninja)
+1. Поместите NuGet-пакет WebView2 в `third_party/webview2/`.
+2. Соберите `build/MopsX.exe`: `cmake --build build --config Release`.
 3. Соберите установщик:
    ```powershell
    python installer\pack_payload.py
    windres installer\setup.rc -O coff -o installer\setup.res
-   g++ -std=c++20 -O2 -municode -mwindows -static -static-libgcc -static-libstdc++ installer\setup.cpp installer\setup.res -o build\MopsX_Setup.exe -lcomctl32 -ldwmapi -lole32 -lshell32 -lshlwapi -luuid -lgdi32 -luser32
+   g++ -std=c++20 -O2 -municode -mwindows -static -specs=nodm.specs installer\setup.cpp installer\setup.res -o build\MopsX_Setup.exe -lcomctl32 -ldwmapi -lole32 -lshell32 -lshlwapi -luuid -lgdi32 -luser32 -lcabinet
    ```
-   *(Если MinGW `ld` ругается на дубль `default-manifest.o`, передайте `-specs=<путь>\nodm.specs` со строкой `*endfile:\ncrtend.o%s`.)*
+
+### Linux (Ubuntu/Debian, Fedora, Arch)
+Зависимости:
+- **Ubuntu/Debian:** `sudo apt install build-essential cmake pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev dpkg-dev rpm curl`
+- **Fedora:** `sudo dnf install gcc-c++ cmake pkgconfig gtk3-devel webkit2gtk4.1-devel libsoup3-devel rpm-build curl`
+- **Arch:** `sudo pacman -S base-devel cmake pkgconf gtk3 webkit2gtk-4.1 libsoup3 cairo xdg-utils`
+
+Сборка всех пакетов одной командой:
+```bash
+bash linux/packaging/build_all.sh 2.1.0
+```
+Готовые файлы появятся в `dist-linux/`.

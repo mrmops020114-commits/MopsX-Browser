@@ -10,6 +10,7 @@
 #define NTDDI_VERSION 0x0A000004
 #endif
 #include <windows.h>
+#include <commdlg.h>
 #include <dwmapi.h>
 #include <objbase.h>
 #include <shellapi.h>
@@ -41,6 +42,8 @@
 #include "adblock.hpp"
 #include "com_helpers.hpp"
 #include "json_mini.hpp"
+#include "sqlite_reader.hpp"
+#include "image_tools.hpp"
 
 namespace fs = std::filesystem;
 
@@ -57,8 +60,9 @@ static constexpr UINT WM_APP_UPDATE_CHECK_DONE = WM_APP + 12;
 static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
+static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.0.0";
+static constexpr const char* kAppVersion = "2.1.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -138,6 +142,7 @@ struct Tab {
     ULONGLONG last_active_ms = 0;
     RECT applied_bounds{ -1, -1, -1, -1 };
     std::wstring plugin_script_id;
+    mutable std::string last_emit_json;
     bool auto_play_video = false;
     bool deferred_load = false;
 
@@ -606,6 +611,8 @@ public:
     static constexpr UINT_PTR kTimerSaveSession = 1004;
     static constexpr UINT_PTR kTimerUpdatePoll = 1005;
     static constexpr UINT_PTR kTimerDownloadPoll = 1006;
+    static constexpr UINT_PTR kTimerOutsideClick = 1007;
+    bool outside_prev_down = false;
     int default_check_ticks = 0;
     ULONGLONG last_ws_trim_ms = 0;
 
@@ -634,6 +641,9 @@ public:
     std::atomic<bool> update_downloading{ false };
     std::unordered_map<std::string, double> domain_zooms;
     std::unordered_map<std::string, bool> session_perms;
+    int next_confirm_id = 1;
+    std::unordered_map<int, std::function<void(bool)>> pending_confirms;
+    std::atomic<int> skip_ctrl_z_count{ 0 };
 
     RectPx content_rect_css;
     RectPx popover_rect_css;
@@ -2099,10 +2109,16 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void InitWebView2Env() {
-        // Shared per-site renderers, capped process count, native window occlusion enabled to save GPU/RAM in background.
+        // Shared per-site renderers, GPU rasterization, back-forward cache, background telemetry/networking stripped.
         SetEnvironmentVariableW(
             L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            L"--process-per-site --renderer-process-limit=6 --autoplay-policy=no-user-gesture-required --enable-quic --enable-parallel-downloading --enable-features=ParallelDownloading --enable-smooth-scrolling --disable-features=msSmartScreenProtection,DownloadBubble");
+            L"--process-per-site --renderer-process-limit=10 --autoplay-policy=no-user-gesture-required "
+            L"--enable-quic --enable-parallel-downloading --enable-gpu-rasterization --enable-smooth-scrolling "
+            L"--disable-logging --log-level=3 "
+            L"--disable-background-networking --disable-component-update --disable-domain-reliability "
+            L"--disable-breakpad --disable-client-side-phishing-detection --disable-sync "
+            L"--enable-features=ParallelDownloading,BackForwardCache "
+            L"--disable-features=msSmartScreenProtection,DownloadBubble,AutofillServerCommunication,OptimizationHints,MediaRouter,Translate,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
 
         std::wstring profile_dir = is_incognito
             ? (data_dir + L"\\incognito_" + std::to_wstring(GetCurrentProcessId()))
@@ -2284,24 +2300,42 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     Tab* ActiveTab() { return FindTab(active_tab_id); }
 
     void EmitTabUpdate(const Tab& t) {
-        std::ostringstream oss;
-        oss << "{\"type\":\"tab_update\""
-            << ",\"id\":" << t.id
-            << ",\"url\":\"" << JsonEscape(WideToUtf8(t.url)) << "\""
-            << ",\"title\":\"" << JsonEscape(WideToUtf8(t.title)) << "\""
-            << ",\"favicon\":\"" << JsonEscape(WideToUtf8(t.favicon)) << "\""
-            << ",\"loading\":" << (t.loading ? "true" : "false")
-            << ",\"canBack\":" << (t.can_back ? "true" : "false")
-            << ",\"canForward\":" << (t.can_forward ? "true" : "false")
-            << ",\"pinned\":" << (t.pinned ? "true" : "false")
-            << ",\"muted\":" << (t.muted ? "true" : "false")
-            << ",\"audioPlaying\":" << (t.audio_playing ? "true" : "false")
-            << ",\"suspended\":" << (t.suspended ? "true" : "false")
-            << ",\"blocked\":" << t.blocked_count
-            << ",\"totalBlocked\":" << total_blocked
-            << ",\"zoom\":" << t.zoom
-            << "}";
-        PostToChrome(oss.str());
+        std::string msg;
+        msg.reserve(256 + t.url.size() + t.title.size() + t.favicon.size());
+        msg += "{\"type\":\"tab_update\",\"id\":";
+        msg += std::to_string(t.id);
+        msg += ",\"url\":\"";
+        msg += JsonEscape(WideToUtf8(t.url));
+        msg += "\",\"title\":\"";
+        msg += JsonEscape(WideToUtf8(t.title));
+        msg += "\",\"favicon\":\"";
+        msg += JsonEscape(WideToUtf8(t.favicon));
+        msg += "\",\"loading\":";
+        msg += (t.loading ? "true" : "false");
+        msg += ",\"canBack\":";
+        msg += (t.can_back ? "true" : "false");
+        msg += ",\"canForward\":";
+        msg += (t.can_forward ? "true" : "false");
+        msg += ",\"pinned\":";
+        msg += (t.pinned ? "true" : "false");
+        msg += ",\"muted\":";
+        msg += (t.muted ? "true" : "false");
+        msg += ",\"audioPlaying\":";
+        msg += (t.audio_playing ? "true" : "false");
+        msg += ",\"suspended\":";
+        msg += (t.suspended ? "true" : "false");
+        msg += ",\"blocked\":";
+        msg += std::to_string(t.blocked_count);
+        msg += ",\"totalBlocked\":";
+        msg += std::to_string(total_blocked);
+        msg += ",\"zoom\":";
+        char zbuf[32];
+        std::snprintf(zbuf, sizeof(zbuf), "%.3g", t.zoom);
+        msg += zbuf;
+        msg += "}";
+        if (msg == t.last_emit_json) return;
+        t.last_emit_json = msg;
+        PostToChrome(msg);
     }
 
     void EmitEvent(const std::string& type, const std::string& extra_json = "") {
@@ -2311,6 +2345,32 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
         msg += "}";
         PostToChrome(msg);
+    }
+
+    void RequestGlassConfirm(
+        const std::string& kind,
+        const std::string& title,
+        const std::string& body,
+        const std::string& ok_label,
+        const std::string& cancel_label,
+        std::function<void(bool)> cb,
+        const std::string& extra_fields = "") {
+        if (!ui_is_ready || !chrome_wv) {
+            if (cb) cb(false);
+            return;
+        }
+        const int cid = next_confirm_id++;
+        pending_confirms[cid] = std::move(cb);
+        std::string extra = "\"id\":" + std::to_string(cid)
+            + ",\"kind\":\"" + JsonEscape(kind) + "\""
+            + ",\"title\":\"" + JsonEscape(title) + "\""
+            + ",\"body\":\"" + JsonEscape(body) + "\""
+            + ",\"okLabel\":\"" + JsonEscape(ok_label) + "\""
+            + ",\"cancelLabel\":\"" + JsonEscape(cancel_label) + "\"";
+        if (!extra_fields.empty()) {
+            extra += "," + extra_fields;
+        }
+        EmitEvent("confirm_modal", extra);
     }
 
     static std::string DefaultPluginsJson() {
@@ -2464,6 +2524,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   try {
     const u = location.href || "";
     if (!u || u.startsWith("https://aether.local/") || u.startsWith("about:") || u.startsWith("edge:") || u.startsWith("data:")) return;
+    if (window.top !== window.self) return;
     const nyActive = )JS" << (winter_mode ? "true" : "false") << R"JS(;
     const syncSiteSnow = () => {
       try {
@@ -2480,112 +2541,309 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
           cv.id = "mopsx-global-snow";
           cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647;";
           document.documentElement.appendChild(cv);
+          const ctx = cv.getContext("2d", { alpha: true });
+          if (!ctx) { cv.remove(); return; }
+          const VID_IF_RE = /(youtube|youtu\.be|twitch|vimeo|rutube|vk\.com\/video|vkvideo|kick\.com|tiktok|dailymotion|streamable|coub|bilibili|kinescope|ok\.ru\/videoembed|plyr|jwplayer|videojs|\/embed\/|player\.)/i;
           const mkRad = (sz, stops) => {
             const c = document.createElement("canvas"); c.width = sz; c.height = sz;
-            const g = c.getContext("2d").createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
+            const x = c.getContext("2d"), g = x.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
             stops.forEach((s) => g.addColorStop(s[0], s[1]));
-            const x = c.getContext("2d"); x.fillStyle = g; x.fillRect(0, 0, sz, sz);
+            x.fillStyle = g; x.fillRect(0, 0, sz, sz);
             return c;
           };
-          const mkCrys = (sz) => {
+          const mkClump = (sz) => {
             const c = document.createElement("canvas"); c.width = sz; c.height = sz;
-            const x = c.getContext("2d"), m = sz / 2, arm = sz * 0.39;
+            const x = c.getContext("2d");
+            [[0.42,0.45,0.34,0.88],[0.59,0.50,0.30,0.72],[0.47,0.62,0.27,0.66],[0.52,0.36,0.22,0.54]].forEach(([px,py,rr,al]) => {
+              const g = x.createRadialGradient(px*sz,py*sz,0,px*sz,py*sz,rr*sz);
+              g.addColorStop(0,`rgba(255,255,255,${al})`); g.addColorStop(0.5,`rgba(232,244,255,${(al*0.4).toFixed(2)})`); g.addColorStop(1,"rgba(220,238,255,0)");
+              x.fillStyle = g; x.fillRect(0,0,sz,sz);
+            });
+            return c;
+          };
+          const mkCrys = (sz, variant) => {
+            const c = document.createElement("canvas"); c.width = sz; c.height = sz;
+            const x = c.getContext("2d"), m = sz / 2, arm = sz * 0.40;
             const g = x.createRadialGradient(m, m, 0, m, m, m);
-            g.addColorStop(0, "rgba(255,255,255,0.34)"); g.addColorStop(0.6, "rgba(224,242,254,0.08)"); g.addColorStop(1, "rgba(224,242,254,0)");
+            g.addColorStop(0, "rgba(255,255,255,0.40)"); g.addColorStop(0.45, "rgba(224,242,254,0.14)"); g.addColorStop(1, "rgba(224,242,254,0)");
             x.fillStyle = g; x.fillRect(0, 0, sz, sz);
-            x.save(); x.translate(m, m); x.strokeStyle = "rgba(255,255,255,0.9)"; x.lineCap = "round";
+            x.save(); x.translate(m, m); x.strokeStyle = "rgba(255,255,255,0.94)"; x.lineCap = "round";
             for (let i = 0; i < 6; i++) {
               x.save(); x.rotate((Math.PI / 3) * i);
               x.lineWidth = Math.max(1.2, sz * 0.042);
               x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -arm); x.stroke();
-              x.lineWidth = Math.max(1, sz * 0.032);
-              const b1 = arm * 0.48, b2 = arm * 0.76, l1 = arm * 0.26, l2 = arm * 0.17;
+              x.lineWidth = Math.max(0.95, sz * 0.028);
+              const b1 = arm * (variant ? 0.38 : 0.48), b2 = arm * (variant ? 0.66 : 0.74), l1 = arm * (variant ? 0.30 : 0.25), l2 = arm * (variant ? 0.22 : 0.17);
               x.beginPath();
-              x.moveTo(0, -b1); x.lineTo(-l1 * 0.72, -b1 - l1 * 0.68); x.moveTo(0, -b1); x.lineTo(l1 * 0.72, -b1 - l1 * 0.68);
-              x.moveTo(0, -b2); x.lineTo(-l2 * 0.72, -b2 - l2 * 0.68); x.moveTo(0, -b2); x.lineTo(l2 * 0.72, -b2 - l2 * 0.68);
+              x.moveTo(0, -b1); x.lineTo(-l1 * 0.74, -b1 - l1 * 0.66); x.moveTo(0, -b1); x.lineTo(l1 * 0.74, -b1 - l1 * 0.66);
+              x.moveTo(0, -b2); x.lineTo(-l2 * 0.74, -b2 - l2 * 0.66); x.moveTo(0, -b2); x.lineTo(l2 * 0.74, -b2 - l2 * 0.66);
               x.stroke(); x.restore();
             }
+            x.fillStyle = "rgba(255,255,255,0.95)"; x.beginPath(); x.arc(0, 0, sz * 0.055, 0, 6.283); x.fill();
             x.restore();
             return c;
           };
           const sprites = [
-            mkRad(48, [[0, "rgba(255,255,255,0.95)"], [0.3, "rgba(246,251,255,0.70)"], [0.66, "rgba(226,242,255,0.16)"], [1, "rgba(226,242,255,0)"]]),
-            mkCrys(64),
-            mkRad(72, [[0, "rgba(255,255,255,0.38)"], [0.48, "rgba(236,248,255,0.20)"], [0.82, "rgba(224,242,254,0.05)"], [1, "rgba(224,242,254,0)"]])
+            mkRad(48, [[0, "rgba(255,255,255,0.98)"], [0.24, "rgba(244,250,255,0.78)"], [0.60, "rgba(218,238,255,0.20)"], [1, "rgba(218,238,255,0)"]]),
+            mkClump(56),
+            mkCrys(64, 0),
+            mkCrys(64, 1),
+            mkRad(80, [[0, "rgba(255,255,255,0.46)"], [0.38, "rgba(232,246,255,0.24)"], [0.76, "rgba(214,236,255,0.06)"], [1, "rgba(214,236,255,0)"]])
           ];
-          let raf = 0, last = 0, simT = Math.random() * 100, stopped = false, dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+          let raf = 0, last = 0, simT = Math.random() * 100, stopped = false;
+          let dpr = Math.min(window.devicePixelRatio || 1, 2), lastW = 0, lastH = 0, cssW = 0, cssH = 0;
+          let ptrX = -9999, ptrY = -9999, ptrAct = 0;
+          let videoRects = [], maskDirty = true, lastMaskTs = 0;
           const flakes = [];
-          const spawn = (f, topOnly) => {
-            const rnd = Math.random(), layer = rnd < 0.45 ? 0 : (rnd < 0.85 ? 1 : 2);
-            f.layer = layer;
-            f.x = Math.random() * (cv.width + 60 * dpr) - 30 * dpr;
-            f.y = topOnly ? (-28 * dpr - Math.random() * 40 * dpr) : (Math.random() * cv.height);
-            if (layer === 0) {
-              f.kind = 0; f.sz = (3.8 + Math.random() * 3.4) * dpr; f.vy = (18 + Math.random() * 18) * dpr;
-              f.vx = (Math.random() - 0.5) * 8 * dpr; f.amp = (6 + Math.random() * 7) * dpr; f.a = 0.28 + Math.random() * 0.22;
-            } else if (layer === 1) {
-              f.kind = Math.random() < 0.36 ? 1 : 0; f.sz = (f.kind === 1 ? 11 + Math.random() * 6 : 6.5 + Math.random() * 5.5) * dpr;
-              f.vy = (34 + Math.random() * 26) * dpr; f.vx = (Math.random() - 0.5) * 14 * dpr; f.amp = (12 + Math.random() * 14) * dpr; f.a = 0.46 + Math.random() * 0.32;
-            } else {
-              f.kind = 2; f.sz = (16 + Math.random() * 12) * dpr; f.vy = (56 + Math.random() * 36) * dpr;
-              f.vx = (Math.random() - 0.5) * 20 * dpr; f.amp = (18 + Math.random() * 16) * dpr; f.a = 0.22 + Math.random() * 0.20;
+          const collectMasks = () => {
+            const out = [];
+            const vw = cssW, vh = cssH;
+            const addEl = (el, minW, minH, pad) => {
+              const r = el.getBoundingClientRect();
+              if (r.width < minW || r.height < minH) return;
+              if (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh) return;
+              const cs = getComputedStyle(el);
+              if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) < 0.05) return;
+              const x = Math.max(0, (r.left - pad) * dpr), y = Math.max(0, (r.top - pad) * dpr);
+              const x2 = Math.min(vw * dpr, (r.right + pad) * dpr), y2 = Math.min(vh * dpr, (r.bottom + pad) * dpr);
+              if (x2 > x && y2 > y) out.push([x, y, x2 - x, y2 - y]);
+            };
+            const vids = document.querySelectorAll("video");
+            for (let i = 0; i < vids.length; i++) addEl(vids[i], 100, 70, 4);
+            const players = document.querySelectorAll("#movie_player, .html5-video-player");
+            for (let i = 0; i < players.length; i++) addEl(players[i], 160, 100, 4);
+            const ifs = document.querySelectorAll("iframe");
+            for (let i = 0; i < ifs.length; i++) {
+              const f = ifs[i];
+              const s = (f.getAttribute("src") || "") + " " + (f.getAttribute("data-src") || "");
+              if (f.hasAttribute("allowfullscreen") || VID_IF_RE.test(s)) addEl(f, 160, 90, 4);
             }
-            f.ph1 = Math.random() * 6.28; f.ph2 = Math.random() * 6.28; f.f1 = 0.65 + Math.random() * 0.85; f.f2 = 1.4 + Math.random() * 1.1;
-            f.rot = Math.random() * 6.28; f.vr = (Math.random() - 0.5) * (f.kind === 1 ? 1.4 : 0.4); f.tw = Math.random() * 6.28;
+            return out;
+          };
+          const spawn = (f, topOnly) => {
+            const rnd = Math.random(), layer = rnd < 0.44 ? 0 : (rnd < 0.84 ? 1 : 2);
+            f.layer = layer; f.bx = 0; f.by = 0;
+            f.x = Math.random() * (cv.width + 80 * dpr) - 40 * dpr;
+            f.y = topOnly ? (-20 * dpr - Math.random() * 48 * dpr) : (Math.random() * cv.height);
+            if (layer === 0) {
+              f.kind = Math.random() < 0.78 ? 0 : 1; f.sz = (3.2 + Math.random() * 3.0) * dpr; f.vy = (16 + Math.random() * 16) * dpr;
+              f.vx = (Math.random() - 0.5) * 7 * dpr; f.amp = (5 + Math.random() * 6) * dpr; f.a = 0.24 + Math.random() * 0.24;
+            } else if (layer === 1) {
+              const k = Math.random(); f.kind = k < 0.34 ? 1 : (k < 0.58 ? 0 : (k < 0.79 ? 2 : 3));
+              f.sz = (f.kind >= 2 ? 11 + Math.random() * 7 : 6.0 + Math.random() * 5.2) * dpr;
+              f.vy = (30 + Math.random() * 26) * dpr; f.vx = (Math.random() - 0.5) * 12 * dpr; f.amp = (11 + Math.random() * 13) * dpr; f.a = 0.46 + Math.random() * 0.34;
+            } else {
+              f.kind = Math.random() < 0.76 ? 4 : 1; f.sz = (17 + Math.random() * 14) * dpr; f.vy = (50 + Math.random() * 34) * dpr;
+              f.vx = (Math.random() - 0.5) * 18 * dpr; f.amp = (16 + Math.random() * 16) * dpr; f.a = 0.22 + Math.random() * 0.22;
+            }
+            f.ph1 = Math.random() * 6.283; f.ph2 = Math.random() * 6.283; f.f1 = 0.55 + Math.random() * 0.75; f.f2 = 1.25 + Math.random() * 1.15;
+            f.rot = Math.random() * 6.283; f.vr = (Math.random() - 0.5) * (f.kind >= 2 ? 1.1 : 0.45);
+            f.tilt = Math.random() * 6.283; f.vtilt = (0.7 + Math.random() * 1.1) * (f.kind >= 2 ? 1.0 : 0.6); f.tw = Math.random() * 6.283;
             return f;
           };
           const resize = () => {
             dpr = Math.min(window.devicePixelRatio || 1, 2);
-            cv.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-            cv.height = Math.max(1, Math.floor(window.innerHeight * dpr));
-            if (flakes.length === 0) for (let i = 0; i < 68; i++) flakes.push(spawn({}, false));
+            cssW = Math.max(1, window.innerWidth); cssH = Math.max(1, window.innerHeight);
+            const nw = Math.max(1, Math.floor(cssW * dpr)), nh = Math.max(1, Math.floor(cssH * dpr));
+            if (nw === lastW && nh === lastH && flakes.length > 0) return;
+            const target = Math.max(36, Math.min(115, Math.round(72 * Math.max(0.65, Math.min(1.5, (cssW * cssH) / (1440 * 900))))));
+            if (flakes.length === 0) {
+              cv.width = nw; cv.height = nh;
+              for (let i = 0; i < target; i++) flakes.push(spawn({}, false));
+            } else {
+              const sx = nw / Math.max(1, lastW), sy = nh / Math.max(1, lastH);
+              cv.width = nw; cv.height = nh;
+              for (let i = 0; i < flakes.length; i++) { flakes[i].x *= sx; flakes[i].y *= sy; }
+              while (flakes.length < target) flakes.push(spawn({}, false));
+              if (flakes.length > target) flakes.length = target;
+            }
+            lastW = nw; lastH = nh; maskDirty = true;
           };
           const tick = (ts) => {
-            if (stopped || document.hidden || !document.contains(cv)) { raf = 0; return; }
+            if (stopped || document.hidden || isFs() || !document.contains(cv)) {
+              raf = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); return;
+            }
             const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
             last = ts; simT += dt;
-            const ctx = cv.getContext("2d"); if (!ctx) return;
-            const w = cv.width, h = cv.height, wind = (Math.sin(simT * 0.24) * 18 + Math.sin(simT * 0.59) * 8 + 4) * dpr;
+            if (maskDirty || (ts - lastMaskTs) > 180) { videoRects = collectMasks(); maskDirty = false; lastMaskTs = ts; }
+            const w = cv.width, h = cv.height;
+            const gust = Math.max(0, Math.sin(simT * 0.17) + 0.35);
+            const wind = (Math.sin(simT * 0.23) * 16 + Math.sin(simT * 0.61) * 7 + gust * 10) * dpr;
+            ptrAct = Math.max(0, ptrAct - dt * 1.8);
+            const bRad = 120 * dpr, bRad2 = bRad * bRad, damp = Math.exp(-dt * 4.5);
+            const fadeTop = 40 * dpr, fadeBot = 50 * dpr, m = 44 * dpr;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, w, h);
-            for (const f of flakes) {
-              f.ph1 += dt * f.f1; f.ph2 += dt * f.f2; f.rot += dt * f.vr; f.tw += dt * 2.1;
-              const lw = f.layer === 0 ? 0.45 : (f.layer === 1 ? 0.85 : 1.3);
-              f.x += (f.vx + wind * lw + Math.sin(f.ph1) * f.amp + Math.cos(f.ph2) * f.amp * 0.42) * dt;
-              f.y += f.vy * dt;
-              const m = 36 * dpr;
+            for (let i = 0; i < flakes.length; i++) {
+              const f = flakes[i];
+              f.ph1 += dt * f.f1; f.ph2 += dt * f.f2; f.rot += dt * f.vr; f.tilt += dt * f.vtilt; f.tw += dt * 1.85;
+              const lw = f.layer === 0 ? 0.42 : (f.layer === 1 ? 0.85 : 1.35);
+              const bob = Math.cos(f.ph1 * 1.15) * (f.layer === 0 ? 2.5 : 5.5) * dpr;
+              if (ptrAct > 0.02) {
+                const dx = f.x - ptrX, dy = f.y - ptrY, d2 = dx * dx + dy * dy;
+                if (d2 > 1 && d2 < bRad2) {
+                  const d = Math.sqrt(d2), push = (1 - d / bRad) * (110 + f.layer * 70) * dpr * ptrAct * dt;
+                  f.bx += (dx / d) * push; f.by += (dy / d) * push * 0.55;
+                }
+              }
+              f.bx *= damp; f.by *= damp;
+              f.x += (f.vx + wind * lw + Math.sin(f.ph1) * f.amp + Math.cos(f.ph2) * f.amp * 0.45) * dt + f.bx * dt * 3;
+              f.y += (f.vy + bob) * dt + f.by * dt * 3;
               if (f.y > h + m) spawn(f, true);
-              if (f.x < -m) f.x = w + m * 0.7;
-              if (f.x > w + m) f.x = -m * 0.7;
-              ctx.globalAlpha = Math.min(1, Math.max(0.05, f.a * (0.84 + 0.16 * Math.sin(f.tw))));
+              if (f.x < -m) f.x = w + m * 0.65;
+              if (f.x > w + m) f.x = -m * 0.65;
+              let ef = 1;
+              if (f.y < fadeTop) ef = Math.max(0, (f.y + m * 0.4) / (fadeTop + m * 0.4));
+              else if (f.y > h - fadeBot) ef = Math.max(0, (h + m * 0.35 - f.y) / (fadeBot + m * 0.35));
+              const al = f.a * (0.80 + 0.20 * Math.sin(f.tw)) * ef;
+              if (al <= 0.02) continue;
+              ctx.globalAlpha = Math.min(1, al);
               const half = f.sz * 0.5;
-              if (f.kind === 1) {
-                ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
-                ctx.drawImage(sprites[1], -half, -half, f.sz, f.sz);
-                ctx.restore();
+              if (f.kind >= 1 && f.kind <= 3) {
+                const cs = Math.cos(f.rot), sn = Math.sin(f.rot), sx = f.kind >= 2 ? (0.38 + 0.62 * Math.abs(Math.cos(f.tilt))) : 1;
+                ctx.setTransform(cs * sx, sn * sx, -sn, cs, f.x, f.y);
+                ctx.drawImage(sprites[f.kind], -half, -half, f.sz, f.sz);
               } else {
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
                 ctx.drawImage(sprites[f.kind], f.x - half, f.y - half, f.sz, f.sz);
               }
             }
-            ctx.globalAlpha = 1;
+            if (videoRects.length > 0) {
+              ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+              for (let i = 0; i < videoRects.length; i++) {
+                const r = videoRects[i];
+                ctx.clearRect(r[0], r[1], r[2], r[3]);
+              }
+            }
+            ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
             raf = requestAnimationFrame(tick);
           };
-          const onVis = () => { if (!document.hidden && !stopped && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
+          const syncState = () => {
+            const show = !stopped && !document.hidden && !isFs();
+            cv.style.display = show ? "block" : "none";
+            if (show) {
+              maskDirty = true;
+              if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
+            } else {
+              if (raf) { cancelAnimationFrame(raf); raf = 0; }
+              ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+            }
+          };
+          const onScroll = () => { maskDirty = true; };
+          const onPtr = (e) => { ptrX = e.clientX * dpr; ptrY = e.clientY * dpr; ptrAct = 1; };
           window.addEventListener("resize", resize, { passive: true });
-          document.addEventListener("visibilitychange", onVis);
+          window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+          window.addEventListener("pointermove", onPtr, { passive: true });
+          document.addEventListener("visibilitychange", syncState);
+          document.addEventListener("fullscreenchange", syncState);
+          document.addEventListener("webkitfullscreenchange", syncState);
           window.__mopsxSnowStop = () => {
             stopped = true;
             if (raf) cancelAnimationFrame(raf);
             window.removeEventListener("resize", resize);
-            document.removeEventListener("visibilitychange", onVis);
+            window.removeEventListener("scroll", onScroll, { capture: true });
+            window.removeEventListener("pointermove", onPtr);
+            document.removeEventListener("visibilitychange", syncState);
+            document.removeEventListener("fullscreenchange", syncState);
+            document.removeEventListener("webkitfullscreenchange", syncState);
           };
           resize();
-          if (!document.hidden) raf = requestAnimationFrame(tick);
+          syncState();
         };
         if (document.documentElement) mount();
         else document.addEventListener("DOMContentLoaded", mount, { once: true });
       } catch (_) {}
     };
     syncSiteSnow();
+    // #4 Mac-like smooth inertial wheel scroll + #5 floating scroll-to-top button
+    try {
+      if (!window.__mopsxUxInstalled) {
+        window.__mopsxUxInstalled = true;
+        // Smooth inertial scroll
+        let smTargetY = window.scrollY;
+        let smCurY = window.scrollY;
+        let smRaf = 0;
+        const canScrollEl = (el) => {
+          while (el && el !== document.body && el !== document.documentElement) {
+            const tag = (el.tagName || "").toUpperCase();
+            if (tag === "TEXTAREA" || tag === "SELECT" || tag === "CANVAS" || tag === "IFRAME" || el.isContentEditable) return true;
+            const cs = getComputedStyle(el);
+            const oy = cs.overflowY;
+            if ((oy === "auto" || oy === "scroll" || oy === "overlay") && el.scrollHeight > el.clientHeight + 4) return true;
+            el = el.parentElement;
+          }
+          return false;
+        };
+        const smStep = () => {
+          const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          smTargetY = Math.max(0, Math.min(maxY, smTargetY));
+          const diff = smTargetY - smCurY;
+          if (Math.abs(diff) < 0.6) {
+            window.scrollTo(window.scrollX, Math.round(smTargetY));
+            smRaf = 0;
+            return;
+          }
+          smCurY += diff * 0.16;
+          window.scrollTo(window.scrollX, smCurY);
+          smRaf = requestAnimationFrame(smStep);
+        };
+        window.addEventListener("wheel", (e) => {
+          if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.deltaY === 0) return;
+          if (canScrollEl(e.target)) return;
+          const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          if (maxY <= 2) return;
+          if (!smRaf) { smCurY = window.scrollY; smTargetY = window.scrollY; }
+          let dy = e.deltaY;
+          if (e.deltaMode === 1) dy *= 34;
+          else if (e.deltaMode === 2) dy *= window.innerHeight * 0.85;
+          smTargetY = Math.max(0, Math.min(maxY, smTargetY + dy * 1.05));
+          e.preventDefault();
+          if (!smRaf) smRaf = requestAnimationFrame(smStep);
+        }, { passive: false });
+        const resetSm = () => { if (!smRaf) { smCurY = window.scrollY; smTargetY = window.scrollY; } };
+        window.addEventListener("keydown", (e) => {
+          if (["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(e.key)) {
+            if (smRaf) { cancelAnimationFrame(smRaf); smRaf = 0; }
+          }
+        }, { passive: true });
+        window.addEventListener("mousedown", () => { if (smRaf) { cancelAnimationFrame(smRaf); smRaf = 0; } }, { passive: true });
+        window.addEventListener("scroll", resetSm, { passive: true });
+
+        // Floating scroll-to-top button (#5)
+        const mountTopBtn = () => {
+          if (!document.documentElement || document.getElementById("mopsx-scroll-top")) return;
+          const btn = document.createElement("button");
+          btn.id = "mopsx-scroll-top";
+          btn.type = "button";
+          btn.title = "Наверх";
+          btn.setAttribute("aria-label", "Наверх");
+          btn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>';
+          btn.style.cssText = "position:fixed;right:20px;bottom:22px;width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(16,20,30,0.76);backdrop-filter:blur(16px) saturate(1.4);color:#f1f5f9;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2147483640;opacity:0;pointer-events:none;transform:translateY(10px) scale(0.9);box-shadow:0 8px 24px rgba(0,0,0,0.34),inset 0 1px 0 rgba(255,255,255,0.18);transition:opacity 180ms ease,transform 220ms cubic-bezier(0.22,1.2,0.36,1),background 150ms ease;";
+          const syncTopBtn = () => {
+            const fs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            const show = !fs && window.scrollY > 480;
+            btn.style.opacity = show ? "1" : "0";
+            btn.style.pointerEvents = show ? "auto" : "none";
+            btn.style.transform = show ? "translateY(0) scale(1)" : "translateY(10px) scale(0.9)";
+          };
+          btn.addEventListener("mouseenter", () => { btn.style.background = "rgba(32,40,58,0.92)"; });
+          btn.addEventListener("mouseleave", () => { btn.style.background = "rgba(16,20,30,0.76)"; });
+          btn.addEventListener("click", () => {
+            if (smRaf) { cancelAnimationFrame(smRaf); smRaf = 0; }
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+          window.addEventListener("scroll", syncTopBtn, { passive: true });
+          document.addEventListener("fullscreenchange", syncTopBtn);
+          document.addEventListener("webkitfullscreenchange", syncTopBtn);
+          document.documentElement.appendChild(btn);
+          syncTopBtn();
+        };
+        if (document.documentElement) mountTopBtn();
+        else document.addEventListener("DOMContentLoaded", mountTopBtn, { once: true });
+      }
+    } catch (_) {}
     const host = (location.hostname || "").toLowerCase();
     const plugs = )JS" << plugs_meta.str() << R"JS(;
     const matchHost = (pat) => {
@@ -3090,7 +3348,6 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
                 }
                 ApplyTabSettingsAndBrand(spare_tab->webview.get());
-                spare_tab->webview->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 spare_tab->controller->put_IsVisible(FALSE);
                 ApplyTabBounds(spare_tab.get());
                 spare_tab->webview->Navigate(kNewTabUrl);
@@ -3098,6 +3355,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             });
         CreateContentController(content_host ? content_host : hwnd, handler);
         handler->Release();
+    }
+
+    static void AttachWebResourceFilters(ICoreWebView2* wv) {
+        if (!wv) return;
+        wv->AddWebResourceRequestedFilter(L"http://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        wv->AddWebResourceRequestedFilter(L"https://*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
     }
 
     static void SetTabMemoryLow(Tab* t, bool low) {
@@ -3141,8 +3404,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
                 ApplyTabSettingsAndBrand(t->webview.get());
 
-                // AdBlock filter on all requests + Tracking Prevention.
-                t->webview->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+                // Intercept only HTTP/HTTPS (skip data:/blob:/about:/file: from crossing COM IPC).
+                AttachWebResourceFilters(t->webview.get());
                 ApplyTrackingPrevention(t->webview.get());
                 const bool is_local = t->url.starts_with(L"https://aether.local/");
                 if (is_local) {
@@ -3199,6 +3462,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             tab->controller->put_ZoomFactor(1.0);
             tab->last_active_ms = GetTickCount64();
             int id = tab->id;
+            AttachWebResourceFilters(tab->webview.get());
             WireTabEvents(tab.get());
             tabs.push_back(std::move(tab));
 
@@ -3222,7 +3486,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
             }
             SetTimer(hwnd, kTimerPrewarm, 450, nullptr);
-            SaveSessionAndSettingsSync();
+            ScheduleSessionSave();
             return;
         }
 
@@ -3392,7 +3656,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     })();)JS";
                     wv->ExecuteScript(kAutoPlayVideoScript, nullptr);
                 }
-                SaveSessionAndSettingsSync();
+                ScheduleSessionSave();
                 return S_OK;
             });
         t->webview->add_NavigationCompleted(nav_done, &t->nav_completed_tok);
@@ -3445,49 +3709,62 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         t->webview->add_HistoryChanged(hist_cb, &t->history_tok);
         hist_cb->Release();
 
-        // Rebrand Client Hints (Sec-CH-UA) to MopsX & run built-in ad/tracker blocker.
+        // Zero-alloc ad/tracker blocker + targeted Client Hints (Sec-CH-UA) rebranding.
         auto* res_cb = MakeCallback<ICoreWebView2WebResourceRequestedEventHandler, ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs*>(IID_ICoreWebView2WebResourceRequestedEventHandler, [this, id](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                 ICoreWebView2WebResourceRequest* req = nullptr;
                 if (FAILED(args->get_Request(&req)) || !req) return S_OK;
-                ICoreWebView2HttpRequestHeaders* hdrs = nullptr;
-                if (SUCCEEDED(req->get_Headers(&hdrs)) && hdrs) {
-                    for (const wchar_t* hname : { L"Sec-CH-UA", L"Sec-CH-UA-Full-Version-List" }) {
-                        LPWSTR hv = nullptr;
-                        if (SUCCEEDED(hdrs->GetHeader(hname, &hv)) && hv) {
-                            std::wstring v(hv);
-                            CoTaskMemFree(hv);
-                            size_t pos = 0;
-                            bool changed = false;
-                            while ((pos = v.find(L"Microsoft Edge", pos)) != std::wstring::npos) {
-                                v.replace(pos, 14, L"MopsX");
-                                pos += 5;
-                                changed = true;
-                            }
-                            if (changed) hdrs->SetHeader(hname, v.c_str());
-                        }
-                    }
-                    hdrs->Release();
-                }
-                if (adblock.enabled()) {
-                    LPWSTR uri = nullptr;
-                    if (SUCCEEDED(req->get_Uri(&uri)) && uri) {
-                        std::string u = WideToUtf8(uri);
+                LPWSTR uri = nullptr;
+                if (SUCCEEDED(req->get_Uri(&uri)) && uri) {
+                    const std::wstring_view uv(uri);
+                    if (uv.starts_with(L"https://aether.local/") || uv.starts_with(L"http://aether.local/")) {
                         CoTaskMemFree(uri);
-                        if (adblock.should_block(u)) {
-                            ICoreWebView2WebResourceResponse* resp = nullptr;
-                            if (SUCCEEDED(env->CreateWebResourceResponse(nullptr, 204, L"Blocked", L"", &resp)) && resp) {
-                                args->put_Response(resp);
-                                resp->Release();
-                            }
-                            Tab* tab = FindTab(id);
-                            if (tab) {
-                                tab->blocked_count++;
-                                total_blocked++;
-                                if (tab->id == active_tab_id && (tab->blocked_count <= 5 || tab->blocked_count % 5 == 0)) {
-                                    EmitTabUpdate(*tab);
-                                }
+                        req->Release();
+                        return S_OK;
+                    }
+                    if (adblock.enabled() && adblock.should_block(uv)) {
+                        CoTaskMemFree(uri);
+                        ICoreWebView2WebResourceResponse* resp = nullptr;
+                        if (SUCCEEDED(env->CreateWebResourceResponse(nullptr, 204, L"Blocked", L"", &resp)) && resp) {
+                            args->put_Response(resp);
+                            resp->Release();
+                        }
+                        if (Tab* tab = FindTab(id)) {
+                            tab->blocked_count++;
+                            total_blocked++;
+                            if (tab->id == active_tab_id && (tab->blocked_count <= 5 || tab->blocked_count % 5 == 0)) {
+                                EmitTabUpdate(*tab);
                             }
                         }
+                        req->Release();
+                        return S_OK;
+                    }
+                    CoTaskMemFree(uri);
+                }
+
+                // Only rewrite Sec-CH-UA on navigation/API requests, skipping images/fonts/media/scripts/CSS.
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
+                if (SUCCEEDED(args->get_ResourceContext(&ctx)) &&
+                    (ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT ||
+                     ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST ||
+                     ctx == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH)) {
+                    ICoreWebView2HttpRequestHeaders* hdrs = nullptr;
+                    if (SUCCEEDED(req->get_Headers(&hdrs)) && hdrs) {
+                        for (const wchar_t* hname : { L"Sec-CH-UA", L"Sec-CH-UA-Full-Version-List" }) {
+                            LPWSTR hv = nullptr;
+                            if (SUCCEEDED(hdrs->GetHeader(hname, &hv)) && hv) {
+                                std::wstring v(hv);
+                                CoTaskMemFree(hv);
+                                size_t pos = 0;
+                                bool changed = false;
+                                while ((pos = v.find(L"Microsoft Edge", pos)) != std::wstring::npos) {
+                                    v.replace(pos, 14, L"MopsX");
+                                    pos += 5;
+                                    changed = true;
+                                }
+                                if (changed) hdrs->SetHeader(hname, v.c_str());
+                            }
+                        }
+                        hdrs->Release();
                     }
                 }
                 req->Release();
@@ -3622,10 +3899,27 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     args->put_State(it->second ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
                     return S_OK;
                 }
-                std::wstring prompt = L"Сайт " + Utf8ToWide(host) + L" запрашивает доступ: " + what + L".\nРазрешить на эту сессию?";
-                bool allow = (MessageBoxW(hwnd, prompt.c_str(), L"MopsX Защита разрешений", MB_YESNO | MB_ICONQUESTION) == IDYES);
-                session_perms[pkey] = allow;
-                args->put_State(allow ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                std::string body_u8 = "Запрашивает доступ: " + WideToUtf8(what) + ". Разрешить на эту сессию?";
+                std::string meta_u8 = "\"sub\":\"" + JsonEscape(host) + "\"";
+                ComPtr<ICoreWebView2Deferral> def;
+                args->GetDeferral(def.put());
+                ComPtr<ICoreWebView2PermissionRequestedEventArgs> args_keep;
+                args_keep.reset(args);
+                args_keep->AddRef();
+                RequestGlassConfirm(
+                    "perm",
+                    "Запрос доступа",
+                    body_u8,
+                    "Разрешить",
+                    "Запретить",
+                    [this, pkey, args_keep, def](bool allow) {
+                        session_perms[pkey] = allow;
+                        if (args_keep) {
+                            args_keep->put_State(allow ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY);
+                        }
+                        if (def) def->Complete();
+                    },
+                    meta_u8);
                 return S_OK;
             });
         t->webview->add_PermissionRequested(perm_cb, &t->perm_tok);
@@ -3894,64 +4188,134 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     ComPtr<ICoreWebView2Deferral> deferral;
                     args->GetDeferral(deferral.put());
 
+                    auto finalize_dl = [this](ICoreWebView2DownloadStartingEventArgs* dl_args, ICoreWebView2DownloadOperation* op_ptr, ICoreWebView2Deferral* def_ptr) {
+                        dl_args->put_Handled(TRUE); // Hide slow native Edge bubble; show our instant minimal downloads popup!
+                        auto entry = std::make_unique<DownloadEntry>();
+                        entry->id = next_dl_id++;
+                        op_ptr->AddRef();
+                        entry->op.reset(op_ptr);
+                        entry->speed_tick_ms = GetTickCount64();
+                        entry->last_emit_ms = entry->speed_tick_ms;
+
+                        int dl_id = entry->id;
+                        DownloadEntry* d_ptr = entry.get();
+                        downloads.push_back(std::move(entry));
+
+                        auto* bytes_cb = MakeCallback<ICoreWebView2BytesReceivedChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2BytesReceivedChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
+                                if (DownloadEntry* d = FindDownload(dl_id)) {
+                                    SyncDownloadFromOp(d, false);
+                                }
+                                return S_OK;
+                            });
+                        op_ptr->add_BytesReceivedChanged(bytes_cb, &d_ptr->bytes_tok);
+                        bytes_cb->Release();
+
+                        auto* state_cb = MakeCallback<ICoreWebView2StateChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2StateChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
+                                if (DownloadEntry* d = FindDownload(dl_id)) {
+                                    SyncDownloadFromOp(d, true);
+                                }
+                                return S_OK;
+                            });
+                        op_ptr->add_StateChanged(state_cb, &d_ptr->state_tok);
+                        state_cb->Release();
+
+                        SyncDownloadFromOp(d_ptr, false, true);
+                        if (def_ptr) def_ptr->Complete();
+
+                        EmitDownloadUpdate(*d_ptr, true);
+                        if (hwnd && HasActiveDownloads()) {
+                            SetTimer(hwnd, kTimerDownloadPoll, 350, nullptr);
+                        }
+                    };
+
                     LPWSTR chk_path = nullptr;
                     std::wstring fname;
+                    std::wstring ext_w;
+                    bool risky = false;
                     if (SUCCEEDED(args->get_ResultFilePath(&chk_path)) && chk_path) {
                         fname = fs::path(chk_path).filename().wstring();
-                        std::wstring ext = fs::path(chk_path).extension().wstring();
+                        ext_w = fs::path(chk_path).extension().wstring();
                         CoTaskMemFree(chk_path);
-                        for (auto& ch : ext) ch = static_cast<wchar_t>(std::towlower(ch));
-                        if (ext == L".exe" || ext == L".msi" || ext == L".bat" || ext == L".cmd" ||
-                            ext == L".ps1" || ext == L".vbs" || ext == L".hta" || ext == L".scr" ||
-                            ext == L".pif" || ext == L".reg" || ext == L".com" || ext == L".js") {
-                            std::wstring warn = L"Файл «" + fname + L"» является исполняемым и может нанести вред ПК.\nПродолжить скачивание?";
-                            if (MessageBoxW(hwnd, warn.c_str(), L"MopsX Защита загрузок", MB_YESNO | MB_ICONWARNING) != IDYES) {
-                                args->put_Cancel(TRUE);
-                                args->put_Handled(TRUE);
-                                raw_op->Release();
-                                if (deferral) deferral->Complete();
-                                EmitEvent("toast", "\"text\":\"Опасная загрузка отменена\"");
-                                return S_OK;
-                            }
+                        for (auto& ch : ext_w) ch = static_cast<wchar_t>(std::towlower(ch));
+                        risky = (ext_w == L".exe" || ext_w == L".msi" || ext_w == L".bat" || ext_w == L".cmd" ||
+                                 ext_w == L".ps1" || ext_w == L".vbs" || ext_w == L".hta" || ext_w == L".scr" ||
+                                 ext_w == L".pif" || ext_w == L".reg" || ext_w == L".com" || ext_w == L".js");
+                    }
+                    if (risky) {
+                        std::string dl_uri_u8;
+                        LPWSTR dl_uri_w = nullptr;
+                        if (SUCCEEDED(raw_op->get_Uri(&dl_uri_w)) && dl_uri_w) {
+                            dl_uri_u8 = WideToUtf8(dl_uri_w);
+                            CoTaskMemFree(dl_uri_w);
                         }
-                    }
-                    args->put_Handled(TRUE); // Hide slow native Edge bubble; show our instant custom downloads panel!
-
-                    auto entry = std::make_unique<DownloadEntry>();
-                    entry->id = next_dl_id++;
-                    entry->op.reset(raw_op);
-                    entry->speed_tick_ms = GetTickCount64();
-                    entry->last_emit_ms = entry->speed_tick_ms;
-
-                    int dl_id = entry->id;
-                    DownloadEntry* d_ptr = entry.get();
-                    downloads.push_back(std::move(entry));
-
-                    auto* bytes_cb = MakeCallback<ICoreWebView2BytesReceivedChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2BytesReceivedChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
-                            if (DownloadEntry* d = FindDownload(dl_id)) {
-                                SyncDownloadFromOp(d, false);
-                            }
+                        auto to_lower_ascii = [](std::string s) {
+                            for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                            return s;
+                        };
+                        std::string dl_uri_low = to_lower_ascii(dl_uri_u8);
+                        std::string dl_host;
+                        if (dl_uri_low.starts_with("http://") || dl_uri_low.starts_with("https://")) {
+                            dl_host = ExtractHostUtf8(dl_uri_u8);
+                        }
+                        std::string tab_url_low;
+                        if (auto* act = ActiveTab()) {
+                            tab_url_low = to_lower_ascii(WideToUtf8(act->url));
+                        }
+                        std::string fname_u8 = WideToUtf8(fname);
+                        std::string fname_low = to_lower_ascii(fname_u8);
+                        bool from_official_mopsx =
+                            dl_uri_low.find("github.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
+                            dl_uri_low.find("raw.githubusercontent.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
+                            ((dl_host == "objects.githubusercontent.com" ||
+                              dl_host == "release-assets.githubusercontent.com" ||
+                              dl_host == "github-releases.githubusercontent.com") &&
+                             tab_url_low.find("github.com/mrmops020114-commits/mopsx-browser") != std::string::npos &&
+                             fname_low.starts_with("mopsx"));
+                        if (from_official_mopsx) {
+                            finalize_dl(args, raw_op, deferral.get());
+                            raw_op->Release();
                             return S_OK;
-                        });
-                    raw_op->add_BytesReceivedChanged(bytes_cb, &d_ptr->bytes_tok);
-                    bytes_cb->Release();
-
-                    auto* state_cb = MakeCallback<ICoreWebView2StateChangedEventHandler, ICoreWebView2DownloadOperation*, IUnknown*>(IID_ICoreWebView2StateChangedEventHandler, [this, dl_id](ICoreWebView2DownloadOperation*, IUnknown*) -> HRESULT {
-                            if (DownloadEntry* d = FindDownload(dl_id)) {
-                                SyncDownloadFromOp(d, true);
-                            }
-                            return S_OK;
-                        });
-                    raw_op->add_StateChanged(state_cb, &d_ptr->state_tok);
-                    state_cb->Release();
-
-                    SyncDownloadFromOp(d_ptr, false, true);
-                    if (deferral) deferral->Complete();
-
-                    EmitDownloadUpdate(*d_ptr, true);
-                    if (hwnd && HasActiveDownloads()) {
-                        SetTimer(hwnd, kTimerDownloadPoll, 350, nullptr);
+                        }
+                        std::string ext_badge = WideToUtf8(ext_w);
+                        if (!ext_badge.empty() && ext_badge[0] == '.') ext_badge.erase(0, 1);
+                        for (char& c : ext_badge) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                        std::string sub_label = !dl_host.empty()
+                            ? dl_host
+                            : (dl_uri_low.starts_with("data:") || dl_uri_low.starts_with("blob:")
+                                ? "Локальная страница"
+                                : "Неизвестный источник");
+                        std::string body_u8 = "Браузер не проверяет исполняемые файлы автоматически. Запускайте, только если доверяете источнику.";
+                        std::string meta_u8 = "\"sub\":\"" + JsonEscape(sub_label) + "\""
+                            + ",\"file\":\"" + JsonEscape(fname_u8) + "\""
+                            + ",\"ext\":\"" + JsonEscape(ext_badge) + "\"";
+                        ComPtr<ICoreWebView2DownloadStartingEventArgs> args_keep;
+                        args_keep.reset(args);
+                        args_keep->AddRef();
+                        ComPtr<ICoreWebView2DownloadOperation> op_keep;
+                        op_keep.reset(raw_op);
+                        RequestGlassConfirm(
+                            "warn",
+                            "Скачивание файла",
+                            body_u8,
+                            "Скачать",
+                            "Отмена",
+                            [this, args_keep, op_keep, deferral, finalize_dl](bool allow) {
+                                if (!allow) {
+                                    if (args_keep) {
+                                        args_keep->put_Cancel(TRUE);
+                                        args_keep->put_Handled(TRUE);
+                                    }
+                                    if (deferral) deferral->Complete();
+                                    EmitEvent("toast", "\"text\":\"Загрузка отменена\"");
+                                    return;
+                                }
+                                finalize_dl(args_keep.get(), op_keep.get(), deferral.get());
+                            },
+                            meta_u8);
+                        return S_OK;
                     }
+                    finalize_dl(args, raw_op, deferral.get());
+                    raw_op->Release();
                     return S_OK;
                 });
             t->webview4->add_DownloadStarting(dl_cb, &t->download_tok);
@@ -3995,6 +4359,44 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             args->put_Handled(TRUE);
             ReopenClosedTab();
             return S_OK;
+        }
+        if (ctrl && !shift && !alt && vk == 'Z') {
+            if (skip_ctrl_z_count.load() > 0) {
+                skip_ctrl_z_count.fetch_sub(1);
+                return S_OK;
+            }
+            Tab* act = ActiveTab();
+            if (act && act->url.starts_with(L"https://aether.local/")) {
+                if (!closed_tabs_stack.empty()) {
+                    args->put_Handled(TRUE);
+                    ReopenClosedTab();
+                    return S_OK;
+                }
+            } else if (act && act->webview && !closed_tabs_stack.empty()) {
+                args->put_Handled(TRUE);
+                auto* cb = MakeCallback<ICoreWebView2ExecuteScriptCompletedHandler, HRESULT, LPCWSTR>(
+                    IID_ICoreWebView2ExecuteScriptCompletedHandler,
+                    [this](HRESULT hr, LPCWSTR result) -> HRESULT {
+                        std::wstring r = (SUCCEEDED(hr) && result) ? result : L"false";
+                        if (r == L"true") {
+                            ReopenClosedTab();
+                        } else {
+                            skip_ctrl_z_count.fetch_add(1);
+                            INPUT in[4]{};
+                            in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = VK_CONTROL;
+                            in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = 'Z';
+                            in[2].type = INPUT_KEYBOARD; in[2].ki.wVk = 'Z'; in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+                            in[3].type = INPUT_KEYBOARD; in[3].ki.wVk = VK_CONTROL; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+                            SendInput(4, in, sizeof(INPUT));
+                        }
+                        return S_OK;
+                    });
+                act->webview->ExecuteScript(
+                    L"(() => { const a = document.activeElement; if (!a) return true; const t = (a.tagName || '').toUpperCase(); return !(t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || a.isContentEditable || (a.closest && a.closest('[contenteditable=\"true\"],[contenteditable=\"\"]'))); })()",
+                    cb);
+                cb->Release();
+                return S_OK;
+            }
         }
         if (ctrl && !shift && !alt && vk == VK_OEM_COMMA) {
             args->put_Handled(TRUE);
@@ -4272,10 +4674,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (SUCCEEDED(hr) && ok) {
                     tab->suspended = true;
                     EmitTabUpdate(*tab);
-                    TrimWebViewWorkingSets();
                 } else if (!tab->pinned && !tab->audio_playing && tab->url != kSettingsUrl) {
                     DiscardTabController(tab);
-                    TrimWebViewWorkingSets();
                 }
                 return S_OK;
             });
@@ -4308,51 +4708,13 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         return h;
     }
 
-    static std::vector<std::pair<std::string, std::string>> ReadSqliteRows(const std::wstring& db_src, const char* sql) {
-        std::vector<std::pair<std::string, std::string>> out;
-        HMODULE sql_mod = LoadLibraryW(L"winsqlite3.dll");
-        if (!sql_mod) return out;
-        using OpenFn = int(*)(const char*, void**, int, const char*);
-        using CloseFn = int(*)(void*);
-        using PrepFn = int(*)(void*, const char*, int, void**, const char**);
-        using StepFn = int(*)(void*);
-        using ColTextFn = const unsigned char*(*)(void*, int);
-        using FinFn = int(*)(void*);
-        auto open_fn = reinterpret_cast<OpenFn>(GetProcAddress(sql_mod, "sqlite3_open_v2"));
-        auto close_fn = reinterpret_cast<CloseFn>(GetProcAddress(sql_mod, "sqlite3_close_v2"));
-        auto prep_fn = reinterpret_cast<PrepFn>(GetProcAddress(sql_mod, "sqlite3_prepare_v2"));
-        auto step_fn = reinterpret_cast<StepFn>(GetProcAddress(sql_mod, "sqlite3_step"));
-        auto txt_fn = reinterpret_cast<ColTextFn>(GetProcAddress(sql_mod, "sqlite3_column_text"));
-        auto fin_fn = reinterpret_cast<FinFn>(GetProcAddress(sql_mod, "sqlite3_finalize"));
-        if (!open_fn || !close_fn || !prep_fn || !step_fn || !txt_fn || !fin_fn) {
-            FreeLibrary(sql_mod);
-            return out;
-        }
+    static std::wstring CopyDbSnapshot(const std::wstring& db_src) {
         wchar_t tmp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, tmp);
         std::wstring copy_p = std::wstring(tmp) + L"mopsx_imp_" + std::to_wstring(GetTickCount64()) + L".sqlite";
         std::error_code ec;
         fs::copy_file(fs::path(db_src), fs::path(copy_p), fs::copy_options::overwrite_existing, ec);
-        if (!ec) {
-            void* db = nullptr;
-            if (open_fn(WideToUtf8(copy_p).c_str(), &db, 1 /* SQLITE_OPEN_READONLY */, nullptr) == 0 && db) {
-                void* stmt = nullptr;
-                if (prep_fn(db, sql, -1, &stmt, nullptr) == 0 && stmt) {
-                    while (step_fn(stmt) == 100 /* SQLITE_ROW */) {
-                        const unsigned char* c0 = txt_fn(stmt, 0);
-                        const unsigned char* c1 = txt_fn(stmt, 1);
-                        std::string s0 = c0 ? reinterpret_cast<const char*>(c0) : "";
-                        std::string s1 = c1 ? reinterpret_cast<const char*>(c1) : "";
-                        if (!s1.empty()) out.emplace_back(std::move(s0), std::move(s1));
-                    }
-                    fin_fn(stmt);
-                }
-                close_fn(db);
-            }
-            fs::remove(fs::path(copy_p), ec);
-        }
-        FreeLibrary(sql_mod);
-        return out;
+        return ec ? std::wstring{} : copy_p;
     }
 
     static void CollectChromiumBookmarks(const std::string& json, std::vector<std::pair<std::string, std::string>>& out) {
@@ -4362,8 +4724,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             if (obj == std::string::npos) break;
             size_t close = json.find('}', obj);
             if (close == std::string::npos) break;
-            std::string slice = json.substr(obj, close - obj + 1);
-            if (slice.find("\"type\"") != std::string::npos && slice.find("\"url\"") != std::string::npos) {
+            std::string_view slice(json.data() + obj, close - obj + 1);
+            if (slice.find("\"type\"") != std::string_view::npos && slice.find("\"url\"") != std::string_view::npos) {
                 std::string t = JsonGetString(slice, "type");
                 if (t == "url") {
                     std::string nm = JsonGetString(slice, "name");
@@ -4397,10 +4759,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     }
                 }
                 if (!best_db.empty()) {
-                    bms = ReadSqliteRows(best_db.wstring(),
-                        "SELECT COALESCE(b.title, p.title, ''), p.url FROM moz_bookmarks b JOIN moz_places p ON b.fk = p.id WHERE b.type=1 AND (p.url LIKE 'http://%' OR p.url LIKE 'https://%') ORDER BY b.dateAdded DESC LIMIT 250");
-                    hist = ReadSqliteRows(best_db.wstring(),
-                        "SELECT COALESCE(title, ''), url FROM moz_places WHERE (url LIKE 'http://%' OR url LIKE 'https://%') AND last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 180");
+                    std::wstring snap = CopyDbSnapshot(best_db.wstring());
+                    if (!snap.empty()) {
+                        bms = sqlite_mini::ReadFirefoxBookmarks(fs::path(snap), 250);
+                        hist = sqlite_mini::ReadFirefoxHistory(fs::path(snap), 180);
+                        fs::remove(fs::path(snap), ec);
+                    }
                 }
             }
         } else {
@@ -4420,8 +4784,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 fs::path hs_p = base / L"History";
                 if (fs::exists(hs_p, ec)) {
-                    hist = ReadSqliteRows(hs_p.wstring(),
-                        "SELECT COALESCE(title, ''), url FROM urls WHERE (url LIKE 'http://%' OR url LIKE 'https://%') ORDER BY last_visit_time DESC LIMIT 180");
+                    std::wstring snap = CopyDbSnapshot(hs_p.wstring());
+                    if (!snap.empty()) {
+                        hist = sqlite_mini::ReadChromiumHistory(fs::path(snap), 180);
+                        fs::remove(fs::path(snap), ec);
+                    }
                 }
             }
         }
@@ -4623,6 +4990,48 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         return s.empty() ? "{}" : s;
     }
 
+    void EmitRecentDownloads() {
+        if (is_incognito) return;
+        wchar_t* dl = nullptr;
+        if (FAILED(SHGetKnownFolderPath(FOLDERID_Downloads, 0, nullptr, &dl)) || !dl) return;
+        fs::path dir(dl);
+        CoTaskMemFree(dl);
+        std::error_code ec;
+        if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) return;
+        struct Item { std::wstring name; std::wstring path; uintmax_t size; fs::file_time_type mt; };
+        std::vector<Item> items;
+        for (const auto& entry : fs::directory_iterator(dir, fs::directory_options::skip_permission_denied, ec)) {
+            if (ec) { ec.clear(); continue; }
+            if (!entry.is_regular_file(ec)) continue;
+            std::wstring fn = entry.path().filename().wstring();
+            std::wstring low = fn;
+            for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
+            if (low.empty() || low == L"desktop.ini" || low.starts_with(L".") ||
+                low.ends_with(L".crdownload") || low.ends_with(L".part") || low.ends_with(L".tmp")) {
+                continue;
+            }
+            DWORD attrs = GetFileAttributesW(entry.path().c_str());
+            if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))) continue;
+            uintmax_t sz = entry.file_size(ec);
+            if (ec) { ec.clear(); sz = 0; }
+            auto mt = entry.last_write_time(ec);
+            if (ec) { ec.clear(); continue; }
+            items.push_back({ fn, entry.path().wstring(), sz, mt });
+        }
+        std::sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.mt > b.mt; });
+        if (items.size() > 10) items.resize(10);
+        std::ostringstream oss;
+        oss << "{\"type\":\"downloads_recent\",\"items\":[";
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (i) oss << ",";
+            oss << "{\"name\":\"" << JsonEscape(WideToUtf8(items[i].name))
+                << "\",\"path\":\"" << JsonEscape(WideToUtf8(items[i].path))
+                << "\",\"size\":" << items[i].size << "}";
+        }
+        oss << "]}";
+        PostToChrome(oss.str());
+    }
+
     void HandleChromeMessage(const std::string& json) {
         const std::string action = JsonGetString(json, "action");
         if (action == "ui_ready") {
@@ -4647,7 +5056,6 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 ",\"defaultPromptDismissed\":" + (default_prompt_dismissed ? "true" : "false") +
                 "}}";
             PostToChrome(msg);
-            TriggerUpdateCheck(false);
             if (tabs.empty()) {
                 CreateTab(pending_start_url_, true);
             } else {
@@ -4657,10 +5065,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         << ",\"url\":\"" << JsonEscape(WideToUtf8(t->url)) << "\""
                         << ",\"active\":" << (t->id == active_tab_id ? "true" : "false") << "}";
                     PostToChrome(oss.str());
+                    t->last_emit_json.clear();
                     EmitTabUpdate(*t);
                 }
             }
             EmitPluginsState();
+            EmitRecentDownloads();
             SetTimer(hwnd, kTimerPrewarm, 500, nullptr);
             return;
         }
@@ -4711,31 +5121,43 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "dl_open") {
+            std::wstring target_path;
             if (auto* d = FindDownload(JsonGetInt(json, "id", 0))) {
                 RefreshDownloadMetadata(*d);
-                if (d->path.empty() || GetFileAttributesW(d->path.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                    EmitEvent("toast", "\"text\":\"Файл не найден на диске\"");
-                } else {
-                    INT_PTR rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", d->path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                    if (rc <= 32 && rc == SE_ERR_NOASSOC) {
-                        rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"openas", d->path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                    }
-                    if (rc <= 32) {
-                        std::wstring arg = L"/select,\"" + d->path + L"\"";
-                        ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-                        EmitEvent("toast", "\"text\":\"Не удалось открыть напрямую — показан в папке\"");
-                    }
+                target_path = d->path;
+            } else {
+                std::string p_u8 = JsonGetString(json, "path");
+                if (!p_u8.empty()) target_path = Utf8ToWide(p_u8);
+            }
+            if (target_path.empty() || GetFileAttributesW(target_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                EmitEvent("toast", "\"text\":\"Файл не найден на диске\"");
+            } else {
+                INT_PTR rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                if (rc <= 32 && rc == SE_ERR_NOASSOC) {
+                    rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"openas", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                }
+                if (rc <= 32) {
+                    std::wstring arg = L"/select,\"" + target_path + L"\"";
+                    ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+                    EmitEvent("toast", "\"text\":\"Не удалось открыть напрямую — показан в папке\"");
                 }
             }
             return;
         }
         if (action == "dl_reveal") {
+            std::wstring target_path;
             if (auto* d = FindDownload(JsonGetInt(json, "id", 0))) {
                 RefreshDownloadMetadata(*d);
-                if (!d->path.empty()) {
-                    std::wstring arg = L"/select,\"" + d->path + L"\"";
-                    ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-                }
+                target_path = d->path;
+            } else {
+                std::string p_u8 = JsonGetString(json, "path");
+                if (!p_u8.empty()) target_path = Utf8ToWide(p_u8);
+            }
+            if (!target_path.empty() && GetFileAttributesW(target_path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                std::wstring arg = L"/select,\"" + target_path + L"\"";
+                ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+            } else {
+                EmitEvent("toast", "\"text\":\"Файл не найден на диске\"");
             }
             return;
         }
@@ -4782,12 +5204,20 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "popover_rect") {
+            bool was_valid = popover_rect_css.valid;
             popover_rect_css.x = JsonGetInt(json, "x", 0);
             popover_rect_css.y = JsonGetInt(json, "y", 0);
             popover_rect_css.w = JsonGetInt(json, "w", 0);
             popover_rect_css.h = JsonGetInt(json, "h", 0);
             popover_radius_css = JsonGetInt(json, "r", 18);
             popover_rect_css.valid = (popover_rect_css.w > 0 && popover_rect_css.h > 0);
+            if (popover_rect_css.valid && !was_valid && hwnd) {
+                outside_prev_down = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+                SetTimer(hwnd, kTimerOutsideClick, 35, nullptr);
+            } else if (!popover_rect_css.valid && was_valid && hwnd) {
+                KillTimer(hwnd, kTimerOutsideClick);
+                outside_prev_down = false;
+            }
             RaiseContentHost();
             return;
         }
@@ -5187,6 +5617,17 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             if (auto* t = ActiveTab(); t && t->webview) t->webview->OpenDevToolsWindow();
             return;
         }
+        if (action == "confirm_reply") {
+            int cid = JsonGetInt(json, "id", -1);
+            bool ok = JsonGetBool(json, "ok", false);
+            auto it = pending_confirms.find(cid);
+            if (it != pending_confirms.end()) {
+                auto cb = std::move(it->second);
+                pending_confirms.erase(it);
+                if (cb) cb(ok);
+            }
+            return;
+        }
         if (action == "page_ctx_cmd") {
             std::string cmd = JsonGetString(json, "cmd");
             std::string val = JsonGetString(json, "value");
@@ -5247,13 +5688,65 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (auto* t = ActiveTab(); t && t->webview) t->webview->ExecuteScript(L"window.print()", nullptr);
             } else if (cmd == "save_page") {
                 send_ctrl_key('S');
-            } else if (cmd == "save_image" && !val.empty()) {
-                if (auto* t = ActiveTab(); t && t->webview) {
-                    std::wstring url_w = Utf8ToWide(val);
-                    std::string esc = SanitizeJsString(val);
-                    std::string js = "(() => { const a = document.createElement('a'); a.href = \"" + esc + "\"; a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); })()";
-                    t->webview->ExecuteScript(Utf8ToWide(js).c_str(), nullptr);
-                    (void)url_w;
+            } else if (cmd == "copy_image" && !val.empty()) {
+                HWND h_tgt = hwnd;
+                std::wstring img_url = Utf8ToWide(val);
+                EmitEvent("toast", "\"text\":\"Копирую изображение...\"");
+                std::thread([h_tgt, img_url]() {
+                    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                    bool ok = false;
+                    auto raw = image_tools::FetchUrlBytes(img_url);
+                    UINT w = 0, h = 0;
+                    std::vector<uint8_t> bgra;
+                    if (!raw.empty() && image_tools::DecodeToBgra(raw, w, h, bgra)) {
+                        ok = image_tools::PutBgraToClipboard(h_tgt, w, h, bgra);
+                    }
+                    CoUninitialize();
+                    PostMessageW(h_tgt, WM_APP_TOAST, 0, reinterpret_cast<LPARAM>(
+                        new std::string(ok ? "Изображение скопировано" : "Не удалось скопировать фото")));
+                }).detach();
+            } else if ((cmd == "save_image" || cmd == "save_image_png") && !val.empty()) {
+                const bool as_png = (cmd == "save_image_png");
+                std::wstring img_url = Utf8ToWide(val);
+                std::wstring suggested = image_tools::SuggestFilenameFromUrl(img_url, as_png ? L".png" : nullptr);
+                wchar_t file_buf[MAX_PATH * 2]{};
+                wcsncpy_s(file_buf, suggested.c_str(), _TRUNCATE);
+                OPENFILENAMEW ofn{};
+                ofn.lStructSize = sizeof(ofn);
+                ofn.hwndOwner = hwnd;
+                ofn.lpstrFile = file_buf;
+                ofn.nMaxFile = static_cast<DWORD>(std::size(file_buf));
+                ofn.lpstrFilter = as_png
+                    ? L"PNG изображение (*.png)\0*.png\0Все файлы (*.*)\0*.*\0\0"
+                    : L"Изображения\0*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.svg\0Все файлы (*.*)\0*.*\0\0";
+                ofn.lpstrDefExt = as_png ? L"png" : nullptr;
+                ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+                if (GetSaveFileNameW(&ofn)) {
+                    std::wstring out_path = file_buf;
+                    HWND h_tgt = hwnd;
+                    std::thread([h_tgt, img_url, out_path, as_png]() {
+                        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+                        bool ok = false;
+                        auto raw = image_tools::FetchUrlBytes(img_url);
+                        if (!raw.empty()) {
+                            if (as_png) {
+                                UINT w = 0, h = 0;
+                                std::vector<uint8_t> bgra;
+                                if (image_tools::DecodeToBgra(raw, w, h, bgra)) {
+                                    ok = image_tools::SaveBgraAsPng(out_path, w, h, bgra);
+                                }
+                            } else {
+                                std::ofstream ofs(fs::path(out_path), std::ios::binary);
+                                if (ofs) {
+                                    ofs.write(reinterpret_cast<const char*>(raw.data()), static_cast<std::streamsize>(raw.size()));
+                                    ok = ofs.good();
+                                }
+                            }
+                        }
+                        CoUninitialize();
+                        PostMessageW(h_tgt, WM_APP_TOAST, 0, reinterpret_cast<LPARAM>(
+                            new std::string(ok ? "Изображение сохранено" : "Не удалось сохранить фото")));
+                    }).detach();
                 }
             } else if (cmd == "inspect") {
                 if (auto* t = ActiveTab(); t && t->webview) t->webview->OpenDevToolsWindow();
@@ -5374,6 +5867,219 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             EmitEvent("toast", "\"text\":\"Плагины очищены\"");
             return;
         }
+        if (action == "plugin_volume") {
+            int pct = std::clamp(JsonGetInt(json, "percent", 100), 0, 600);
+            int tab_id = JsonGetInt(json, "tabId", active_tab_id);
+            Tab* t = FindTab(tab_id);
+            if (!t) t = ActiveTab();
+            if (t && t->webview && !t->suspended && !t->url.empty() && !t->url.starts_with(L"https://aether.local/")) {
+                std::wstring js = L"(function(pct){"
+                    L"window.__mopsxGainPct=pct;window.__mopsxGainVal=pct/100;"
+                    L"if(typeof window.__mopsxGainSet==='function'){window.__mopsxGainSet(pct,false);return;}"
+                    L"if(!window.__mopsxGainCtx){try{window.__mopsxGainCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(_){}}"
+                    L"const c=window.__mopsxGainCtx;if(!c)return;"
+                    L"if(c.state==='suspended')c.resume().catch(()=>{});"
+                    L"if(!window.__mopsxGainLim||window.__mopsxGainLim.context!==c){"
+                    L"const l=c.createDynamicsCompressor();l.threshold.value=-3;l.knee.value=6;l.ratio.value=12;l.attack.value=0.003;l.release.value=0.15;l.connect(c.destination);window.__mopsxGainLim=l;}"
+                    L"const lim=window.__mopsxGainLim;"
+                    L"const w=window.__mopsxGainWired=window.__mopsxGainWired||new WeakSet();"
+                    L"document.querySelectorAll('video,audio').forEach(m=>{"
+                    L"if(!w.has(m)){try{const s=c.createMediaElementSource(m);const g=c.createGain();s.connect(g);g.connect(lim);m.__mxGain=g;w.add(m);}catch(_){}}"
+                    L"if(m.__mxGain){try{m.__mxGain.gain.setTargetAtTime(pct/100,c.currentTime,0.015);}catch(_){m.__mxGain.gain.value=pct/100;}}"
+                    L"});"
+                    L"})(" + std::to_wstring(pct) + L");";
+                t->webview->ExecuteScript(js.c_str(), nullptr);
+            }
+            return;
+        }
+        if (action == "plugin_trigger") {
+            std::string pid = JsonGetString(json, "id");
+            if (pid == "cat-focus-read") {
+                ToggleReaderModeOnActiveTab();
+                return;
+            }
+            Tab* t = ActiveTab();
+            if (!t || !t->webview || t->suspended || t->url.empty() || t->url.starts_with(L"https://aether.local/")) {
+                EmitEvent("toast", "\"text\":\"Откройте сайт для работы плагина\"");
+                return;
+            }
+            auto run_js = [t](const wchar_t* code) {
+                t->webview->ExecuteScript(code, nullptr);
+            };
+            if (pid == "cat-chess-assist") {
+                run_js(LR"JS((function(){
+                    if (window.__mopsxChessToggle) { window.__mopsxChessToggle(); }
+                    else if (window.__mopsxChessEnsure) { window.__mopsxChessEnsure(); }
+                    else {
+                        const h = document.getElementById('mopsx-chess-hud');
+                        const o = document.getElementById('mopsx-chess-arrow-layer');
+                        if (h) { const hide = h.style.display !== 'none'; h.style.display = hide ? 'none' : ''; if (o) o.style.display = hide ? 'none' : ''; }
+                    }
+                })();)JS");
+            } else if (pid == "cat-pip-video") {
+                run_js(LR"JS((async function(){
+                    try {
+                        if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+                        const v = [...document.querySelectorAll('video')].sort((a,b)=>(b.offsetWidth*b.offsetHeight)-(a.offsetWidth*a.offsetHeight)).find(x=>x.readyState>0&&x.offsetWidth>80);
+                        if (v) await v.requestPictureInPicture();
+                    } catch (_) {}
+                })();)JS");
+            } else if (pid == "cat-vid-speed") {
+                run_js(LR"JS((function(){
+                    const steps = [1, 1.25, 1.5, 2, 2.5, 3];
+                    const cur = Number(window.__mopsxVidSpd || 1);
+                    const idx = steps.findIndex(x => Math.abs(x - cur) < 0.05);
+                    const next = steps[(idx + 1) % steps.length];
+                    window.__mopsxVidSpd = next;
+                    document.querySelectorAll('video').forEach(v => { v.playbackRate = next; });
+                    let o = document.getElementById('mopsx-spd-osd');
+                    if (!o) {
+                        o = document.createElement('div');
+                        o.id = 'mopsx-spd-osd';
+                        o.style.cssText = 'position:fixed;top:24px;right:24px;z-index:2147483644;padding:6px 12px;border-radius:10px;background:rgba(15,18,30,0.88);color:#fff;font:600 12.5px system-ui,sans-serif;border:1px solid rgba(255,255,255,0.18);pointer-events:none;transition:opacity 180ms';
+                        document.documentElement.appendChild(o);
+                    }
+                    o.textContent = 'Скорость: ' + next.toFixed(2).replace(/\.00$/, '') + 'x';
+                    o.style.opacity = '1';
+                    clearTimeout(o._t);
+                    o._t = setTimeout(() => { o.style.opacity = '0'; }, 1200);
+                })();)JS");
+            } else if (pid == "cat-audio-boost") {
+                run_js(LR"JS((function(){
+                    const steps = [100, 200, 300, 450, 600];
+                    const cur = Math.round(Number(window.__mopsxGainPct || ((window.__mopsxGainVal || 1) * 100)));
+                    const idx = steps.findIndex(x => Math.abs(x - cur) < 15);
+                    const next = steps[(idx + 1) % steps.length];
+                    if (typeof window.__mopsxGainSet === 'function') { window.__mopsxGainSet(next, true); return; }
+                    window.__mopsxGainPct = next; window.__mopsxGainVal = next / 100;
+                    if (!window.__mopsxGainCtx) {
+                        try { window.__mopsxGainCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+                    }
+                    const c = window.__mopsxGainCtx;
+                    if (c) {
+                        if (c.state === 'suspended') c.resume().catch(()=>{});
+                        if (!window.__mopsxGainLim || window.__mopsxGainLim.context !== c) {
+                            const l = c.createDynamicsCompressor(); l.threshold.value=-3; l.knee.value=6; l.ratio.value=12; l.attack.value=0.003; l.release.value=0.15; l.connect(c.destination); window.__mopsxGainLim = l;
+                        }
+                        const lim = window.__mopsxGainLim;
+                        window.__mopsxGainWired = window.__mopsxGainWired || new WeakSet();
+                        document.querySelectorAll('video,audio').forEach(m => {
+                            if (!window.__mopsxGainWired.has(m)) {
+                                try {
+                                    const s = c.createMediaElementSource(m);
+                                    const g = c.createGain();
+                                    s.connect(g); g.connect(lim);
+                                    m.__mxGain = g; window.__mopsxGainWired.add(m);
+                                } catch (_) {}
+                            }
+                            if (m.__mxGain) m.__mxGain.gain.value = next / 100;
+                        });
+                    }
+                    let o = document.getElementById('mopsx-gain-osd');
+                    if (!o) {
+                        o = document.createElement('div');
+                        o.id = 'mopsx-gain-osd';
+                        o.style.cssText = 'position:fixed;top:24px;right:24px;z-index:2147483644;padding:6px 13px;border-radius:10px;background:rgba(15,18,30,0.9);color:#f8fafc;font:600 12.5px system-ui,sans-serif;border:1px solid rgba(56,189,248,0.38);pointer-events:none;transition:opacity 180ms';
+                        (document.documentElement||document.body).appendChild(o);
+                    }
+                    o.textContent = 'Громкость: ' + next + '%';
+                    o.style.opacity = '1';
+                    clearTimeout(o._t);
+                    o._t = setTimeout(() => { o.style.opacity = '0'; }, 1200);
+                })();)JS");
+            } else if (pid == "cat-yt-frame-shot") {
+                run_js(LR"JS((function(){
+                    const v = [...document.querySelectorAll('video')].find(x => x.videoWidth > 0);
+                    if (!v) return;
+                    try {
+                        const c = document.createElement('canvas');
+                        c.width = v.videoWidth; c.height = v.videoHeight;
+                        c.getContext('2d').drawImage(v, 0, 0);
+                        const a = document.createElement('a');
+                        a.download = 'mopsx-frame-' + Date.now() + '.png';
+                        a.href = c.toDataURL('image/png');
+                        a.click();
+                    } catch (_) {}
+                })();)JS");
+            } else if (pid == "cat-media-loop") {
+                run_js(LR"JS((function(){
+                    window.dispatchEvent(new KeyboardEvent('keydown', {
+                        altKey: true,
+                        key: window.__mopsxLoopSt === 1 ? ']' : (window.__mopsxLoopSt === 2 ? '\\' : '['),
+                        bubbles: true
+                    }));
+                    window.__mopsxLoopSt = ((window.__mopsxLoopSt || 0) + 1) % 3;
+                    const msgs = ['Повтор A–B сброшен', 'Точка A задана', 'Точка B задана'];
+                    let o = document.getElementById('mopsx-spd-osd');
+                    if (!o) {
+                        o = document.createElement('div');
+                        o.id = 'mopsx-spd-osd';
+                        o.style.cssText = 'position:fixed;top:24px;right:24px;z-index:2147483644;padding:6px 12px;border-radius:10px;background:rgba(15,18,30,0.88);color:#fff;font:600 12.5px system-ui,sans-serif;border:1px solid rgba(255,255,255,0.18);pointer-events:none;transition:opacity 180ms';
+                        document.documentElement.appendChild(o);
+                    }
+                    o.textContent = msgs[window.__mopsxLoopSt];
+                    o.style.opacity = '1';
+                    clearTimeout(o._t);
+                    o._t = setTimeout(() => { o.style.opacity = '0'; }, 1200);
+                })();)JS");
+            } else if (pid == "cat-color-picker") {
+                run_js(LR"JS((async function(){
+                    if (!window.EyeDropper) return;
+                    try {
+                        const r = await new EyeDropper().open();
+                        if (r && r.sRGBHex) {
+                            await navigator.clipboard?.writeText(r.sRGBHex);
+                            const o = document.createElement('div');
+                            o.textContent = 'Цвет: ' + r.sRGBHex;
+                            o.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483645;padding:7px 12px;border-radius:10px;background:rgba(15,18,30,0.92);color:#fff;font:600 12px system-ui;border:1px solid rgba(255,255,255,0.2);pointer-events:none';
+                            document.documentElement.appendChild(o);
+                            setTimeout(() => o.remove(), 1600);
+                        }
+                    } catch (_) {}
+                })();)JS");
+            } else if (pid == "cat-blur-spoilers") {
+                run_js(LR"JS((function(){
+                    if (!document.getElementById('mopsx-plg-cat-blur-spoilers')) {
+                        const st = document.createElement('style');
+                        st.id = 'mopsx-blur-fb';
+                        st.textContent = 'html.mx-blur-media img,html.mx-blur-media video{filter:blur(22px)!important;transition:filter 120ms!important;}';
+                        (document.head || document.documentElement).appendChild(st);
+                    }
+                    document.documentElement.classList.toggle('mx-blur-media');
+                })();)JS");
+            } else if (pid == "cat-pomodoro") {
+                run_js(LR"JS((function(){
+                    window.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, code: 'KeyF', key: 'f', bubbles: true }));
+                })();)JS");
+            } else if (pid == "cat-word-counter") {
+                run_js(LR"JS((function(){
+                    const sel = (window.getSelection()?.toString() || '').trim();
+                    const txt = sel || (document.body?.innerText || '').trim();
+                    const w = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+                    const sec = Math.max(1, Math.round(w / 3.2));
+                    const min = Math.floor(sec / 60);
+                    const tstr = min > 0 ? (min + ' мин ' + (sec % 60) + ' с') : (sec + ' с');
+                    const o = document.createElement('div');
+                    o.textContent = (sel ? 'Выделено: ' : 'Страница: ') + w + ' слов · ' + txt.length + ' симв · ~' + tstr;
+                    o.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483645;padding:7px 12px;border-radius:10px;background:rgba(15,18,30,0.92);color:#fff;font:600 12px system-ui;border:1px solid rgba(255,255,255,0.2);pointer-events:none';
+                    document.documentElement.appendChild(o);
+                    setTimeout(() => o.remove(), 2200);
+                })();)JS");
+            } else if (pid == "cat-clean-print") {
+                run_js(L"window.print();");
+            } else if (pid == "cat-unlock-scroll") {
+                run_js(LR"JS((function(){
+                    document.documentElement.style.setProperty('overflow', 'auto', 'important');
+                    if (document.body) document.body.style.setProperty('overflow', 'auto', 'important');
+                })();)JS");
+                EmitEvent("toast", "\"text\":\"Скролл разблокирован\"");
+            } else if (pid == "cat-warm-night" || pid == "cat-cinema-dim" || pid == "cat-hide-cookies" || pid == "cat-yt-shorts-hide") {
+                std::wstring sid = L"mopsx-plg-" + Utf8ToWide(pid);
+                std::wstring code = L"(function(){const s=document.getElementById('" + sid + L"');if(!s)return;s.disabled=!s.disabled;})();";
+                run_js(code.c_str());
+            }
+            return;
+        }
         if (action == "open_settings_plugins") {
             bool found = false;
             for (auto& pt : tabs) {
@@ -5456,7 +6162,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             }
 
             case WM_ACTIVATE:
-                if (LOWORD(wp) != WA_INACTIVE && self->ui_is_ready) {
+                if (LOWORD(wp) == WA_INACTIVE && self->ui_is_ready && self->popover_rect_css.valid) {
+                    self->EmitEvent("dismiss_popovers", "");
+                } else if (LOWORD(wp) != WA_INACTIVE && self->ui_is_ready) {
                     std::string ev = std::string("{\"type\":\"default_browser_status\",\"isDefault\":") + (self->IsDefaultBrowser() ? "true" : "false") + "}";
                     self->PostToChrome(ev);
                     self->BroadcastToLocalPages(ev);
@@ -5478,6 +6186,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             case WM_APP_UPDATE_PROGRESS: {
                 std::unique_ptr<UpdateProgressMsg> msg_p(reinterpret_cast<UpdateProgressMsg*>(lp));
                 self->HandleUpdateProgress(std::move(msg_p));
+                return 0;
+            }
+
+            case WM_APP_TOAST: {
+                std::unique_ptr<std::string> msg_t(reinterpret_cast<std::string*>(lp));
+                if (msg_t && !msg_t->empty()) {
+                    self->EmitEvent("toast", "\"text\":\"" + JsonEscape(*msg_t) + "\"");
+                }
                 return 0;
             }
 
@@ -5562,6 +6278,37 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     self->TriggerUpdateCheck(false);
                     return 0;
                 }
+                if (wp == kTimerOutsideClick) {
+                    if (!self->popover_rect_css.valid) {
+                        KillTimer(hwnd, kTimerOutsideClick);
+                        self->outside_prev_down = false;
+                        return 0;
+                    }
+                    HWND fg = GetForegroundWindow();
+                    if (fg != hwnd && !IsChild(hwnd, fg)) return 0;
+                    bool down = ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) != 0;
+                    if (down && !self->outside_prev_down) {
+                        POINT pt{};
+                        if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt) && self->content_rect_css.valid) {
+                            double s = self->GetDpiScale();
+                            int cx = static_cast<int>(std::lround(self->content_rect_css.x * s));
+                            int cy = static_cast<int>(std::lround(self->content_rect_css.y * s));
+                            int cw = static_cast<int>(std::lround(self->content_rect_css.w * s));
+                            int ch = static_cast<int>(std::lround(self->content_rect_css.h * s));
+                            int px = static_cast<int>(std::lround(self->popover_rect_css.x * s)) - 3;
+                            int py = static_cast<int>(std::lround(self->popover_rect_css.y * s)) - 3;
+                            int pw = static_cast<int>(std::lround(self->popover_rect_css.w * s)) + 6;
+                            int ph = static_cast<int>(std::lround(self->popover_rect_css.h * s)) + 6;
+                            bool in_content = (pt.x >= cx && pt.x < cx + cw && pt.y >= cy && pt.y < cy + ch);
+                            bool in_pop = (pt.x >= px && pt.x < px + pw && pt.y >= py && pt.y < py + ph);
+                            if (in_content && !in_pop) {
+                                self->EmitEvent("dismiss_popovers", "");
+                            }
+                        }
+                    }
+                    self->outside_prev_down = down;
+                    return 0;
+                }
                 if (wp == kTimerDownloadPoll) {
                     std::vector<int> active_ids;
                     for (const auto& d : self->downloads) {
@@ -5596,7 +6343,6 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             }
                         }
                     }
-                    self->TrimWebViewWorkingSets();
                     return 0;
                 }
                 break;
@@ -5641,6 +6387,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 KillTimer(hwnd, kTimerSaveSession);
                 KillTimer(hwnd, kTimerUpdatePoll);
                 KillTimer(hwnd, kTimerDownloadPoll);
+                KillTimer(hwnd, kTimerOutsideClick);
                 if (self->spare_tab) {
                     if (self->spare_tab->controller) self->spare_tab->controller->Close();
                     self->spare_tab.reset();

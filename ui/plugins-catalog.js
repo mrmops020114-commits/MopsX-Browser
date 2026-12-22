@@ -229,6 +229,7 @@ const onResize=()=>{if(curTopMoves[0])drawArrow(curTopMoves[selectedIdx]||curTop
 const onNav=()=>{lastUrl='';lastKey='';manualTurn='';selectedIdx=0;curTopMoves=[];ensureAttached();tick();};
 const iv=setInterval(tick,550);window.addEventListener('scroll',onScroll,true);window.addEventListener('resize',onResize);window.addEventListener('popstate',onNav);window.addEventListener('hashchange',onNav);tick();
 window.__mopsxChessEnsure=()=>{ensureAttached();tick();};
+window.__mopsxChessToggle=()=>{ensureAttached();const hide=hud.style.display!=='none';hud.style.display=hide?'none':'';ov.style.display=hide?'none':'';if(!hide)tick();};
 window.__mopsxPluginCleanup=window.__mopsxPluginCleanup||{};
 window.__mopsxPluginCleanup['cat-chess-assist']=()=>{clearInterval(iv);window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',onResize);window.removeEventListener('popstate',onNav);window.removeEventListener('hashchange',onNav);window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp);hud.remove();ov.remove();window.__mopsxChessEnsure=null;window.__mopsxChessAssist=false;};
 };
@@ -236,6 +237,18 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
 }`;
 
   window.MOPSX_PLUGIN_CATALOG = [
+    {
+      id: "cat-ai-assist",
+      name: "ИИ-Ассистент",
+      category: "Инструменты",
+      recommended: true,
+      colorA: "#8b5cf6",
+      colorB: "#38bdf8",
+      desc: "Быстрая кнопка ИИ рядом с поиском: ChatGPT, Gemini, DeepSeek, Claude и Perplexity с готовыми запросами для текущей страницы.",
+      matches: "*",
+      css: "",
+      js: ""
+    },
     {
       id: "cat-chess-assist",
       name: "Chess Ассистент",
@@ -286,15 +299,116 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
     },
     {
       id: "cat-audio-boost",
-      name: "Усилитель громкости x3",
+      name: "Усилитель звука до 600%",
       category: "YouTube и Видео",
       recommended: true,
       colorA: "#0284c7",
       colorB: "#38bdf8",
-      desc: "Клавиши Alt + ↑ / ↓ усиливают тихий звук видео и стримов до 300%.",
+      desc: "Кнопка с ползунком 0–600% в панели: усиливает тихий звук видео, стримов и музыки с лимитером против хрипа. Горячие клавиши Alt+↑ / ↓.",
       matches: "*",
       css: "",
-      js: "if(!window.__mopsxGainInit){window.__mopsxGainInit=true;window.__mopsxGainVal=1;const ctx=new(window.AudioContext||window.webkitAudioContext)();const wired=new WeakSet();const hook=()=>{document.querySelectorAll('video,audio').forEach(m=>{if(wired.has(m))return;try{const s=ctx.createMediaElementSource(m);const g=ctx.createGain();g.gain.value=window.__mopsxGainVal;s.connect(g);g.connect(ctx.destination);m.__mxGain=g;wired.add(m);}catch{}});};window.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();if(ctx.state==='suspended')ctx.resume();hook();window.__mopsxGainVal=Math.min(3,Math.max(0.5,window.__mopsxGainVal+(e.key==='ArrowUp'?0.25:-0.25)));document.querySelectorAll('video,audio').forEach(m=>{if(m.__mxGain)m.__mxGain.gain.value=window.__mopsxGainVal;});});}"
+      js: `(function(){
+if(typeof window.__mopsxGainSet==='function'){return;}
+window.__mopsxGainPct=typeof window.__mopsxGainPct==='number'?window.__mopsxGainPct:100;
+const getCtx=()=>{
+  if(!window.__mopsxGainCtx){
+    try{window.__mopsxGainCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(_){}
+  }
+  const c=window.__mopsxGainCtx;
+  if(c&&c.state==='suspended')c.resume().catch(()=>{});
+  return c;
+};
+const ensureLim=(c)=>{
+  if(window.__mopsxGainLim&&window.__mopsxGainLim.context===c)return window.__mopsxGainLim;
+  const lim=c.createDynamicsCompressor();
+  lim.threshold.value=-3;
+  lim.knee.value=6;
+  lim.ratio.value=12;
+  lim.attack.value=0.003;
+  lim.release.value=0.15;
+  lim.connect(c.destination);
+  window.__mopsxGainLim=lim;
+  return lim;
+};
+const wired=window.__mopsxGainWired=window.__mopsxGainWired||new WeakSet();
+const nodes=window.__mopsxGainNodes=window.__mopsxGainNodes||new Set();
+const applyToEl=(m)=>{
+  if(!m||!m.tagName)return;
+  const c=getCtx();
+  if(!c)return;
+  const lim=ensureLim(c);
+  if(!wired.has(m)){
+    try{
+      const src=c.createMediaElementSource(m);
+      const g=c.createGain();
+      g.gain.value=(window.__mopsxGainPct||100)/100;
+      src.connect(g);
+      g.connect(lim);
+      m.__mxGain=g;
+      wired.add(m);
+      nodes.add(g);
+    }catch(_){}
+  }
+  if(m.__mxGain){
+    const target=Math.max(0,Math.min(6,(window.__mopsxGainPct||100)/100));
+    try{m.__mxGain.gain.setTargetAtTime(target,c.currentTime,0.015);}catch(_){m.__mxGain.gain.value=target;}
+  }
+};
+const scan=(attach)=>{
+  document.querySelectorAll('video,audio').forEach(m=>{
+    if(attach||wired.has(m))applyToEl(m);
+  });
+};
+const showOsd=(pct)=>{
+  let o=document.getElementById('mopsx-gain-osd');
+  if(!o){
+    o=document.createElement('div');
+    o.id='mopsx-gain-osd';
+    o.style.cssText='position:fixed;top:24px;right:24px;z-index:2147483644;padding:6px 13px;border-radius:10px;background:rgba(15,18,30,0.9);color:#f8fafc;font:600 12.5px system-ui,sans-serif;border:1px solid rgba(56,189,248,0.38);pointer-events:none;transition:opacity 180ms';
+    (document.documentElement||document.body).appendChild(o);
+  }
+  o.textContent='Громкость: '+Math.round(pct)+'%';
+  o.style.opacity='1';
+  clearTimeout(o._t);
+  o._t=setTimeout(()=>{o.style.opacity='0';},1200);
+};
+const setPct=(pct,osd)=>{
+  const next=Math.max(0,Math.min(600,Math.round(Number(pct)||0)));
+  window.__mopsxGainPct=next;
+  window.__mopsxGainVal=next/100;
+  if(next!==100||nodes.size>0)scan(true);
+  if(osd)showOsd(next);
+  return next;
+};
+window.__mopsxGainSet=setPct;
+window.__mopsxGainGet=()=>Math.round(window.__mopsxGainPct||100);
+const onPlay=(e)=>{
+  if(window.__mopsxGainPct!==100||nodes.size>0)applyToEl(e.target);
+};
+const onKey=(e)=>{
+  if(!e.altKey||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;
+  if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;
+  e.preventDefault();
+  setPct((window.__mopsxGainPct||100)+(e.key==='ArrowUp'?25:-25),true);
+};
+document.addEventListener('play',onPlay,true);
+window.addEventListener('keydown',onKey);
+const obs=new MutationObserver(()=>{if(window.__mopsxGainPct!==100)scan(true);});
+if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true});
+const iv=setInterval(()=>{if(window.__mopsxGainPct!==100)scan(true);},1800);
+window.__mopsxPluginCleanup=window.__mopsxPluginCleanup||{};
+window.__mopsxPluginCleanup['cat-audio-boost']=()=>{
+  clearInterval(iv);
+  obs.disconnect();
+  document.removeEventListener('play',onPlay,true);
+  window.removeEventListener('keydown',onKey);
+  setPct(100,false);
+  const o=document.getElementById('mopsx-gain-osd');
+  if(o)o.remove();
+  window.__mopsxGainSet=null;
+  window.__mopsxGainGet=null;
+};
+})();`
     },
     {
       id: "cat-code-copy",
@@ -595,11 +709,44 @@ if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded'
       matches: "wikipedia.org, habr.com, medium.com",
       css: "article,p,li{font-family:system-ui,-apple-system,'Segoe UI',sans-serif!important;-webkit-font-smoothing:antialiased!important;letter-spacing:-0.005em!important;}",
       js: ""
+    },
+    {
+      id: "cat-calculator",
+      name: "Калькулятор",
+      category: "Инструменты",
+      recommended: true,
+      colorA: "#3b82f6",
+      colorB: "#22d3ee",
+      desc: "Добавляет кнопку калькулятора слева от иконки расширений — быстрые вычисления без ухода со страницы.",
+      matches: "*",
+      css: "",
+      js: ""
+    },
+    {
+      id: "cat-currency",
+      name: "Конвертер валют",
+      category: "Инструменты",
+      recommended: true,
+      colorA: "#10b981",
+      colorB: "#34d399",
+      desc: "Добавляет отдельную кнопку конвертера валют слева от расширений (USD, EUR, RUB, UAH, KZT, BYN и др., с живыми курсами).",
+      matches: "*",
+      css: "",
+      js: ""
     }
   ];
 
   window.mopsxPlugIconSvg = function mopsxPlugIconSvg(pl) {
     const id = (pl && pl.id) || "";
+    if (id.includes("ai-assist") || id.includes("ai-")) {
+      return `<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.3a2 2 0 0 0 1.2 1.2L20.5 11.4l-5.4 1.9a2 2 0 0 0-1.2 1.2L12 19.9l-1.9-5.4a2 2 0 0 0-1.2-1.2L3.5 11.4l5.4-1.9a2 2 0 0 0 1.2-1.2L12 3z" fill="currentColor" fill-opacity="0.22"/><path d="M19 4v3M17.5 5.5h3"/></svg>`;
+    }
+    if (id.includes("calculator") || id.includes("calc")) {
+      return `<svg viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="3" fill="currentColor" fill-opacity="0.18"/><rect x="7" y="5.5" width="10" height="4" rx="1" fill="currentColor" fill-opacity="0.34"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01" stroke-width="2.4"/></svg>`;
+    }
+    if (id.includes("currency") || id.includes("fx")) {
+      return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16"/><path d="M12 6.8v10.4M14.8 9.2c-.6-.9-1.6-1.4-2.8-1.4-1.7 0-2.8.8-2.8 2s1 1.7 2.8 2.1c1.8.4 2.9.9 2.9 2.2 0 1.3-1.2 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.5"/></svg>`;
+    }
     if (id.includes("chess")) {
       return `<svg viewBox="0 0 24 24"><path d="M8.5 19h7v2h-7z" fill="currentColor" fill-opacity="0.35"/><path d="M7 19l1.2-3.5c-1.8-.8-2.7-2.6-2.4-4.7.3-2.5 2.4-5.2 6.2-6.8l.8-1.5 2.2 1.2c2.1.5 3.6 2 3.8 4.1.2 1.6-.6 3.1-2 3.8l-1.5-.8c-.5 1.3-.3 2.8.7 4.7L17 19H7z" fill="currentColor" fill-opacity="0.24"/><circle cx="11.5" cy="7.8" r="0.9" fill="currentColor" stroke="none"/></svg>`;
     }

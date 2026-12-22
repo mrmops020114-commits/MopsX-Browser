@@ -1,0 +1,23 @@
+[Desktop Entry]
+Name=MopsX Browser
+Comment=Fast, lightweight browser with prism tabs, themes, and built-in plugins
+Comment[ru]=Быстрый, лёгкий браузер с вкладками-призмами, темами и плагинами
+Exec=mopsx-browser %U
+Terminal=false
+Type=Application
+Icon=mopsx-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=mopsx-browser
+StartupNotify=true
+Actions=new-window;incognito;
+
+[Desktop Action new-window]
+Name=New Window
+Name[ru]=Новое окно
+Exec=mopsx-browser
+
+[Desktop Action incognito]
+Name=New Incognito Window
+Name[ru]=Окно Инкогнито
+Exec=mopsx-browser --incognito

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MopsX</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261222g" />
 </head>
 <body>
   <div id="app" class="layout-horizontal">
@@ -105,38 +105,41 @@
         <span>Инкогнито</span>
       </span>
 
-      <div id="omnibox-wrap" class="omnibox-wrap">
-        <div class="omnibox">
-          <span id="site-lock" class="omnibox-icon" title="Безопасное соединение">
-            <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.8"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><circle cx="12" cy="15.5" r="1.2"/></svg>
-          </span>
-          <input id="omnibox-input" type="text" autocomplete="off" spellcheck="false"
-                 placeholder="Введите адрес или поисковый запрос..." />
-          <div class="omnibox-type-actions" id="omnibox-type-actions">
-            <button id="omnibox-clear" type="button" class="omnibox-act-btn clear" title="Очистить" aria-label="Очистить" tabindex="-1">
-              <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke-linecap="round"/></svg>
+      <div class="omnibox-cluster">
+        <div id="omnibox-wrap" class="omnibox-wrap">
+          <div class="omnibox">
+            <span id="site-lock" class="omnibox-icon" title="Безопасное соединение">
+              <svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.8"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><circle cx="12" cy="15.5" r="1.2"/></svg>
+            </span>
+            <input id="omnibox-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="Введите адрес или поисковый запрос..." />
+            <div class="omnibox-type-actions" id="omnibox-type-actions">
+              <button id="omnibox-clear" type="button" class="omnibox-act-btn clear" title="Очистить" aria-label="Очистить" tabindex="-1">
+                <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke-linecap="round"/></svg>
+              </button>
+              <button id="omnibox-go" type="button" class="omnibox-act-btn go" title="Перейти" aria-label="Перейти" tabindex="-1">
+                <svg viewBox="0 0 16 16"><path d="M3.5 8h9M8.8 4.2L12.5 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <span id="zoom-badge" class="zoom-badge hidden" title="Сбросить масштаб (Ctrl+0)">100%</span>
+            <button id="btn-shield" class="shield-pill" title="MopsX Shield — защита от рекламы и трекеров">
+              <svg viewBox="0 0 24 24"><path d="M12 2.8l7.5 3.2v5.4c0 4.6-3.1 8.3-7.5 9.8-4.4-1.5-7.5-5.2-7.5-9.8V6L12 2.8z"/><path d="M9.3 12l1.9 1.9 3.6-3.8"/></svg>
+              <span id="shield-count">0</span>
             </button>
-            <button id="omnibox-go" type="button" class="omnibox-act-btn go" title="Перейти" aria-label="Перейти" tabindex="-1">
-              <svg viewBox="0 0 16 16"><path d="M3.5 8h9M8.8 4.2L12.5 8l-3.7 3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <button id="btn-find-page" class="icon-btn mini" title="Найти на странице (Ctrl+F)">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2"/><path d="M19.5 19.5l-4-4"/></svg>
+            </button>
+            <button id="btn-translate" class="icon-btn mini" title="Перевести страницу">
+              <svg viewBox="0 0 24 24"><path d="M3.5 6h10"/><path d="M8.5 3.5V6"/><path d="M11.8 6a11.5 11.5 0 0 1-5.9 9.2"/><path d="M5.5 9.2a11.5 11.5 0 0 0 5.3 5.5"/><path d="M13.5 20l3.7-9.2L20.8 20"/><path d="M14.7 17h4.9"/></svg>
+            </button>
+            <button id="btn-bookmark" class="icon-btn mini" title="Добавить в закладки (Ctrl+D)">
+              <svg viewBox="0 0 24 24"><path d="M12 3.2l2.62 5.3 5.86.86-4.24 4.13 1 5.83L12 16.57l-5.24 2.75 1-5.83-4.24-4.13 5.86-.86L12 3.2z"/></svg>
             </button>
           </div>
-          <span id="zoom-badge" class="zoom-badge hidden" title="Сбросить масштаб (Ctrl+0)">100%</span>
-          <button id="btn-shield" class="shield-pill" title="MopsX Shield — защита от рекламы и трекеров">
-            <svg viewBox="0 0 24 24"><path d="M12 2.8l7.5 3.2v5.4c0 4.6-3.1 8.3-7.5 9.8-4.4-1.5-7.5-5.2-7.5-9.8V6L12 2.8z"/><path d="M9.3 12l1.9 1.9 3.6-3.8"/></svg>
-            <span id="shield-count">0</span>
-          </button>
-          <button id="btn-find-page" class="icon-btn mini" title="Найти на странице (Ctrl+F)">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2"/><path d="M19.5 19.5l-4-4"/></svg>
-          </button>
-          <button id="btn-translate" class="icon-btn mini" title="Перевести страницу">
-            <svg viewBox="0 0 24 24"><path d="M3.5 6h10"/><path d="M8.5 3.5V6"/><path d="M11.8 6a11.5 11.5 0 0 1-5.9 9.2"/><path d="M5.5 9.2a11.5 11.5 0 0 0 5.3 5.5"/><path d="M13.5 20l3.7-9.2L20.8 20"/><path d="M14.7 17h4.9"/></svg>
-          </button>
-          <button id="btn-bookmark" class="icon-btn mini" title="Добавить в закладки (Ctrl+D)">
-            <svg viewBox="0 0 24 24"><path d="M12 3.2l2.62 5.3 5.86.86-4.24 4.13 1 5.83L12 16.57l-5.24 2.75 1-5.83-4.24-4.13 5.86-.86L12 3.2z"/></svg>
-          </button>
+          <div id="omnibox-suggest" class="omnibox-suggest hidden"></div>
+          <div id="loading-bar" class="loading-bar"></div>
         </div>
-        <div id="omnibox-suggest" class="omnibox-suggest hidden"></div>
-        <div id="loading-bar" class="loading-bar"></div>
+        <div id="plug-toolbar-slot" class="plug-toolbar-slot"></div>
       </div>
 
       <div class="nav-group">
@@ -152,6 +155,7 @@
         <button id="btn-panel-downloads" class="icon-btn dl-icon-btn" title="Загрузки (Ctrl+J)">
           <svg viewBox="0 0 24 24"><path d="M12 4.2v10.3"/><path d="M7.8 10.6l4.2 4.2 4.2-4.2"/><path d="M4.8 17.6v1.2a1.7 1.7 0 0 0 1.7 1.7h11a1.7 1.7 0 0 0 1.7-1.7v-1.2"/></svg>
           <span id="dl-dot" class="dl-dot hidden"></span>
+          <span id="dl-btn-prog" class="dl-btn-prog hidden"><span id="dl-btn-prog-fill"></span></span>
         </button>
         <button id="btn-panel-plugins" class="icon-btn dl-icon-btn" title="Расширения">
           <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.8" height="6.8" rx="1.8"/><rect x="13.2" y="4" width="6.8" height="6.8" rx="1.8"/><rect x="4" y="13.2" width="6.8" height="6.8" rx="1.8"/><path d="M16.6 13.5v6.2M13.5 16.6h6.2"/></svg>
@@ -224,7 +228,7 @@
       <!-- Native Content WebView2 Mount Rectangle -->
       <main id="content-mount" class="content-mount"></main>
 
-      <!-- Right Slide Panel (Bookmarks / History / Downloads / Settings) -->
+      <!-- Right Slide Panel (Bookmarks / History / Settings) -->
       <aside id="side-panel" class="side-panel hidden">
         <div class="panel-header">
           <span id="panel-title">Панель</span>
@@ -300,39 +304,13 @@
     <div id="histp-body" class="dlp-body bhp-body"></div>
   </section>
 
-  <!-- Floating Frosted Downloads Popover -->
-  <section id="dl-popover" class="dl-popover dl-popover-wide hidden" aria-label="Загрузки">
-    <div class="dlp-header">
-      <div class="dlp-title-wrap">
-        <span class="dlp-ic">
-          <svg viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>
-        </span>
-        <div>
-          <div class="dlp-title">Загрузки</div>
-          <div class="dlp-sub" id="dlp-sub">Файлы</div>
-        </div>
-      </div>
-      <div class="dlp-head-actions">
-        <button id="dlp-folder" class="icon-btn mini" title="Открыть папку Загрузки">
-          <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        </button>
-        <button id="dlp-clear" class="icon-btn mini" title="Очистить завершённые">
-          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-        </button>
-        <button id="dlp-close" class="icon-btn mini" title="Закрыть">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
+  <!-- Firefox-style Simple Downloads Panel -->
+  <section id="ff-dl-panel" class="ff-dl-panel hidden" aria-label="Загрузки">
+    <div id="ff-dl-list" class="ff-dl-list"></div>
+    <div class="ff-dl-foot">
+      <button id="ff-dl-all" type="button" class="ff-dl-foot-btn">Показать все загрузки</button>
+      <button id="ff-dl-clear" type="button" class="ff-dl-foot-clear hidden" title="Очистить завершённые">Очистить</button>
     </div>
-    <div id="dlp-controls" class="dlp-controls hidden">
-      <div class="dlp-filters" id="dlp-filters">
-        <button type="button" class="dlp-chip active" data-filter="all">Все</button>
-        <button type="button" class="dlp-chip" data-filter="live">Активные</button>
-        <button type="button" class="dlp-chip" data-filter="done">Готовые</button>
-      </div>
-      <input id="dlp-search" type="search" class="bh-search dlp-search" placeholder="Найти файл..." />
-    </div>
-    <div id="dlp-body" class="dlp-body"></div>
   </section>
 
   <!-- Floating Frosted Translate Popover -->
@@ -505,6 +483,227 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <!-- Custom Glass Confirm Modal (replaces native white Windows MessageBox) -->
+  <section id="confirm-modal" class="confirm-modal hidden" role="alertdialog" aria-modal="true" aria-label="Подтверждение">
+    <div class="cfm-head">
+      <div class="cfm-ic warn" id="cfm-ic">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>
+      </div>
+      <div class="cfm-title-wrap">
+        <h3 id="cfm-title">Скачивание файла</h3>
+        <span class="cfm-tag" id="cfm-tag">MopsX</span>
+      </div>
+      <button id="cfm-x" type="button" class="icon-btn mini cfm-x" title="Закрыть" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="cfm-file" class="cfm-file hidden">
+      <span class="cfm-ext" id="cfm-ext">EXE</span>
+      <span class="cfm-fname" id="cfm-fname"></span>
+    </div>
+    <p id="cfm-body" class="cfm-body"></p>
+    <div class="cfm-actions">
+      <button id="cfm-cancel" type="button" class="cfm-btn cfm-btn-ghost">Отмена</button>
+      <button id="cfm-ok" type="button" class="cfm-btn cfm-btn-primary">Продолжить</button>
+    </div>
+  </section>
+
+  <!-- Floating Calculator Plugin Popover -->
+  <section id="calc-popover" class="dl-popover tool-popover hidden" aria-label="Калькулятор">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Калькулятор</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="calc-copy" class="icon-btn mini" title="Скопировать результат">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+        <button id="calc-close" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="calc-body">
+      <div class="calc-hist" id="calc-hist"></div>
+      <input id="calc-expr" class="calc-expr" type="text" autocomplete="off" spellcheck="false" placeholder="0" aria-label="Выражение" />
+      <div class="calc-res" id="calc-res">= 0</div>
+      <div class="calc-keys" id="calc-keys">
+        <button type="button" class="calc-k fn" data-k="C">C</button>
+        <button type="button" class="calc-k fn" data-k="(">(</button>
+        <button type="button" class="calc-k fn" data-k=")">)</button>
+        <button type="button" class="calc-k op" data-k="/">÷</button>
+        <button type="button" class="calc-k" data-k="7">7</button>
+        <button type="button" class="calc-k" data-k="8">8</button>
+        <button type="button" class="calc-k" data-k="9">9</button>
+        <button type="button" class="calc-k op" data-k="*">×</button>
+        <button type="button" class="calc-k" data-k="4">4</button>
+        <button type="button" class="calc-k" data-k="5">5</button>
+        <button type="button" class="calc-k" data-k="6">6</button>
+        <button type="button" class="calc-k op" data-k="-">−</button>
+        <button type="button" class="calc-k" data-k="1">1</button>
+        <button type="button" class="calc-k" data-k="2">2</button>
+        <button type="button" class="calc-k" data-k="3">3</button>
+        <button type="button" class="calc-k op" data-k="+">+</button>
+        <button type="button" class="calc-k" data-k="0">0</button>
+        <button type="button" class="calc-k" data-k=".">.</button>
+        <button type="button" class="calc-k fn" data-k="BS">⌫</button>
+        <button type="button" class="calc-k eq" data-k="=">=</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Currency Converter Plugin Popover -->
+  <section id="curr-popover" class="dl-popover tool-popover curr-popover hidden" aria-label="Конвертер валют">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Конвертер валют</span>
+        <span class="dlp-count" id="curr-status">…</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="curr-refresh" class="icon-btn mini" title="Обновить курсы">
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 4v4.5h-4.5"/></svg>
+        </button>
+        <button id="curr-close" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="curr-body">
+      <div class="curr-row">
+        <input id="curr-amt" class="curr-amt" type="text" inputmode="decimal" value="100" aria-label="Сумма" />
+        <button id="curr-from-btn" type="button" class="curr-pick-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="cp-code" id="curr-from-code">USD</span>
+          <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+      </div>
+      <div class="curr-mid">
+        <span class="curr-rate" id="curr-rate">—</span>
+        <button id="curr-swap" type="button" class="icon-btn mini curr-swap" title="Поменять местами">
+          <svg viewBox="0 0 24 24"><path d="M7 10l-4 4 4 4"/><path d="M3 14h14"/><path d="M17 4l4 4-4 4"/><path d="M21 8H7"/></svg>
+        </button>
+      </div>
+      <div class="curr-row curr-out-row">
+        <div id="curr-out" class="curr-out">0</div>
+        <button id="curr-to-btn" type="button" class="curr-pick-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="cp-code" id="curr-to-code">RUB</span>
+          <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <button id="curr-copy" type="button" class="icon-btn mini" title="Скопировать сумму">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <div id="curr-picker" class="curr-picker hidden" role="listbox"></div>
+    </div>
+  </section>
+
+  <!-- Floating AI Assistant Plugin Popover -->
+  <section id="ai-popover" class="dl-popover tool-popover ai-popover hidden" aria-label="ИИ-Ассистент">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">ИИ-Ассистент</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="ai-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ai-body">
+      <div class="ai-providers" id="ai-providers">
+        <button type="button" class="ai-prov-btn" data-prov="chatgpt">ChatGPT</button>
+        <button type="button" class="ai-prov-btn" data-prov="gemini">Gemini</button>
+        <button type="button" class="ai-prov-btn" data-prov="deepseek">DeepSeek</button>
+        <button type="button" class="ai-prov-btn" data-prov="claude">Claude</button>
+        <button type="button" class="ai-prov-btn" data-prov="perplexity">Perplexity</button>
+      </div>
+      <div class="ai-chips" id="ai-chips">
+        <button type="button" class="ai-chip" data-tpl="summary">Кратко</button>
+        <button type="button" class="ai-chip" data-tpl="explain">Объясни</button>
+        <button type="button" class="ai-chip" data-tpl="proscons">Плюсы и минусы</button>
+      </div>
+      <textarea id="ai-prompt" class="ai-prompt" rows="3" placeholder="Спроси что угодно (Enter — открыть)..."></textarea>
+      <div class="ai-actions">
+        <button id="ai-copy" type="button" class="panel-btn">Копировать</button>
+        <button id="ai-send" type="button" class="panel-btn primary">Открыть</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Chess Quick Launch Popover (when not on chess.com / lichess.org) -->
+  <section id="chess-popover" class="dl-popover tool-popover chess-popover hidden" aria-label="Chess Ассистент">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Chess Ассистент</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="chess-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="chess-pop-body">
+      <div class="chess-pop-desc">На chess.com и lichess.org кнопка сразу показывает или скрывает панель анализа.</div>
+      <div class="chess-pop-links">
+        <button id="chess-open-com" type="button" class="panel-btn primary">Открыть Chess.com</button>
+        <button id="chess-open-li" type="button" class="panel-btn">Открыть Lichess.org</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Volume Booster Plugin Popover (0% - 600%) -->
+  <section id="vol-popover" class="dl-popover tool-popover vol-popover hidden" aria-label="Усилитель громкости">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Громкость</span>
+        <span class="vol-pct-pill" id="vol-pct-pill">100%</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="vol-reset" type="button" class="icon-btn mini" title="Сбросить на 100%">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button id="vol-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="vol-body">
+      <div class="vol-slider-row">
+        <button id="vol-mute" type="button" class="icon-btn mini vol-mute-btn" title="Без звука / вернуть">
+          <svg id="vol-ic-on" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>
+          <svg id="vol-ic-off" class="hidden" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+        </button>
+        <input id="vol-slider" class="vol-slider" type="range" min="0" max="600" step="5" value="100" aria-label="Уровень громкости" />
+      </div>
+      <div class="vol-step-row">
+        <button id="vol-minus" type="button" class="vol-step-btn" title="Тише на 25%">−25%</button>
+        <div class="vol-presets" id="vol-presets">
+          <button type="button" class="vol-preset" data-v="50">50%</button>
+          <button type="button" class="vol-preset active" data-v="100">100%</button>
+          <button type="button" class="vol-preset" data-v="200">200%</button>
+          <button type="button" class="vol-preset" data-v="400">400%</button>
+          <button type="button" class="vol-preset" data-v="600">600%</button>
+        </div>
+        <button id="vol-plus" type="button" class="vol-step-btn" title="Громче на 25%">+25%</button>
+      </div>
+      <div id="vol-hint" class="vol-hint">Нормальная громкость · Alt+↑ / ↓</div>
+    </div>
+  </section>
+
+  <!-- Overflow Popover for Extra Active Plugin Toolbar Buttons -->
+  <section id="plug-more-popover" class="dl-popover tool-popover plug-more-popover hidden" aria-label="Кнопки плагинов">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Быстрые плагины</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="plug-more-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="plug-more-list" class="plug-more-list"></div>
+  </section>
+
   <!-- Live Real-Time Update Modal -->
   <section id="update-modal" class="upd-modal hidden" role="dialog" aria-label="Обновление MopsX">
     <div class="upd-head">
@@ -512,7 +711,7 @@
         <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </div>
       <div class="upd-meta">
-        <span class="upd-ver" id="upd-ver">v2.0.0</span>
+        <span class="upd-ver" id="upd-ver">v2.1.0</span>
         <h3 id="upd-title">Доступно обновление MopsX</h3>
       </div>
     </div>
@@ -593,6 +792,7 @@
   <script src="stats.js"></script>
   <script src="snow.js"></script>
   <script src="plugins-catalog.js"></script>
-  <script src="app.js"></script>
+  <script src="ui-sounds.js"></script>
+  <script src="app.js?v=20261222g"></script>
 </body>
 </html>
