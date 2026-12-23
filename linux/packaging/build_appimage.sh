@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VER="${1:-2.3.0}"
+VER="${1:-2.3.1}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/linux/build}"
 OUT_DIR="${OUT_DIR:-$ROOT/dist-linux}"

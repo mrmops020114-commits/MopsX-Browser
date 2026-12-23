@@ -508,6 +508,76 @@
     </div>
   </section>
 
+  <!-- In-app Browser Rating & GitHub Star Modal (shown after usage) -->
+  <section id="feedback-modal" class="confirm-modal feedback-modal hidden" role="dialog" aria-modal="true" aria-label="Оцените MopsX">
+    <div id="fb-step-form" class="fb-step">
+      <div class="cfm-head">
+        <div class="cfm-ic fb-ic-star" id="fb-ic">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        </div>
+        <div class="cfm-title-wrap">
+          <h3>Как вам MopsX?</h3>
+          <span class="cfm-tag">Отзыв</span>
+        </div>
+        <button id="fb-x" type="button" class="icon-btn mini cfm-x" title="Позже" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="cfm-body fb-sub">Вы уже немного попользовались браузером — оцените его, это займёт пару секунд.</p>
+      <div class="fb-stars-wrap">
+        <div class="fb-stars" id="fb-stars" role="radiogroup" aria-label="Оценка от 1 до 5 звёзд">
+          <button type="button" class="fb-star" data-val="1" aria-label="1 звезда"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="fb-star" data-val="2" aria-label="2 звезды"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="fb-star" data-val="3" aria-label="3 звезды"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="fb-star" data-val="4" aria-label="4 звезды"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button type="button" class="fb-star" data-val="5" aria-label="5 звёзд"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+        </div>
+        <div class="fb-rating-lbl" id="fb-rating-lbl">Нажмите на звёздочку</div>
+      </div>
+      <textarea id="fb-text" class="fb-textarea" rows="3" maxlength="1000" placeholder="Что нравится, чего не хватает или что стоит исправить? (необязательно)"></textarea>
+      <div class="fb-gh-card">
+        <div class="fb-gh-text">
+          <div class="fb-gh-title">Поддержите проект на GitHub</div>
+          <div class="fb-gh-desc">Звезда бесплатна и очень помогает развитию браузера</div>
+        </div>
+        <button id="fb-gh-quick" type="button" class="fb-gh-btn">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Звезда</span>
+        </button>
+      </div>
+      <div class="fb-actions">
+        <button id="fb-never" type="button" class="fb-link-btn">Не спрашивать</button>
+        <div class="fb-actions-r">
+          <button id="fb-later" type="button" class="cfm-btn cfm-btn-ghost">Позже</button>
+          <button id="fb-submit" type="button" class="cfm-btn cfm-btn-primary" disabled>Отправить</button>
+        </div>
+      </div>
+    </div>
+    <div id="fb-step-thanks" class="fb-step hidden">
+      <div class="cfm-head">
+        <div class="cfm-ic fb-ic-done">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="cfm-title-wrap">
+          <h3 id="fb-thanks-title">Спасибо за отзыв!</h3>
+          <span class="cfm-tag" id="fb-thanks-badge">5 / 5</span>
+        </div>
+        <button id="fb-done-x" type="button" class="icon-btn mini cfm-x" title="Закрыть" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="cfm-body fb-sub" id="fb-thanks-body">Ваш отзыв сохранён! Будем очень рады, если поставите звезду репозиторию на GitHub.</p>
+      <div class="fb-thanks-acts">
+        <button id="fb-thanks-star" type="button" class="cfm-btn fb-btn-star">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Поставить звезду на GitHub</span>
+        </button>
+        <button id="fb-thanks-issue" type="button" class="cfm-btn cfm-btn-ghost">Отправить текст автору (GitHub Issue)</button>
+        <button id="fb-done" type="button" class="cfm-btn cfm-btn-ghost">Готово</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Floating Calculator Plugin Popover -->
   <section id="calc-popover" class="dl-popover tool-popover hidden" aria-label="Калькулятор">
     <div class="dlp-header dlp-header-slim">
@@ -793,6 +863,6 @@
   <script src="snow.js"></script>
   <script src="plugins-catalog.js"></script>
   <script src="ui-sounds.js"></script>
-  <script src="app.js?v=20261222g"></script>
+  <script src="app.js?v=20261223a"></script>
 </body>
 </html>

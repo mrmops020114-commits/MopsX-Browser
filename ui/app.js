@@ -330,6 +330,7 @@
     let rad = 15;
     if (state.updateOpen && updateModal && !updateModal.classList.contains("hidden")) { activePop = updateModal; rad = 10; }
     else if (confirmModalEl && !confirmModalEl.classList.contains("hidden")) { activePop = confirmModalEl; rad = 16; }
+    else if (feedbackModalEl && !feedbackModalEl.classList.contains("hidden")) { activePop = feedbackModalEl; rad = 16; }
     else if (grpModal && !grpModal.classList.contains("hidden")) { activePop = grpModal; rad = 14; }
     else if (ctxMenu && !ctxMenu.classList.contains("hidden")) { activePop = ctxMenu; rad = 12; }
     else if (grpCtx && !grpCtx.classList.contains("hidden")) { activePop = grpCtx; rad = 12; }
@@ -5226,6 +5227,8 @@
   // Custom Frosted Glass Confirm Modal (replaces white Windows MessageBoxW)
   const confirmModalEl = $("confirm-modal");
   if (confirmModalEl) new ResizeObserver(() => { if (!popAnim.active) reportPopover(); }).observe(confirmModalEl);
+  const feedbackModalEl = $("feedback-modal");
+  if (feedbackModalEl) new ResizeObserver(() => { if (!popAnim.active) reportPopover(); }).observe(feedbackModalEl);
   const calcPopoverEl = $("calc-popover");
   const currPopoverEl = $("curr-popover");
   const volPopoverEl = $("vol-popover");
@@ -5965,6 +5968,154 @@
     if (state.chessOpen && chessPopoverEl && !chessPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-chess,#btn-plug-more")) toggleChessPopover(false);
     if (state.plugMoreOpen && plugMorePopoverEl && !plugMorePopoverEl.contains(e.target) && !e.target.closest("#btn-plug-more")) togglePlugMorePopover(false);
   });
+
+  // --- In-app Rating (1-5 stars), Text Review & GitHub Star Prompt ---
+  const FB_KEY = "mopsx_feedback_v1";
+  const FB_GH_REPO = "https://github.com/mrmops020114-commits/MopsX-Browser";
+  const FB_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
+  const FB_LABELS = {
+    0: "Нажмите на звёздочку",
+    1: "Совсем не зашло",
+    2: "Есть что улучшить",
+    3: "Нормально, но можно лучше",
+    4: "Нравится!",
+    5: "Огонь, отличный браузер!"
+  };
+  const readFbState = () => {
+    try {
+      const raw = localStorage.getItem(FB_KEY);
+      if (raw) return { launches: 0, activeMs: 0, submitted: false, dismissedAt: 0, neverAsk: false, rating: 0, text: "", starredClicked: false, ...JSON.parse(raw) };
+    } catch {}
+    return { launches: 0, activeMs: 0, submitted: false, dismissedAt: 0, neverAsk: false, rating: 0, text: "", starredClicked: false };
+  };
+  const writeFbState = (st) => {
+    try { localStorage.setItem(FB_KEY, JSON.stringify(st)); } catch {}
+  };
+  let fbState = readFbState();
+  fbState.launches = (Number(fbState.launches) || 0) + 1;
+  writeFbState(fbState);
+
+  let fbPicked = 0;
+  let fbHover = 0;
+  const paintFbStars = () => {
+    const active = fbHover || fbPicked;
+    document.querySelectorAll("#fb-stars .fb-star").forEach((btn) => {
+      const v = Number(btn.dataset.val || 0);
+      btn.classList.toggle("is-active", v <= active);
+    });
+    const lbl = $("fb-rating-lbl");
+    if (lbl) {
+      lbl.textContent = FB_LABELS[active] || FB_LABELS[0];
+      lbl.classList.toggle("is-picked", active > 0);
+    }
+    const subBtn = $("fb-submit");
+    if (subBtn) subBtn.disabled = fbPicked < 1;
+  };
+  const closeFeedbackModal = (mode) => {
+    if (!feedbackModalEl || feedbackModalEl.classList.contains("hidden")) return;
+    if (mode === "snooze") {
+      fbState.dismissedAt = Date.now();
+      writeFbState(fbState);
+    } else if (mode === "never") {
+      fbState.neverAsk = true;
+      writeFbState(fbState);
+    }
+    popSlide(feedbackModalEl, false, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durClose: 150 });
+  };
+  const openFeedbackModal = (force = false) => {
+    if (!feedbackModalEl) return;
+    if (!force) {
+      if (fbState.submitted || fbState.neverAsk) return;
+      if (fbState.dismissedAt && (Date.now() - fbState.dismissedAt < FB_SNOOZE_MS)) return;
+      if (document.hidden || state.updateOpen || state.openPanel) return;
+      if (confirmModalEl && !confirmModalEl.classList.contains("hidden")) return;
+      if (grpModal && !grpModal.classList.contains("hidden")) return;
+      if (state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen || state.calcOpen || state.currOpen || state.volOpen || state.aiOpen || state.chessOpen || state.plugMoreOpen || state.findOpen) return;
+    }
+    closeAllPopovers();
+    fbPicked = fbState.rating || 0;
+    fbHover = 0;
+    if ($("fb-text")) $("fb-text").value = fbState.text || "";
+    $("fb-step-form")?.classList.remove("hidden");
+    $("fb-step-thanks")?.classList.add("hidden");
+    paintFbStars();
+    feedbackModalEl.classList.remove("hidden");
+    popSlide(feedbackModalEl, true, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durOpen: 230 });
+  };
+  window.__mopsxOpenFeedback = () => openFeedbackModal(true);
+
+  const openGhRepo = () => {
+    fbState.starredClicked = true;
+    writeFbState(fbState);
+    send({ action: "tab_new", url: FB_GH_REPO });
+    showToast("Открыли GitHub — будем рады звезде ⭐");
+  };
+  const openGhIssueWithFeedback = () => {
+    const stars = fbState.rating || fbPicked || 0;
+    const starStr = stars > 0 ? "★".repeat(stars) + "☆".repeat(5 - stars) : "без оценки";
+    const comment = (fbState.text || "").trim();
+    const title = `Отзыв о MopsX: ${stars}/5`;
+    const body = `Оценка: ${starStr} (${stars}/5)\n\n${comment || "(без комментария)"}`;
+    const url = `${FB_GH_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    send({ action: "tab_new", url });
+    closeFeedbackModal("done");
+    showToast("Открыли форму отзыва на GitHub");
+  };
+
+  document.querySelectorAll("#fb-stars .fb-star").forEach((btn) => {
+    const v = Number(btn.dataset.val || 0);
+    btn.addEventListener("mouseenter", () => { fbHover = v; paintFbStars(); });
+    btn.addEventListener("mouseleave", () => { fbHover = 0; paintFbStars(); });
+    btn.addEventListener("click", () => { fbPicked = v; paintFbStars(); });
+  });
+  $("fb-gh-quick")?.addEventListener("click", openGhRepo);
+  $("fb-thanks-star")?.addEventListener("click", () => { openGhRepo(); });
+  $("fb-thanks-issue")?.addEventListener("click", openGhIssueWithFeedback);
+  $("fb-x")?.addEventListener("click", () => closeFeedbackModal("snooze"));
+  $("fb-later")?.addEventListener("click", () => closeFeedbackModal("snooze"));
+  $("fb-never")?.addEventListener("click", () => closeFeedbackModal("never"));
+  $("fb-done")?.addEventListener("click", () => closeFeedbackModal("done"));
+  $("fb-done-x")?.addEventListener("click", () => closeFeedbackModal("done"));
+  $("fb-submit")?.addEventListener("click", () => {
+    if (fbPicked < 1) return;
+    const text = ($("fb-text")?.value || "").trim().slice(0, 1000);
+    fbState.rating = fbPicked;
+    fbState.text = text;
+    fbState.submitted = true;
+    fbState.submittedAt = Date.now();
+    writeFbState(fbState);
+
+    const isHigh = fbPicked >= 4;
+    if ($("fb-thanks-badge")) $("fb-thanks-badge").textContent = `${fbPicked} / 5`;
+    if ($("fb-thanks-title")) $("fb-thanks-title").textContent = isHigh ? "Спасибо за высокую оценку!" : "Спасибо за честный отзыв!";
+    if ($("fb-thanks-body")) {
+      $("fb-thanks-body").textContent = isHigh
+        ? "Отзыв сохранён. Если есть 3 секунды — поставьте звезду на GitHub и при желании отправьте текст автору!"
+        : "Отзыв сохранён. Отправьте его автору через GitHub Issue — мы разберём каждое замечание и улучшим браузер.";
+    }
+    const issueBtn = $("fb-thanks-issue");
+    if (issueBtn) issueBtn.textContent = text ? "Отправить отзыв автору (GitHub)" : "Написать автору на GitHub";
+    $("fb-step-form")?.classList.add("hidden");
+    $("fb-step-thanks")?.classList.remove("hidden");
+    requestAnimationFrame(() => { if (!popAnim.active) reportPopover(); });
+    showToast("Спасибо за оценку MopsX!");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && feedbackModalEl && !feedbackModalEl.classList.contains("hidden")) {
+      closeFeedbackModal(fbState.submitted ? "done" : "snooze");
+    }
+  });
+
+  // Track active browsing time (5 min total OR 3rd+ launch with 1 min active)
+  const fbTimer = setInterval(() => {
+    if (fbState.submitted || fbState.neverAsk) { clearInterval(fbTimer); return; }
+    if (document.hidden) return;
+    fbState.activeMs = (Number(fbState.activeMs) || 0) + 15000;
+    writeFbState(fbState);
+    if (fbState.dismissedAt && (Date.now() - fbState.dismissedAt < FB_SNOOZE_MS)) return;
+    const ready = fbState.activeMs >= 5 * 60 * 1000 || (fbState.launches >= 3 && fbState.activeMs >= 60 * 1000);
+    if (ready) openFeedbackModal(false);
+  }, 15000);
 
   // Initial boot (apply cached theme visually without overwriting C++ saved state).
   try {

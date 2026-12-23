@@ -31,7 +31,7 @@ namespace fs = std::filesystem;
 
 namespace mopsx {
 
-static constexpr const char* kAppVersion = "2.3.0";
+static constexpr const char* kAppVersion = "2.3.1";
 static constexpr const char* kGhRepo = "mrmops020114-commits/MopsX-Browser";
 static constexpr const char* kLocalScheme = "mopsx";
 static constexpr const char* kLocalHost = "aether.local";
