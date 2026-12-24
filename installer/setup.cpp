@@ -328,7 +328,7 @@ static bool RunInstall(const std::wstring& target_dir, bool desktop_lnk, bool st
                                static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
             };
             put_sz(L"DisplayName", L"MopsX Browser");
-            put_sz(L"DisplayVersion", L"2.4.0");
+            put_sz(L"DisplayVersion", L"2.4.1");
             put_sz(L"Publisher", L"Hentai Studios");
             put_sz(L"InstallLocation", target_dir);
             put_sz(L"DisplayIcon", ico_path);
@@ -585,7 +585,7 @@ static void PaintSetup(HDC out_dc, UiState* st) {
     FillRoundRectGdi(hdc, vpill, st->S(8), RGB(28, 39, 64), RGB(62, 92, 152));
     SelectObject(hdc, st->f_ver);
     SetTextColor(hdc, RGB(144, 186, 255));
-    DrawTextW(hdc, L"v2.4.0", -1, &vpill, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(hdc, L"v2.4.1", -1, &vpill, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
 
     SelectObject(hdc, st->f_sub);
     SetTextColor(hdc, RGB(148, 160, 184));
