@@ -207,6 +207,9 @@
 
     html[data-mascot="plush"] .mascot-svg { display: none !important; }
     html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
+    .mascot-svg .m1-fill { fill: #f8fafc; }
+    html[data-theme="snow"] .mascot-svg .m1-fill { fill: #0b0b0e; }
+    html[data-theme="snow"] .mascot-plush { filter: brightness(0.06); }
 
     .ny-hat {
       opacity: 0;
@@ -1746,23 +1749,22 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-pug-wrap">
-          <svg class="mascot-svg" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <svg class="mascot-svg" viewBox="5 20 90 64" fill="none" aria-hidden="true">
             <defs>
-              <linearGradient id="setIconG" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="var(--icon-a)" />
-                <stop offset="100%" stop-color="var(--icon-c)" />
-              </linearGradient>
               <mask id="setIconMask">
-                <rect width="100" height="100" fill="#fff"/>
-                <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
-                <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                <rect width="100" height="100" fill="#000"/>
+                <g class="clyde-body">
+                  <path class="clyde-ear cear-l" d="M25.8 29.2C18.2 28.5 12.2 34 10.8 44C9.8 51.5 12 59.2 16.5 60.2C20.2 61 21.6 55.8 21.8 48.8C22 40.5 25.5 34.2 28.5 30.8C27.8 29.6 26.8 29.3 25.8 29.2Z" fill="#fff"/>
+                  <path class="clyde-ear cear-r" d="M74.2 29.2C81.8 28.5 87.8 34 89.2 44C90.2 51.5 88 59.2 83.5 60.2C79.8 61 78.4 55.8 78.2 48.8C78 40.5 74.5 34.2 71.5 30.8C72.2 29.6 73.2 29.3 74.2 29.2Z" fill="#fff"/>
+                  <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff" stroke="#000" stroke-width="4.4" stroke-linejoin="round"/>
+                  <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff"/>
+                  <rect class="clyde-eye ce-l" x="35.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                  <rect class="clyde-eye ce-r" x="56.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                  <path d="M46.4 60.27L53.6 60.27L50 63.67Z" fill="#000" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/>
+                </g>
               </mask>
             </defs>
-            <g class="clyde-body">
-              <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#setIconG)" fill-opacity="0.86"/>
-              <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#setIconG)" fill-opacity="0.86"/>
-              <path mask="url(#setIconMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#setIconG)"/>
-            </g>
+            <rect width="100" height="100" class="m1-fill" mask="url(#setIconMask)"/>
           </svg>
           <img class="mascot-plush brand-pug-img" src="mascot-pug.png" alt="MopsX" />
           <svg class="brand-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
@@ -1996,6 +1998,15 @@
                 <div class="theme-card" data-theme="monolith" style="background-image:url('wallpapers/monolith.jpg')"><span>Basalt Coast</span></div>
                 <div class="theme-card" data-theme="nebula" style="background-image:url('wallpapers/nebula.jpg')"><span>Deep Violet</span></div>
                 <div class="theme-card" data-theme="matcha" style="background-image:url('wallpapers/matcha.jpg')"><span>Moss Shadow</span></div>
+              </div>
+              <div class="row-desc" style="margin-top:10px;font-weight:600;opacity:0.86;">Новые обои (6)</div>
+              <div class="theme-grid" id="extra-wall-grid">
+                <div class="theme-card" data-wall="wallpapers/aurora-silk.jpg" data-a="#60a5fa" data-c="#c084fc" style="background-image:url('wallpapers/aurora-silk.jpg')"><span>Aurora Silk</span></div>
+                <div class="theme-card" data-wall="wallpapers/midnight-cosmos.jpg" data-a="#2dd4bf" data-c="#818cf8" style="background-image:url('wallpapers/midnight-cosmos.jpg')"><span>Midnight Cosmos</span></div>
+                <div class="theme-card" data-wall="wallpapers/obsidian-glass.jpg" data-a="#93c5fd" data-c="#e2e8f0" style="background-image:url('wallpapers/obsidian-glass.jpg')"><span>Obsidian Glass</span></div>
+                <div class="theme-card" data-wall="wallpapers/ember-dusk.jpg" data-a="#fb923c" data-c="#f472b6" style="background-image:url('wallpapers/ember-dusk.jpg')"><span>Ember Dusk</span></div>
+                <div class="theme-card" data-wall="wallpapers/crimson-silk.jpg" data-a="#f87171" data-c="#dc2626" style="background-image:url('wallpapers/crimson-silk.jpg')"><span>Crimson Silk</span></div>
+                <div class="theme-card" data-wall="wallpapers/pearl-light.jpg" data-a="#38bdf8" data-c="#818cf8" style="background-image:url('wallpapers/pearl-light.jpg')"><span>Pearl Light</span></div>
               </div>
               <div class="btn-row" style="margin-top:8px;">
                 <input type="file" id="inp-custom-bg" accept="image/*" style="display:none" />
@@ -2609,6 +2620,16 @@
             </div>
             <div class="row">
               <div class="row-info">
+                <div class="row-label">Автообновление при запуске</div>
+                <div class="row-desc">Проверять новую версию и автоматически устанавливать её перед открытием браузера</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chk-auto-update" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="row">
+              <div class="row-info">
                 <div class="row-label">URL канала обновлений (update.json)</div>
                 <div class="row-desc">Укажите прямую ссылку на JSON (GitHub Raw, Gist, свой сервер) для автоматического пуш-окна</div>
               </div>
@@ -2959,6 +2980,9 @@
       $("chk-prewarm").addEventListener("change", (e) => {
         updateSetting("prewarm", e.target.checked, "Предпрогрев обновлён");
       });
+      $("chk-auto-update")?.addEventListener("change", (e) => {
+        updateSetting("autoUpdateOnLaunch", e.target.checked, e.target.checked ? "Автообновление при запуске включено" : "Автообновление при запуске выключено");
+      });
 
       function renderZoom() {
         $("zoom-val").textContent = `${Math.round(zoomFactor * 100)}%`;
@@ -3075,6 +3099,7 @@
         }
         if (msg.appVersion && $("upd-cur-ver")) $("upd-cur-ver").textContent = "v" + msg.appVersion;
         if (typeof msg.updateUrl === "string" && $("inp-upd-url")) $("inp-upd-url").value = msg.updateUrl;
+        if (typeof msg.autoUpdateOnLaunch === "boolean" && $("chk-auto-update")) $("chk-auto-update").checked = msg.autoUpdateOnLaunch;
         if (msg.theme) setThemeVisual(msg.theme);
         if (typeof msg.winterMode === "boolean") {
           ntLayout.winterMode = msg.winterMode;
@@ -3288,9 +3313,13 @@
         if ($("dot-icon-c")) $("dot-icon-c").style.background = cC;
         if ($("lbl-icon-c")) $("lbl-icon-c").textContent = `Цвет 2 • ${cC}`;
         if ($("cp-grad-preview")) $("cp-grad-preview").style.background = `linear-gradient(135deg, ${cA}, ${cC})`;
-        let hasCustomBg = false;
-        try { hasCustomBg = !!localStorage.getItem(CUSTOM_BG_KEY); } catch {}
+        let curBgVal = "";
+        try { curBgVal = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
+        const hasCustomBg = !!curBgVal;
         $("btn-reset-bg").disabled = !hasCustomBg;
+        document.querySelectorAll("#extra-wall-grid .theme-card").forEach((c) => {
+          c.classList.toggle("active", c.dataset.wall === curBgVal);
+        });
         $("nt-coords-grid").classList.toggle("hidden", ntLayout.preset !== "custom");
         $("rng-clock-scale").value = String(ntLayout.clockScale || 100);
         $("val-clock-scale").textContent = `${ntLayout.clockScale || 100}%`;
@@ -3756,6 +3785,16 @@
         };
         reader.readAsDataURL(file);
       });
+      $("extra-wall-grid")?.addEventListener("click", (e) => {
+        const card = e.target.closest(".theme-card[data-wall]");
+        if (!card) return;
+        const p = card.dataset.wall;
+        try { localStorage.setItem(CUSTOM_BG_KEY, p); } catch {}
+        ntLayout.customAutoA = card.dataset.a || "";
+        ntLayout.customAutoC = card.dataset.c || "";
+        renderNtControls();
+        commitNtLayout("Обои: " + (card.textContent || "").trim());
+      });
       $("btn-reset-bg").addEventListener("click", () => {
         try { localStorage.removeItem(CUSTOM_BG_KEY); } catch {}
         ntLayout.customAutoA = "";
@@ -4102,6 +4141,9 @@
             document.querySelectorAll("#search-radios .radio-card").forEach((c) => {
               c.classList.toggle("active", c.dataset.engine === msg.value);
             });
+          }
+          if (msg.type === "setting_sync" && msg.key === "autoUpdateOnLaunch" && $("chk-auto-update")) {
+            $("chk-auto-update").checked = !!msg.value;
           }
           if (msg.type === "update_status") {
             if ($("upd-status-badge")) {

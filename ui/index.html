@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MopsX</title>
-  <link rel="stylesheet" href="styles.css?v=20261222g" />
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
 </head>
 <body>
   <div id="app" class="layout-horizontal">
@@ -12,23 +12,22 @@
     <header id="titlebar" class="titlebar">
       <div class="brand-slot" id="drag-brand" title="MopsX">
         <div class="pug-rig">
-          <svg class="mascot-svg brand-clyde" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg class="mascot-svg brand-clyde" viewBox="5 20 90 64" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
-              <linearGradient id="hdIconG" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" style="stop-color:var(--icon-a)"/>
-                <stop offset="100%" style="stop-color:var(--icon-c)"/>
-              </linearGradient>
               <mask id="hdIconMask">
-                <rect width="100" height="100" fill="#fff"/>
-                <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
-                <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                <rect width="100" height="100" fill="#000"/>
+                <g class="clyde-body">
+                  <path class="clyde-ear cear-l" d="M25.8 29.2C18.2 28.5 12.2 34 10.8 44C9.8 51.5 12 59.2 16.5 60.2C20.2 61 21.6 55.8 21.8 48.8C22 40.5 25.5 34.2 28.5 30.8C27.8 29.6 26.8 29.3 25.8 29.2Z" fill="#fff"/>
+                  <path class="clyde-ear cear-r" d="M74.2 29.2C81.8 28.5 87.8 34 89.2 44C90.2 51.5 88 59.2 83.5 60.2C79.8 61 78.4 55.8 78.2 48.8C78 40.5 74.5 34.2 71.5 30.8C72.2 29.6 73.2 29.3 74.2 29.2Z" fill="#fff"/>
+                  <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff" stroke="#000" stroke-width="4.4" stroke-linejoin="round"/>
+                  <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff"/>
+                  <rect class="clyde-eye ce-l" x="35.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                  <rect class="clyde-eye ce-r" x="56.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                  <path d="M46.4 60.27L53.6 60.27L50 63.67Z" fill="#000" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/>
+                </g>
               </mask>
             </defs>
-            <g class="clyde-body">
-              <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
-              <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#hdIconG)" fill-opacity="0.86"/>
-              <path mask="url(#hdIconMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#hdIconG)"/>
-            </g>
+            <rect width="100" height="100" class="m1-fill" mask="url(#hdIconMask)"/>
           </svg>
           <img class="mascot-plush brand-pug" src="mascot-pug.png" alt="MopsX" />
           <svg class="brand-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
@@ -160,6 +159,10 @@
         <button id="btn-panel-plugins" class="icon-btn dl-icon-btn" title="Расширения">
           <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.8" height="6.8" rx="1.8"/><rect x="13.2" y="4" width="6.8" height="6.8" rx="1.8"/><rect x="4" y="13.2" width="6.8" height="6.8" rx="1.8"/><path d="M16.6 13.5v6.2M13.5 16.6h6.2"/></svg>
           <span id="plug-dot" class="plug-badge hidden">0</span>
+        </button>
+        <button id="btn-panel-inbox" class="icon-btn dl-icon-btn" title="Входящие отзывы и сообщения">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M4.2 6.8l7.1 5.4a1.2 1.2 0 0 0 1.4 0l7.1-5.4"/></svg>
+          <span id="inbox-badge" class="plug-badge inbox-badge hidden">0</span>
         </button>
         <button id="btn-incognito" class="icon-btn" title="Окно Инкогнито (Ctrl+Shift+N)">
           <svg viewBox="0 0 24 24"><path d="M3.5 12h17"/><path d="M6.2 12l1.6-5.6a1.4 1.4 0 0 1 1.35-1h5.7a1.4 1.4 0 0 1 1.35 1L17.8 12"/><circle cx="8.6" cy="16.8" r="2.4"/><circle cx="15.4" cy="16.8" r="2.4"/><path d="M11 16.8h2"/></svg>
@@ -509,7 +512,9 @@
   </section>
 
   <!-- In-app Browser Rating & GitHub Star Modal (shown after usage) -->
-  <section id="feedback-modal" class="confirm-modal feedback-modal hidden" role="dialog" aria-modal="true" aria-label="Оцените MopsX">
+  <section id="feedback-modal" class="confirm-modal feedback-modal hidden" data-rating="0" role="dialog" aria-modal="true" aria-label="Оцените MopsX">
+    <div class="fb-accent" id="fb-accent"></div>
+    <div class="fb-glow" aria-hidden="true"></div>
     <div id="fb-step-form" class="fb-step">
       <div class="cfm-head">
         <div class="cfm-ic fb-ic-star" id="fb-ic">
@@ -517,13 +522,13 @@
         </div>
         <div class="cfm-title-wrap">
           <h3>Как вам MopsX?</h3>
-          <span class="cfm-tag">Отзыв</span>
+          <span class="cfm-tag fb-tag-pill">Отзыв</span>
         </div>
         <button id="fb-x" type="button" class="icon-btn mini cfm-x" title="Позже" aria-label="Закрыть">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <p class="cfm-body fb-sub">Вы уже немного попользовались браузером — оцените его, это займёт пару секунд.</p>
+      <p class="cfm-body fb-sub">Расскажите пару слов — ваше сообщение сразу попадёт в раздел «Входящие» и поможет сделать браузер лучше.</p>
       <div class="fb-stars-wrap">
         <div class="fb-stars" id="fb-stars" role="radiogroup" aria-label="Оценка от 1 до 5 звёзд">
           <button type="button" class="fb-star" data-val="1" aria-label="1 звезда"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
@@ -534,11 +539,28 @@
         </div>
         <div class="fb-rating-lbl" id="fb-rating-lbl">Нажмите на звёздочку</div>
       </div>
-      <textarea id="fb-text" class="fb-textarea" rows="3" maxlength="1000" placeholder="Что нравится, чего не хватает или что стоит исправить? (необязательно)"></textarea>
+      <div class="fb-chips" id="fb-chips" aria-label="Быстрые темы">
+        <button type="button" class="fb-chip" data-tag="Быстрый">⚡ Быстрый</button>
+        <button type="button" class="fb-chip" data-tag="Дизайн">🎨 Дизайн</button>
+        <button type="button" class="fb-chip" data-tag="Блок рекламы">🛡️ Щит</button>
+        <button type="button" class="fb-chip" data-tag="Звук 600%">🔊 Звук</button>
+        <button type="button" class="fb-chip" data-tag="Шахматы">♟️ Шахматы</button>
+        <button type="button" class="fb-chip" data-tag="Баг">🐞 Баг</button>
+        <button type="button" class="fb-chip" data-tag="Идея">💡 Идея</button>
+      </div>
+      <div class="fb-ta-wrap">
+        <textarea id="fb-text" class="fb-textarea" rows="3" maxlength="1000" placeholder="Что нравится, чего не хватает или что стоит исправить?"></textarea>
+        <span class="fb-count" id="fb-count">0 / 1000</span>
+      </div>
       <div class="fb-gh-card">
-        <div class="fb-gh-text">
-          <div class="fb-gh-title">Поддержите проект на GitHub</div>
-          <div class="fb-gh-desc">Звезда бесплатна и очень помогает развитию браузера</div>
+        <div class="fb-gh-left">
+          <div class="fb-gh-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.81 0 .27.18.6.69.49A10.22 10.22 0 0 0 22 12.23C22 6.58 17.52 2 12 2z"/></svg>
+          </div>
+          <div class="fb-gh-text">
+            <div class="fb-gh-title">Поддержите проект звездой <span class="fb-gh-count hidden" id="fb-gh-count">★ 0</span></div>
+            <div class="fb-gh-desc">Звезда на GitHub бесплатна и ускоряет выходы обнов</div>
+          </div>
         </div>
         <button id="fb-gh-quick" type="button" class="fb-gh-btn">
           <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -566,13 +588,19 @@
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <p class="cfm-body fb-sub" id="fb-thanks-body">Ваш отзыв сохранён! Будем очень рады, если поставите звезду репозиторию на GitHub.</p>
+      <div class="fb-summary" id="fb-summary">
+        <div class="fb-summary-stars" id="fb-summary-stars">★★★★★</div>
+        <div class="fb-summary-tags" id="fb-summary-tags"></div>
+        <div class="fb-summary-text" id="fb-summary-text"></div>
+        <div class="fb-summary-saved">✓ Сохранено в «Входящие»</div>
+      </div>
+      <p class="cfm-body fb-sub" id="fb-thanks-body">Поставьте звезду на GitHub — и при желании отправьте отзыв автору, чтобы он появился прямо в его входящих.</p>
       <div class="fb-thanks-acts">
         <button id="fb-thanks-star" type="button" class="cfm-btn fb-btn-star">
           <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span>Поставить звезду на GitHub</span>
         </button>
-        <button id="fb-thanks-issue" type="button" class="cfm-btn cfm-btn-ghost">Отправить текст автору (GitHub Issue)</button>
+        <button id="fb-thanks-issue" type="button" class="cfm-btn cfm-btn-ghost">Отправить автору (GitHub Issue)</button>
         <button id="fb-done" type="button" class="cfm-btn cfm-btn-ghost">Готово</button>
       </div>
     </div>
@@ -712,12 +740,73 @@
       </div>
     </div>
     <div class="chess-pop-body">
-      <div class="chess-pop-desc">На chess.com и lichess.org кнопка сразу показывает или скрывает панель анализа.</div>
-      <div class="chess-pop-links">
-        <button id="chess-open-com" type="button" class="panel-btn primary">Открыть Chess.com</button>
-        <button id="chess-open-li" type="button" class="panel-btn">Открыть Lichess.org</button>
+      <label class="chess-toggle-row">
+        <div class="chess-toggle-info">
+          <span class="chess-toggle-title">Ассистент Chess</span>
+          <span id="chess-status-lbl" class="chess-status-lbl on">Включён</span>
+        </div>
+        <span class="switch">
+          <input type="checkbox" id="chess-enabled-chk" checked />
+          <span class="slider"></span>
+        </span>
+      </label>
+      <button id="chess-toggle-hud" type="button" class="panel-btn primary chess-hud-btn">Показать / скрыть панель на доске</button>
+      <div id="chess-pop-desc" class="chess-pop-desc">На chess.com и lichess.org управляет панелью анализа и стрелками прямо поверх доски.</div>
+      <div class="chess-quick-grid">
+        <button id="chess-open-com" type="button" class="panel-btn">Chess.com</button>
+        <button id="chess-open-li" type="button" class="panel-btn">Lichess.org</button>
+        <button id="chess-open-puz" type="button" class="panel-btn">Задачи</button>
+        <button id="chess-open-ana" type="button" class="panel-btn">Анализ</button>
       </div>
     </div>
+  </section>
+
+  <!-- Floating Feedback & GitHub Messages Inbox Popover -->
+  <section id="inbox-popover" class="dl-popover tool-popover inbox-popover hidden" aria-label="Входящие отзывы и сообщения">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Входящие</span>
+        <span class="ibx-pill hidden" id="ibx-unread-pill">0 новых</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="ibx-refresh" type="button" class="icon-btn mini" title="Проверить новые сообщения">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button id="ibx-mark-all" type="button" class="icon-btn mini" title="Отметить все прочитанными">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+        <button id="ibx-cfg-btn" type="button" class="icon-btn mini" title="Настройки канала и уведомлений">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="ibx-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ibx-toolbar">
+      <button id="ibx-write-btn" type="button" class="ibx-write-btn">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span>Оценить MopsX</span>
+      </button>
+      <div class="ibx-filters">
+        <button type="button" class="ibx-flt active" data-flt="all">Все</button>
+        <button type="button" class="ibx-flt" data-flt="unread">Новые</button>
+      </div>
+    </div>
+    <div id="ibx-cfg-panel" class="ibx-cfg hidden">
+      <label class="ibx-cfg-chk">
+        <input type="checkbox" id="ibx-sound" checked />
+        <span>Звук и уведомление о новых отзывах</span>
+      </label>
+      <div class="ibx-cfg-lbl">Доп. канал приёма (необязательно: `ntfy.sh` или Worker URL)</div>
+      <div class="ibx-cfg-row">
+        <input type="text" id="ibx-relay-in" class="bh-input" placeholder="https://ntfy.sh/ваш-канал или https://..." />
+        <button type="button" id="ibx-relay-save" class="panel-btn primary">OK</button>
+      </div>
+      <div class="ibx-cfg-hint">По умолчанию приходят все отзывы с GitHub Issues (`mrmops020114-commits/MopsX-Browser`) и ваши локальные тесты.</div>
+    </div>
+    <div id="ibx-list" class="ibx-list"></div>
+    <div id="ibx-status" class="ibx-status">GitHub Issues · автопроверка каждые 4 мин</div>
   </section>
 
   <!-- Floating Volume Booster Plugin Popover (0% - 600%) -->
@@ -759,19 +848,94 @@
     </div>
   </section>
 
-  <!-- Overflow Popover for Extra Active Plugin Toolbar Buttons -->
+  <!-- Floating Video Speed Plugin Popover (0.25x - 4.0x) -->
+  <section id="spd-popover" class="dl-popover tool-popover vol-popover spd-popover hidden" aria-label="Скорость видео">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Скорость видео</span>
+        <span class="vol-pct-pill" id="spd-val-pill">1x</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="spd-reset" type="button" class="icon-btn mini" title="Сбросить на 1x">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button id="spd-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="vol-body">
+      <div class="vol-slider-row">
+        <input id="spd-slider" class="vol-slider" type="range" min="0.25" max="4" step="0.05" value="1" aria-label="Скорость воспроизведения" />
+      </div>
+      <div class="vol-step-row">
+        <button id="spd-minus" type="button" class="vol-step-btn" title="Медленнее на 0.25x">−0.25</button>
+        <div class="vol-presets" id="spd-presets">
+          <button type="button" class="vol-preset" data-s="0.5">0.5×</button>
+          <button type="button" class="vol-preset active" data-s="1">1×</button>
+          <button type="button" class="vol-preset" data-s="1.25">1.25×</button>
+          <button type="button" class="vol-preset" data-s="1.5">1.5×</button>
+          <button type="button" class="vol-preset" data-s="2">2×</button>
+          <button type="button" class="vol-preset" data-s="3">3×</button>
+        </div>
+        <button id="spd-plus" type="button" class="vol-step-btn" title="Быстрее на 0.25x">+0.25</button>
+      </div>
+      <div id="spd-hint" class="vol-hint">Обычная скорость · клавиши [ / ] и \</div>
+    </div>
+  </section>
+
+  <!-- Overflow & Pin/Reorder Popover for Active Plugin Toolbar Buttons -->
   <section id="plug-more-popover" class="dl-popover tool-popover plug-more-popover hidden" aria-label="Кнопки плагинов">
     <div class="dlp-header dlp-header-slim">
       <div class="dlp-title-inline">
-        <span class="dlp-title">Быстрые плагины</span>
+        <span class="dlp-title">Панель плагинов</span>
       </div>
       <div class="dlp-head-actions">
+        <button id="plug-more-reset" type="button" class="icon-btn mini" title="Сбросить порядок кнопок">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
         <button id="plug-more-close" type="button" class="icon-btn mini" title="Закрыть">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
     </div>
     <div id="plug-more-list" class="plug-more-list"></div>
+    <div class="plug-more-hint">Перетаскивайте иконки прямо на панели · ПКМ открывает меню</div>
+  </section>
+
+  <!-- Password Generator Popover -->
+  <section id="passgen-popover" class="dl-popover tool-popover pg-popover hidden" aria-label="Генератор паролей">
+    <div class="dlp-header dlp-header-slim">
+      <div class="dlp-title-inline">
+        <span class="dlp-title">Генератор паролей</span>
+      </div>
+      <div class="dlp-head-actions">
+        <button id="pg-close" type="button" class="icon-btn mini" title="Закрыть">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="pg-body">
+      <div class="pg-out-row">
+        <input id="pg-out" class="pg-out" type="text" readonly />
+        <button id="pg-gen" type="button" class="icon-btn mini" title="Новый пароль">
+          <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5"/><path d="M20 4v4.5h-4.5"/></svg>
+        </button>
+      </div>
+      <div class="pg-strength">
+        <span id="pg-str-lbl">Сильный</span>
+        <div class="pg-str-track"><div id="pg-str-fill" class="pg-str-fill"></div></div>
+        <span id="pg-len-val">18</span>
+      </div>
+      <input id="pg-len" class="range-input" type="range" min="8" max="40" value="18" />
+      <div class="pg-opts">
+        <label class="pg-chk"><input id="pg-up" type="checkbox" checked /> A–Z</label>
+        <label class="pg-chk"><input id="pg-lo" type="checkbox" checked /> a–z</label>
+        <label class="pg-chk"><input id="pg-num" type="checkbox" checked /> 0–9</label>
+        <label class="pg-chk"><input id="pg-sym" type="checkbox" checked /> !@#$%&amp;</label>
+      </div>
+      <button id="pg-copy" type="button" class="panel-btn primary">Копировать пароль</button>
+    </div>
   </section>
 
   <!-- Live Real-Time Update Modal -->
@@ -861,8 +1025,8 @@
   <script src="i18n.js"></script>
   <script src="stats.js"></script>
   <script src="snow.js"></script>
-  <script src="plugins-catalog.js"></script>
+  <script src="plugins-catalog.js?v=20261223h"></script>
   <script src="ui-sounds.js"></script>
-  <script src="app.js?v=20261223a"></script>
+  <script src="app.js?v=20261223m"></script>
 </body>
 </html>

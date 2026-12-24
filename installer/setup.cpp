@@ -293,13 +293,32 @@ static bool RunInstall(const std::wstring& target_dir, bool desktop_lnk, bool st
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) {
             CreateShortcut(std::wstring(desk) + L"\\MopsX.lnk", exe_path, target_dir, ico_path);
         }
+    } else if (!register_uninstall) {
+        wchar_t desk[MAX_PATH]{};
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, desk))) {
+            std::wstring lnk = std::wstring(desk) + L"\\MopsX.lnk";
+            if (GetFileAttributesW(lnk.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                CreateShortcut(lnk, exe_path, target_dir, ico_path);
+            }
+        }
     }
     if (start_menu_lnk) {
         wchar_t sm[MAX_PATH]{};
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, 0, sm))) {
             CreateShortcut(std::wstring(sm) + L"\\MopsX.lnk", exe_path, target_dir, ico_path);
         }
+    } else if (!register_uninstall) {
+        wchar_t sm[MAX_PATH]{};
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, 0, sm))) {
+            std::wstring lnk = std::wstring(sm) + L"\\MopsX.lnk";
+            if (GetFileAttributesW(lnk.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                CreateShortcut(lnk, exe_path, target_dir, ico_path);
+            }
+        }
     }
+    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, ico_path.c_str(), nullptr);
+    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, exe_path.c_str(), nullptr);
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     if (register_uninstall) {
         HKEY hk = nullptr;
         if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MopsX",
@@ -309,7 +328,7 @@ static bool RunInstall(const std::wstring& target_dir, bool desktop_lnk, bool st
                                static_cast<DWORD>((val.size() + 1) * sizeof(wchar_t)));
             };
             put_sz(L"DisplayName", L"MopsX Browser");
-            put_sz(L"DisplayVersion", L"2.3.1");
+            put_sz(L"DisplayVersion", L"2.4.0");
             put_sz(L"Publisher", L"Hentai Studios");
             put_sz(L"InstallLocation", target_dir);
             put_sz(L"DisplayIcon", ico_path);
@@ -566,7 +585,7 @@ static void PaintSetup(HDC out_dc, UiState* st) {
     FillRoundRectGdi(hdc, vpill, st->S(8), RGB(28, 39, 64), RGB(62, 92, 152));
     SelectObject(hdc, st->f_ver);
     SetTextColor(hdc, RGB(144, 186, 255));
-    DrawTextW(hdc, L"v2.3.1", -1, &vpill, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    DrawTextW(hdc, L"v2.4.0", -1, &vpill, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
 
     SelectObject(hdc, st->f_sub);
     SetTextColor(hdc, RGB(148, 160, 184));

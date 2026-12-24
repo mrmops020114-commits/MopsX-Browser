@@ -15,6 +15,7 @@
     httpsOnly: false,
     clearOnExit: false,
     alwaysOnTop: false,
+    autoUpdateOnLaunch: false,
     isIncognito: false,
     openPanel: null,
     quickView: "main",
@@ -23,6 +24,7 @@
     histFilter: "all",
     dlOpen: false,
     volOpen: false,
+    spdOpen: false,
     dlFilter: "all",
     dlSearch: "",
     transOpen: false,
@@ -344,8 +346,11 @@
     else if (state.calcOpen && calcPopoverEl && !calcPopoverEl.classList.contains("hidden")) activePop = calcPopoverEl;
     else if (state.currOpen && currPopoverEl && !currPopoverEl.classList.contains("hidden")) activePop = currPopoverEl;
     else if (state.volOpen && volPopoverEl && !volPopoverEl.classList.contains("hidden")) activePop = volPopoverEl;
+    else if (state.spdOpen && spdPopoverEl && !spdPopoverEl.classList.contains("hidden")) activePop = spdPopoverEl;
     else if (state.aiOpen && aiPopoverEl && !aiPopoverEl.classList.contains("hidden")) activePop = aiPopoverEl;
-    else if (state.chessOpen && chessPopoverEl && !chessPopoverEl.classList.contains("hidden")) activePop = chessPopoverEl;
+    else if (chessPopoverEl && state.chessOpen && !chessPopoverEl.classList.contains("hidden")) activePop = chessPopoverEl;
+    else if (inboxPopoverEl && state.inboxOpen && !inboxPopoverEl.classList.contains("hidden")) activePop = inboxPopoverEl;
+    else if (state.passgenOpen && $("passgen-popover") && !$("passgen-popover").classList.contains("hidden")) activePop = $("passgen-popover");
     else if (state.plugMoreOpen && plugMorePopoverEl && !plugMorePopoverEl.classList.contains("hidden")) activePop = plugMorePopoverEl;
     else if (state.findOpen && findBar && !findBar.classList.contains("hidden")) { activePop = findBar; rad = 8; }
     else if (suggestEl && !suggestEl.classList.contains("hidden")) { activePop = suggestEl; rad = 14; }
@@ -398,6 +403,8 @@
     dockStyle: "glass",
     clockColor: "auto",
     clockFont: "display",
+    widgetGlassOpacity: 56,
+    dynAccent: true,
     bgBlur: 0,
     bgDim: 0,
     bgLight: 100,
@@ -1156,8 +1163,15 @@
     } catch {}
     return "";
   }
+  const DYN_ACCENT_KEY = "mopsx_dyn_accent_v1";
   function applySiteAccent(url) {
-    const col = resolveSiteAccent(url);
+    let col = resolveSiteAccent(url);
+    if (!col) {
+      try {
+        const dyn = localStorage.getItem(DYN_ACCENT_KEY) || "";
+        if (/^#[0-9a-f]{6}$/i.test(dyn)) col = dyn;
+      } catch {}
+    }
     const root = document.documentElement;
     if (col) {
       root.style.setProperty("--site-accent", col);
@@ -1281,8 +1295,11 @@
     if (except !== "calc") hidePop("calcOpen", calcPopoverEl, 15, 140);
     if (except !== "curr") hidePop("currOpen", currPopoverEl, 15, 140);
     if (except !== "vol") hidePop("volOpen", volPopoverEl, 15, 140);
+    if (except !== "spd") hidePop("spdOpen", spdPopoverEl, 15, 140);
     if (except !== "ai") hidePop("aiOpen", aiPopoverEl, 15, 145);
     if (except !== "chess") hidePop("chessOpen", chessPopoverEl, 15, 145);
+    if (except !== "inbox") hidePop("inboxOpen", inboxPopoverEl, 15, 145);
+    if (except !== "passgen") hidePop("passgenOpen", $("passgen-popover"), 15, 140);
     if (except !== "plugMore") hidePop("plugMoreOpen", plugMorePopoverEl, 15, 140);
     if (except !== "find" && state.findOpen) {
       state.findOpen = false;
@@ -1391,6 +1408,7 @@
     if (id.includes("ai-assist") || id.includes("ai-")) return ["#8b5cf6", "#38bdf8"];
     if (id.includes("calculator") || id.includes("calc")) return ["#3b82f6", "#22d3ee"];
     if (id.includes("currency") || id.includes("fx")) return ["#10b981", "#34d399"];
+    if (id.includes("pass-gen") || id.includes("passgen")) return ["#8b5cf6", "#ec4899"];
     if (id.includes("chess")) return ["#059669", "#22d3ee"];
     return ["#6366f1", "#22d3ee"];
   }
@@ -2479,7 +2497,6 @@
         let customBg = "";
         try { customBg = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
         const curTh = themes.find((x) => x.id === state.theme) || themes[0];
-
         // 1. Hero Theme Banner Card (like screenshot 3)
         const hero = document.createElement("button");
         hero.type = "button";
@@ -2682,8 +2699,9 @@
         themeCard.className = "setting-card";
         themeCard.innerHTML = `<div class="setting-label">Темы и свои обои</div><div class="theme-grid"></div>`;
         const grid = themeCard.querySelector(".theme-grid");
-        let hasCustomBg = false;
-        try { hasCustomBg = !!localStorage.getItem(CUSTOM_BG_KEY); } catch {}
+        let curCustomBg = "";
+        try { curCustomBg = localStorage.getItem(CUSTOM_BG_KEY) || ""; } catch {}
+        const hasCustomBg = !!curCustomBg;
         for (const th of themes) {
           const b = document.createElement("button");
           b.type = "button";
@@ -2703,6 +2721,40 @@
           });
           grid.appendChild(b);
         }
+
+        const extraLbl = document.createElement("div");
+        extraLbl.className = "setting-label";
+        extraLbl.style.marginTop = "12px";
+        extraLbl.textContent = "Новые обои (6)";
+        themeCard.appendChild(extraLbl);
+        const extraGrid = document.createElement("div");
+        extraGrid.className = "theme-grid";
+        [
+          { name: "Aurora Silk", path: "wallpapers/aurora-silk.jpg", a: "#60a5fa", c: "#c084fc" },
+          { name: "Midnight Cosmos", path: "wallpapers/midnight-cosmos.jpg", a: "#2dd4bf", c: "#818cf8" },
+          { name: "Obsidian Glass", path: "wallpapers/obsidian-glass.jpg", a: "#93c5fd", c: "#e2e8f0" },
+          { name: "Ember Dusk", path: "wallpapers/ember-dusk.jpg", a: "#fb923c", c: "#f472b6" },
+          { name: "Crimson Silk", path: "wallpapers/crimson-silk.jpg", a: "#f87171", c: "#dc2626" },
+          { name: "Pearl Light", path: "wallpapers/pearl-light.jpg", a: "#38bdf8", c: "#818cf8" }
+        ].forEach((wp) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "theme-card" + (curCustomBg === wp.path ? " active" : "");
+          b.style.backgroundImage = `url('${wp.path}')`;
+          b.innerHTML = `<span class="theme-card-label">${wp.name}</span>`;
+          b.addEventListener("click", () => {
+            try { localStorage.setItem(CUSTOM_BG_KEY, wp.path); } catch {}
+            nt = loadQuickNt();
+            nt.customAutoA = wp.a;
+            nt.customAutoC = wp.c;
+            saveQuickNt(`Обои: ${wp.name}`);
+            applyCustomVisuals();
+            send({ action: "nt_layout_sync" });
+            renderPanel();
+          });
+          extraGrid.appendChild(b);
+        });
+        themeCard.appendChild(extraGrid);
 
         const bgAct = document.createElement("div");
         bgAct.className = "action-grid";
@@ -2936,6 +2988,14 @@
         themeCard.appendChild(makeRangeRow("Размытие обоев", nt.bgBlur ?? 0, 0, 16, " px", (v) => {
           nt = loadQuickNt(); nt.bgBlur = v; saveQuickNt();
         }));
+        themeCard.appendChild(makeRangeRow("Прозрачность виджетов", nt.widgetGlassOpacity ?? 56, 18, 90, "%", (v) => {
+          nt = loadQuickNt(); nt.widgetGlassOpacity = v; saveQuickNt();
+        }));
+        themeCard.appendChild(makeToggleRow("Авто-цвет интерфейса", "Подстраивать цвет часов, поиска и панели под обои и обложку Spotify", nt.dynAccent !== false, () => {
+          nt = loadQuickNt(); nt.dynAccent = nt.dynAccent === false;
+          saveQuickNt(nt.dynAccent ? "Авто-цвет включён" : "Авто-цвет выключен");
+          renderPanel();
+        }));
         themeCard.appendChild(makeToggleRow("Живые обои", "Анимация автоматически подбирается к обоям", nt.liveWall !== false && nt.liveStyle !== "off", () => {
           nt = loadQuickNt();
           const currentlyOn = (nt.liveWall !== false && nt.liveStyle !== "off");
@@ -3107,7 +3167,7 @@
 
         const fontRow = document.createElement("div");
         fontRow.className = "seg-row";
-        [["display", "Стандарт"], ["mono", "Моно"], ["serif", "Классик"], ["rounded", "Мягкий"]].forEach(([fid, lbl]) => {
+        [["display", "Стандарт"], ["thin", "Тонкий"], ["mono", "Моно"], ["serif", "Классик"], ["rounded", "Мягкий"]].forEach(([fid, lbl]) => {
           const fb = document.createElement("button");
           fb.type = "button";
           fb.className = "seg-btn" + ((nt.clockFont || "display") === fid ? " active" : "");
@@ -3502,6 +3562,16 @@
         actGrid.appendChild(chkBtn);
         actGrid.appendChild(dlBtn);
         updCard.appendChild(actGrid);
+        updCard.appendChild(makeToggleRow(
+          "Автообновление при запуске",
+          "Проверять и ставить обновление перед открытием окна",
+          !!state.autoUpdateOnLaunch,
+          () => {
+            state.autoUpdateOnLaunch = !state.autoUpdateOnLaunch;
+            send({ action: "set_auto_update", enabled: !!state.autoUpdateOnLaunch });
+            renderPanel();
+          }
+        ));
         panelBody.appendChild(updCard);
       } else {
         panelTitle.textContent = "Функции";
@@ -4098,7 +4168,7 @@
   function dismissAllTransientUi() {
     const anyCtx = [ctxMenu, grpCtx, pageCtx, grpModal].some((m) => m && !m.classList.contains("hidden"));
     const anyPop = state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen
-      || state.calcOpen || state.currOpen || state.volOpen || state.aiOpen || state.chessOpen
+      || state.calcOpen || state.currOpen || state.passgenOpen || state.volOpen || state.spdOpen || state.aiOpen || state.chessOpen || state.inboxOpen
       || state.plugMoreOpen || state.findOpen || !!state.openPanel;
     if (anyPop) {
       closeAllPopovers();
@@ -4141,6 +4211,9 @@
     }
     if (suggestEl && !suggestEl.classList.contains("hidden") && !suggestEl.contains(e.target) && !e.target.closest("#omnibox-wrap")) {
       hideSuggestAnimated(false);
+    }
+    if (state.passgenOpen && !$("passgen-popover")?.contains(e.target) && !e.target.closest("#btn-plug-passgen,#btn-plug-more")) {
+      togglePassgenPopover(false);
     }
   });
   $("btn-incognito").addEventListener("click", () => {
@@ -4626,6 +4699,7 @@
             if (typeof msg.hostConfig.httpsOnly === "boolean") state.httpsOnly = msg.hostConfig.httpsOnly;
             if (typeof msg.hostConfig.clearOnExit === "boolean") state.clearOnExit = msg.hostConfig.clearOnExit;
             if (typeof msg.hostConfig.alwaysOnTop === "boolean") state.alwaysOnTop = msg.hostConfig.alwaysOnTop;
+            if (typeof msg.hostConfig.autoUpdateOnLaunch === "boolean") state.autoUpdateOnLaunch = msg.hostConfig.autoUpdateOnLaunch;
             if (msg.hostConfig.appVersion) state.appVersion = msg.hostConfig.appVersion;
             if (msg.hostConfig.uiLang && window.mopsI18n) {
               window.mopsI18n.setLang(msg.hostConfig.uiLang);
@@ -4668,6 +4742,10 @@
           if (msg.key === "httpsOnly" && typeof msg.value === "boolean") state.httpsOnly = msg.value;
           if (msg.key === "clearOnExit" && typeof msg.value === "boolean") state.clearOnExit = msg.value;
           if (msg.key === "alwaysOnTop" && typeof msg.value === "boolean") state.alwaysOnTop = msg.value;
+          if (msg.key === "autoUpdateOnLaunch" && typeof msg.value === "boolean") {
+            state.autoUpdateOnLaunch = msg.value;
+            if (state.openPanel === "settings" && state.quickView === "updates") renderPanel();
+          }
           saveState();
           break;
         case "clear_history_cmd":
@@ -4726,18 +4804,38 @@
           scheduleUIUpdate();
           break;
 
-        case "tab_activated":
+        case "tab_activated": {
           closeAllCtxMenus();
+          const prevTabId = state.activeId;
           state.activeId = msg.id;
+          if (prevTabId !== msg.id && !document.documentElement.classList.contains("quiet-ui")) {
+            const pIdx = state.tabs.findIndex((x) => x.id === prevTabId);
+            const nIdx = state.tabs.findIndex((x) => x.id === msg.id);
+            const cls = (nIdx >= pIdx) ? "is-tab-sw-r" : "is-tab-sw-l";
+            if (omnibox && document.activeElement !== omnibox) {
+              omnibox.classList.remove("is-tab-sw-r", "is-tab-sw-l");
+              void omnibox.offsetWidth;
+              omnibox.classList.add(cls);
+            }
+            const pill = (state.verticalTabs ? tabsV : tabsH)?.querySelector(".tab-sliding-pill");
+            if (pill) {
+              pill.classList.remove("is-sw-pulse");
+              void pill.offsetWidth;
+              pill.classList.add("is-sw-pulse");
+            }
+          }
           syncVolUi();
+          syncSpdUi();
           scheduleUIUpdate();
           break;
+        }
 
         case "tab_closed":
           closeAllCtxMenus();
           state.tabs = state.tabs.filter((t) => t.id !== msg.id);
           tabGroupById.delete(msg.id);
           tabVolumes.delete(msg.id);
+          tabSpeeds.delete(msg.id);
           scheduleUIUpdate();
           break;
 
@@ -4763,6 +4861,10 @@
               const savedPct = tabVolumes.get(msg.id);
               if (typeof savedPct === "number" && savedPct !== 100 && state.plugins.some((p) => p && p.enabled && p.id === "cat-audio-boost")) {
                 send({ action: "plugin_volume", tabId: msg.id, percent: savedPct });
+              }
+              const savedSpd = tabSpeeds.get(msg.id);
+              if (typeof savedSpd === "number" && Math.abs(savedSpd - 1) > 0.001 && state.plugins.some((p) => p && p.enabled && p.id === "cat-vid-speed")) {
+                send({ action: "plugin_speed", tabId: msg.id, rate: savedSpd });
               }
             }
           }
@@ -5191,9 +5293,9 @@
       applyUiShape(e.newValue || "soft");
       requestAnimationFrame(() => syncTabSlidingPill(state.verticalTabs ? tabsV : tabsH));
       if (state.openPanel === "settings") renderPanel();
-    } else if (e.key === SITE_COLOR_KEY) {
+    } else if (e.key === SITE_COLOR_KEY || e.key === DYN_ACCENT_KEY) {
       applySiteAccent(getActiveTab()?.url || "");
-      if (state.openPanel === "settings") renderPanel();
+      if (e.key === SITE_COLOR_KEY && state.openPanel === "settings") renderPanel();
     } else if (e.key === FONT_KEY) {
       applyUiFont(e.newValue || "default");
       if (state.openPanel === "settings") renderPanel();
@@ -5232,8 +5334,10 @@
   const calcPopoverEl = $("calc-popover");
   const currPopoverEl = $("curr-popover");
   const volPopoverEl = $("vol-popover");
+  const spdPopoverEl = $("spd-popover");
   const aiPopoverEl = $("ai-popover");
   const chessPopoverEl = $("chess-popover");
+  const inboxPopoverEl = $("inbox-popover");
   const plugMorePopoverEl = $("plug-more-popover");
   const plugToolbarSlot = $("plug-toolbar-slot");
   let activeConfirmId = -1;
@@ -5490,6 +5594,84 @@
     }
     syncToolBtnActive();
   }
+  const tabSpeeds = new Map();
+  function fmtSpd(r) {
+    const n = Math.round(Number(r || 1) * 100) / 100;
+    return `${n.toFixed(2).replace(/\.?0+$/, "")}x`;
+  }
+  function getActiveSpeed() {
+    const t = getActiveTab();
+    return (t && tabSpeeds.has(t.id)) ? tabSpeeds.get(t.id) : 1;
+  }
+  function syncSpdBadge(btn) {
+    if (!btn) btn = $("btn-plug-spd");
+    if (!btn) return;
+    const rate = getActiveSpeed();
+    let dot = btn.querySelector(".ptb-spd-dot");
+    if (Math.abs(rate - 1) < 0.001) {
+      if (dot) dot.remove();
+      return;
+    }
+    if (!dot) {
+      dot = document.createElement("span");
+      dot.className = "ptb-spd-dot";
+      btn.appendChild(dot);
+    }
+    dot.textContent = rate.toFixed(2).replace(/\.?0+$/, "");
+  }
+  function syncSpdUi() {
+    const rate = getActiveSpeed();
+    const slider = $("spd-slider");
+    const pill = $("spd-val-pill");
+    const hint = $("spd-hint");
+    if (slider) {
+      slider.value = String(rate);
+      const pct = ((rate - 0.25) / (4 - 0.25)) * 100;
+      slider.style.setProperty("--vol-fill", `${Math.max(0, Math.min(100, pct))}%`);
+    }
+    if (pill) {
+      pill.textContent = fmtSpd(rate);
+      pill.classList.toggle("is-slow", rate < 0.99);
+      pill.classList.toggle("is-fast", rate > 1.01);
+    }
+    if (hint) {
+      hint.textContent = Math.abs(rate - 1) < 0.001
+        ? "Обычная скорость · клавиши [ / ] и \\"
+        : rate < 1
+          ? `Замедление ${fmtSpd(rate)} · сброс на \\`
+          : `Ускорение ${fmtSpd(rate)} · сброс на \\`;
+    }
+    document.querySelectorAll("#spd-presets .vol-preset").forEach((b) => {
+      b.classList.toggle("active", Math.abs(Number(b.dataset.s) - rate) < 0.01);
+    });
+    syncSpdBadge();
+  }
+  function setTabSpeed(rawRate, sendNative = true) {
+    const t = getActiveTab();
+    if (!t) return;
+    const clamped = Math.max(0.25, Math.min(4, Math.round(Number(rawRate || 1) * 20) / 20));
+    tabSpeeds.set(t.id, clamped);
+    syncSpdUi();
+    if (sendNative) {
+      send({ action: "plugin_speed", tabId: t.id, rate: clamped });
+    }
+  }
+  function toggleSpdPopover(forceState, anchorBtn) {
+    const next = typeof forceState === "boolean" ? forceState : !state.spdOpen;
+    state.spdOpen = next;
+    if (spdPopoverEl) {
+      if (next) {
+        closeAllPopovers("spd");
+        syncSpdUi();
+        spdPopoverEl.classList.remove("hidden");
+        placeToolPopover(spdPopoverEl, anchorBtn || $("btn-plug-spd") || $("btn-plug-more") || $("btn-panel-plugins"));
+        popSlide(spdPopoverEl, true, { dir: "down", rad: 15, durOpen: 205 });
+      } else {
+        popSlide(spdPopoverEl, false, { dir: "down", rad: 15, durClose: 140 });
+      }
+    }
+    syncToolBtnActive();
+  }
   function toggleAiPopover(forceState, anchorBtn) {
     const next = typeof forceState === "boolean" ? forceState : !state.aiOpen;
     state.aiOpen = next;
@@ -5506,12 +5688,40 @@
     }
     syncToolBtnActive();
   }
+  function syncChessPopoverUi() {
+    const chk = $("chess-enabled-chk");
+    const lbl = $("chess-status-lbl");
+    const hudBtn = $("chess-toggle-hud");
+    const desc = $("chess-pop-desc");
+    const pl = state.plugins.find((p) => p && p.id === "cat-chess-assist");
+    const isOn = !!(pl && pl.enabled);
+    if (chk) chk.checked = isOn;
+    if (lbl) {
+      lbl.textContent = isOn ? "Включён" : "Выключен";
+      lbl.classList.toggle("on", isOn);
+      lbl.classList.toggle("off", !isOn);
+    }
+    const h = getActiveHost();
+    const onChess = h === "chess.com" || h.endsWith(".chess.com") || h === "lichess.org" || h.endsWith(".lichess.org");
+    if (hudBtn) {
+      hudBtn.disabled = !isOn || !onChess;
+      hudBtn.textContent = onChess ? "Показать / скрыть панель на доске" : "Откройте Chess.com или Lichess";
+    }
+    if (desc) {
+      desc.textContent = !isOn
+        ? "Плагин выключен — включите переключатель выше, чтобы он заработал на chess.com и lichess.org."
+        : onChess
+          ? "Доска обнаружена — можно мгновенно скрыть или показать панель анализа."
+          : "На chess.com и lichess.org управляет панелью анализа и стрелками поверх доски.";
+    }
+  }
   function toggleChessPopover(forceState, anchorBtn) {
     const next = typeof forceState === "boolean" ? forceState : !state.chessOpen;
     state.chessOpen = next;
     if (chessPopoverEl) {
       if (next) {
         closeAllPopovers("chess");
+        syncChessPopoverUi();
         chessPopoverEl.classList.remove("hidden");
         placeToolPopover(chessPopoverEl, anchorBtn || $("btn-plug-chess") || $("btn-plug-more") || $("btn-panel-plugins"));
         popSlide(chessPopoverEl, true, { dir: "down", rad: 15, durOpen: 215 });
@@ -5521,14 +5731,14 @@
     }
     syncToolBtnActive();
   }
-  function togglePlugMorePopover(forceState) {
+  function togglePlugMorePopover(forceState, anchorBtn) {
     const next = typeof forceState === "boolean" ? forceState : !state.plugMoreOpen;
     state.plugMoreOpen = next;
     if (plugMorePopoverEl) {
       if (next) {
         closeAllPopovers("plugMore");
         plugMorePopoverEl.classList.remove("hidden");
-        placeToolPopover(plugMorePopoverEl, $("btn-plug-more") || $("btn-panel-plugins"));
+        placeToolPopover(plugMorePopoverEl, anchorBtn || $("btn-plug-more") || $("btn-panel-plugins"));
         popSlide(plugMorePopoverEl, true, { dir: "down", rad: 15, durOpen: 205 });
       } else {
         popSlide(plugMorePopoverEl, false, { dir: "down", rad: 15, durClose: 140 });
@@ -5539,9 +5749,12 @@
   function syncToolBtnActive() {
     $("btn-plug-calc")?.classList.toggle("active", !!state.calcOpen);
     $("btn-plug-curr")?.classList.toggle("active", !!state.currOpen);
+    $("btn-plug-passgen")?.classList.toggle("active", !!state.passgenOpen);
     $("btn-plug-gain")?.classList.toggle("active", !!state.volOpen);
+    $("btn-plug-spd")?.classList.toggle("active", !!state.spdOpen);
     $("btn-plug-ai")?.classList.toggle("active", !!state.aiOpen);
     $("btn-plug-chess")?.classList.toggle("active", !!state.chessOpen);
+    $("btn-panel-inbox")?.classList.toggle("active", !!state.inboxOpen);
     $("btn-plug-more")?.classList.toggle("active", !!state.plugMoreOpen);
   }
   const PLUG_TOOLBAR_META = [
@@ -5550,38 +5763,78 @@
     { id: "cat-chess-assist",  btnId: "btn-plug-chess",  title: "Chess Ассистент",     kind: "chess" },
     { id: "cat-calculator",    btnId: "btn-plug-calc",   title: "Калькулятор",         kind: "calc" },
     { id: "cat-currency",      btnId: "btn-plug-curr",   title: "Конвертер валют",     kind: "curr" },
+    { id: "cat-pass-gen",      btnId: "btn-plug-passgen",title: "Генератор паролей",   kind: "passgen" },
     { id: "cat-pomodoro",      btnId: "btn-plug-pomo",   title: "Фокус-таймер 25 мин", kind: "trigger" },
     { id: "cat-pip-video",     btnId: "btn-plug-pip",    title: "Картинка в картинке", kind: "trigger" },
-    { id: "cat-vid-speed",     btnId: "btn-plug-spd",    title: "Скорость видео",      kind: "trigger" },
+    { id: "cat-vid-speed",     btnId: "btn-plug-spd",    title: "Скорость видео",      kind: "spd" },
     { id: "cat-yt-frame-shot", btnId: "btn-plug-shot",   title: "Скриншот кадра PNG",  kind: "trigger" },
     { id: "cat-media-loop",    btnId: "btn-plug-loop",   title: "Повтор отрезка A–B",  kind: "trigger" },
     { id: "cat-color-picker",  btnId: "btn-plug-pick",   title: "Пипетка цвета",       kind: "trigger" },
     { id: "cat-word-counter",  btnId: "btn-plug-words",  title: "Счётчик слов",        kind: "trigger" },
-    { id: "cat-blur-spoilers", btnId: "btn-plug-blur",   title: "Блюр медиа",          kind: "trigger" },
     { id: "cat-focus-read",    btnId: "btn-plug-read",   title: "Режим чтения",        kind: "trigger" },
-    { id: "cat-warm-night",    btnId: "btn-plug-warm",   title: "Тёплый фильтр",       kind: "css-toggle" },
-    { id: "cat-cinema-dim",    btnId: "btn-plug-dim",    title: "Затемнение фото",     kind: "css-toggle" },
-    { id: "cat-hide-cookies",  btnId: "btn-plug-cookie", title: "Cookie-Щит",          kind: "css-toggle" },
-    { id: "cat-yt-shorts-hide",btnId: "btn-plug-shorts", title: "Скрыть Shorts",       kind: "css-toggle" },
     { id: "cat-clean-print",   btnId: "btn-plug-print",  title: "Чистая печать / PDF", kind: "trigger" },
     { id: "cat-unlock-scroll", btnId: "btn-plug-scroll", title: "Разблокировать скролл", kind: "trigger" }
   ];
+  const PLUG_TB_LAYOUT_KEY = "mopsx_plug_tb_layout_v1";
+  const PLUG_TB_MAX_INLINE = 8;
+  let plugTbLayoutCache = null;
+  let plugDragId = null;
+  function loadPlugTbLayout() {
+    if (plugTbLayoutCache) return plugTbLayoutCache;
+    let order = [];
+    let hidden = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(PLUG_TB_LAYOUT_KEY) || "null");
+      if (raw && Array.isArray(raw.order)) order = raw.order.filter((x) => typeof x === "string");
+      if (raw && Array.isArray(raw.hidden)) hidden = raw.hidden.filter((x) => typeof x === "string");
+    } catch {}
+    plugTbLayoutCache = { order, hidden };
+    return plugTbLayoutCache;
+  }
+  function savePlugTbLayout(next) {
+    plugTbLayoutCache = {
+      order: Array.from(new Set(next.order || [])),
+      hidden: Array.from(new Set(next.hidden || []))
+    };
+    try { localStorage.setItem(PLUG_TB_LAYOUT_KEY, JSON.stringify(plugTbLayoutCache)); } catch {}
+  }
+  function resetPlugTbLayout() {
+    plugTbLayoutCache = { order: [], hidden: [] };
+    try { localStorage.removeItem(PLUG_TB_LAYOUT_KEY); } catch {}
+    renderPlugToolbarButtons();
+    showToast("Порядок кнопок сброшен");
+  }
+  function getOrderedPlugItems(enabledSet) {
+    const layout = loadPlugTbLayout();
+    const enabled = PLUG_TOOLBAR_META.filter((m) => enabledSet.has(m.id));
+    const idxMap = new Map();
+    layout.order.forEach((id, i) => idxMap.set(id, i));
+    enabled.sort((a, b) => {
+      const ia = idxMap.has(a.id) ? idxMap.get(a.id) : 10000 + PLUG_TOOLBAR_META.indexOf(a);
+      const ib = idxMap.has(b.id) ? idxMap.get(b.id) : 10000 + PLUG_TOOLBAR_META.indexOf(b);
+      return ia - ib;
+    });
+    return enabled;
+  }
+  function commitPlugOrder(orderedEnabledIds, hiddenList) {
+    const prev = loadPlugTbLayout();
+    const keepRest = prev.order.filter((id) => !orderedEnabledIds.includes(id));
+    savePlugTbLayout({
+      order: [...orderedEnabledIds, ...keepRest],
+      hidden: hiddenList !== undefined ? hiddenList : prev.hidden
+    });
+  }
   const pausedPlugTabs = new Set();
   function triggerPlugToolbarItem(meta, anchorEl) {
     if (!meta) return;
     if (meta.kind === "calc") { toggleCalcPopover(undefined); return; }
     if (meta.kind === "curr") { toggleCurrPopover(undefined); return; }
+    if (meta.kind === "passgen") { togglePassgenPopover(undefined, anchorEl); return; }
     if (meta.kind === "vol") { toggleVolPopover(undefined, anchorEl); return; }
+    if (meta.kind === "spd") { toggleSpdPopover(undefined, anchorEl); return; }
     if (meta.kind === "ai") { toggleAiPopover(undefined, anchorEl); return; }
     if (meta.kind === "chess") {
-      const h = getActiveHost();
-      const onChess = h === "chess.com" || h.endsWith(".chess.com") || h === "lichess.org" || h.endsWith(".lichess.org");
-      if (onChess) {
-        closeAllPopovers();
-        send({ action: "plugin_trigger", id: "cat-chess-assist" });
-      } else {
-        toggleChessPopover(undefined, anchorEl);
-      }
+      toggleChessPopover(undefined, anchorEl);
       return;
     }
     if (meta.kind === "css-toggle") {
@@ -5601,19 +5854,31 @@
     }
     send({ action: "plugin_trigger", id: meta.id });
   }
+  function clearPlugDropClasses() {
+    plugToolbarSlot?.querySelectorAll(".plug-tb-btn").forEach((el) => {
+      el.classList.remove("is-drop-before", "is-drop-after", "is-dragging");
+    });
+  }
   function renderPlugToolbarButtons() {
     if (!plugToolbarSlot) return;
     const enabledSet = new Set(state.plugins.filter((p) => p && p.enabled && p.id).map((p) => p.id));
-    const items = PLUG_TOOLBAR_META.filter((m) => enabledSet.has(m.id));
+    const ordered = getOrderedPlugItems(enabledSet);
+    const layout = loadPlugTbLayout();
+    const hiddenSet = new Set(layout.hidden);
     if (!enabledSet.has("cat-calculator") && state.calcOpen) toggleCalcPopover(false);
     if (!enabledSet.has("cat-currency") && state.currOpen) toggleCurrPopover(false);
+    if (!enabledSet.has("cat-pass-gen") && state.passgenOpen) togglePassgenPopover(false);
     if (!enabledSet.has("cat-audio-boost") && state.volOpen) toggleVolPopover(false);
+    if (!enabledSet.has("cat-vid-speed") && state.spdOpen) toggleSpdPopover(false);
     if (!enabledSet.has("cat-ai-assist") && state.aiOpen) toggleAiPopover(false);
-    if (!enabledSet.has("cat-chess-assist") && state.chessOpen) toggleChessPopover(false);
-    const MAX_INLINE = 6;
-    const inlineItems = items.slice(0, MAX_INLINE);
-    const extraItems = items.slice(MAX_INLINE);
-    if (!extraItems.length && state.plugMoreOpen) togglePlugMorePopover(false);
+    if (!enabledSet.has("cat-chess-assist") && state.chessOpen) syncChessPopoverUi();
+    const visibleCandidates = ordered.filter((m) => !hiddenSet.has(m.id));
+    const inlineItems = visibleCandidates.slice(0, PLUG_TB_MAX_INLINE);
+    const inlineIds = new Set(inlineItems.map((m) => m.id));
+    const overflowItems = visibleCandidates.slice(PLUG_TB_MAX_INLINE);
+    const unpinnedItems = ordered.filter((m) => hiddenSet.has(m.id));
+    const menuItems = [...overflowItems, ...unpinnedItems];
+    if (!ordered.length && state.plugMoreOpen) togglePlugMorePopover(false);
     const activeTab = getActiveTab();
     const tabId = activeTab ? activeTab.id : -1;
     plugToolbarSlot.innerHTML = "";
@@ -5621,61 +5886,208 @@
       const b = document.createElement("button");
       b.id = meta.btnId;
       b.type = "button";
+      b.draggable = true;
+      b.dataset.pid = meta.id;
       const isPaused = meta.kind === "css-toggle" && pausedPlugTabs.has(`${tabId}:${meta.id}`);
       const isActive =
         (meta.kind === "calc" && state.calcOpen) ||
         (meta.kind === "curr" && state.currOpen) ||
+        (meta.kind === "passgen" && state.passgenOpen) ||
         (meta.kind === "vol" && state.volOpen) ||
+        (meta.kind === "spd" && state.spdOpen) ||
         (meta.kind === "ai" && state.aiOpen) ||
         (meta.kind === "chess" && state.chessOpen);
       b.className = "icon-btn plug-tb-btn" + (isActive ? " active" : "") + (isPaused ? " is-paused" : "");
-      b.title = isPaused ? `${meta.title} (пауза)` : meta.title;
+      b.title = isPaused ? `${meta.title} (пауза)` : `${meta.title} · тяните для порядка · ПКМ — меню`;
       const [cA] = pluginCardColors({ id: meta.id });
       b.style.setProperty("--ptb-col", cA);
       b.innerHTML = pluginIconSvg({ id: meta.id });
       if (meta.kind === "vol") syncVolBadge(b);
+      if (meta.kind === "spd") syncSpdBadge(b);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         triggerPlugToolbarItem(meta, b);
       });
+      b.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlugMorePopover(true, b);
+      });
+      b.addEventListener("dragstart", (e) => {
+        plugDragId = meta.id;
+        b.classList.add("is-dragging");
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", meta.id); } catch {}
+        }
+      });
+      b.addEventListener("dragover", (e) => {
+        if (!plugDragId || plugDragId === meta.id) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        const r = b.getBoundingClientRect();
+        const before = (e.clientX - r.left) < r.width / 2;
+        clearPlugDropClasses();
+        const draggingEl = plugToolbarSlot.querySelector(`.plug-tb-btn[data-pid="${plugDragId}"]`);
+        if (draggingEl) draggingEl.classList.add("is-dragging");
+        b.classList.add(before ? "is-drop-before" : "is-drop-after");
+      });
+      b.addEventListener("dragleave", () => {
+        b.classList.remove("is-drop-before", "is-drop-after");
+      });
+      b.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const srcId = plugDragId || e.dataTransfer?.getData("text/plain");
+        const r = b.getBoundingClientRect();
+        const before = (e.clientX - r.left) < r.width / 2;
+        clearPlugDropClasses();
+        plugDragId = null;
+        if (!srcId || srcId === meta.id) return;
+        const curIds = ordered.map((m) => m.id).filter((id) => id !== srcId);
+        const targetIdx = curIds.indexOf(meta.id);
+        if (targetIdx < 0) return;
+        curIds.splice(before ? targetIdx : targetIdx + 1, 0, srcId);
+        const nextHidden = loadPlugTbLayout().hidden.filter((id) => id !== srcId);
+        commitPlugOrder(curIds, nextHidden);
+        renderPlugToolbarButtons();
+      });
+      b.addEventListener("dragend", () => {
+        plugDragId = null;
+        clearPlugDropClasses();
+      });
       plugToolbarSlot.appendChild(b);
     });
-    if (extraItems.length) {
+    if (ordered.length) {
       const moreBtn = document.createElement("button");
       moreBtn.id = "btn-plug-more";
       moreBtn.type = "button";
       moreBtn.className = "plug-tb-more" + (state.plugMoreOpen ? " active" : "");
-      moreBtn.title = "Ещё кнопки плагинов";
-      moreBtn.textContent = `+${extraItems.length}`;
+      if (menuItems.length) {
+        moreBtn.title = "Ещё кнопки и настройка панели";
+        moreBtn.textContent = `+${menuItems.length}`;
+      } else {
+        moreBtn.title = "Закрепить или переставить кнопки плагинов";
+        moreBtn.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>`;
+      }
       moreBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        togglePlugMorePopover();
+        togglePlugMorePopover(undefined, moreBtn);
       });
       plugToolbarSlot.appendChild(moreBtn);
     }
     const moreList = $("plug-more-list");
     if (moreList) {
       moreList.innerHTML = "";
-      extraItems.forEach((meta) => {
-        const row = document.createElement("button");
-        row.type = "button";
-        const isPaused = meta.kind === "css-toggle" && pausedPlugTabs.has(`${tabId}:${meta.id}`);
-        row.className = "plug-more-item" + (isPaused ? " is-paused" : "");
-        const [cA] = pluginCardColors({ id: meta.id });
-        row.style.setProperty("--ptb-col", cA);
-        const ic = document.createElement("span");
-        ic.className = "plug-more-ic";
-        ic.innerHTML = pluginIconSvg({ id: meta.id });
-        const lbl = document.createElement("span");
-        lbl.textContent = isPaused ? `${meta.title} (пауза)` : meta.title;
-        row.append(ic, lbl);
-        row.addEventListener("click", (e) => {
-          e.stopPropagation();
-          togglePlugMorePopover(false);
-          triggerPlugToolbarItem(meta, $("btn-plug-more"));
+      const pinSvg = `<svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
+      const upSvg = `<svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>`;
+      const dnSvg = `<svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+      const buildSection = (heading, list, isInlineSec) => {
+        const sec = document.createElement("div");
+        sec.className = "plug-more-sec";
+        sec.textContent = heading;
+        moreList.appendChild(sec);
+        if (!list.length) {
+          const empty = document.createElement("div");
+          empty.className = "plug-more-empty";
+          empty.textContent = isInlineSec ? "Закрепите плагины кнопкой ниже" : "Все кнопки на панели";
+          moreList.appendChild(empty);
+          return;
+        }
+        list.forEach((meta, idx) => {
+          const row = document.createElement("div");
+          row.className = "plug-more-row";
+          const mainBtn = document.createElement("button");
+          mainBtn.type = "button";
+          const isPaused = meta.kind === "css-toggle" && pausedPlugTabs.has(`${tabId}:${meta.id}`);
+          mainBtn.className = "plug-more-item" + (isPaused ? " is-paused" : "");
+          const [cA] = pluginCardColors({ id: meta.id });
+          mainBtn.style.setProperty("--ptb-col", cA);
+          const ic = document.createElement("span");
+          ic.className = "plug-more-ic";
+          ic.innerHTML = pluginIconSvg({ id: meta.id });
+          const lbl = document.createElement("span");
+          lbl.textContent = isPaused ? `${meta.title} (пауза)` : meta.title;
+          mainBtn.append(ic, lbl);
+          mainBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePlugMorePopover(false);
+            triggerPlugToolbarItem(meta, $("btn-plug-more"));
+          });
+
+          const acts = document.createElement("div");
+          acts.className = "plug-more-acts";
+          const btnUp = document.createElement("button");
+          btnUp.type = "button";
+          btnUp.className = "pm-act";
+          btnUp.title = isInlineSec ? "Левее на панели" : "Выше";
+          btnUp.innerHTML = upSvg;
+          btnUp.disabled = idx === 0;
+          btnUp.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const fullIds = ordered.map((m) => m.id);
+            const curPos = fullIds.indexOf(meta.id);
+            const prevPeer = list[idx - 1];
+            const prevPos = prevPeer ? fullIds.indexOf(prevPeer.id) : -1;
+            if (curPos >= 0 && prevPos >= 0) {
+              [fullIds[curPos], fullIds[prevPos]] = [fullIds[prevPos], fullIds[curPos]];
+              commitPlugOrder(fullIds);
+              renderPlugToolbarButtons();
+            }
+          });
+          const btnDn = document.createElement("button");
+          btnDn.type = "button";
+          btnDn.className = "pm-act";
+          btnDn.title = isInlineSec ? "Правее на панели" : "Ниже";
+          btnDn.innerHTML = dnSvg;
+          btnDn.disabled = idx === list.length - 1;
+          btnDn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const fullIds = ordered.map((m) => m.id);
+            const curPos = fullIds.indexOf(meta.id);
+            const nextPeer = list[idx + 1];
+            const nextPos = nextPeer ? fullIds.indexOf(nextPeer.id) : -1;
+            if (curPos >= 0 && nextPos >= 0) {
+              [fullIds[curPos], fullIds[nextPos]] = [fullIds[nextPos], fullIds[curPos]];
+              commitPlugOrder(fullIds);
+              renderPlugToolbarButtons();
+            }
+          });
+          const isPinned = inlineIds.has(meta.id);
+          const btnPin = document.createElement("button");
+          btnPin.type = "button";
+          btnPin.className = "pm-act" + (isPinned ? " is-pinned" : "");
+          btnPin.title = isPinned ? "Убрать в меню" : "Закрепить на панели";
+          btnPin.innerHTML = pinSvg;
+          btnPin.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const curLayout = loadPlugTbLayout();
+            const curIds = ordered.map((m) => m.id);
+            let nextHidden;
+            if (isPinned) {
+              nextHidden = Array.from(new Set([...curLayout.hidden, meta.id]));
+              commitPlugOrder(curIds, nextHidden);
+              showToast(`${meta.title}: убрано в меню`);
+            } else {
+              nextHidden = curLayout.hidden.filter((id) => id !== meta.id);
+              const visCount = curIds.filter((id) => !nextHidden.includes(id)).length;
+              if (visCount > PLUG_TB_MAX_INLINE) {
+                const without = curIds.filter((id) => id !== meta.id);
+                without.splice(PLUG_TB_MAX_INLINE - 1, 0, meta.id);
+                commitPlugOrder(without, nextHidden);
+              } else {
+                commitPlugOrder(curIds, nextHidden);
+              }
+              showToast(`${meta.title}: закреплено на панели`);
+            }
+            renderPlugToolbarButtons();
+          });
+          acts.append(btnUp, btnDn, btnPin);
+          row.append(mainBtn, acts);
+          moreList.appendChild(row);
         });
-        moreList.appendChild(row);
-      });
+      };
+      buildSection(`На панели (${inlineItems.length}/${PLUG_TB_MAX_INLINE})`, inlineItems, true);
+      buildSection("В меню", menuItems, false);
     }
   }
 
@@ -5932,9 +6344,32 @@
   });
   $("ai-close")?.addEventListener("click", () => toggleAiPopover(false));
   $("chess-close")?.addEventListener("click", () => toggleChessPopover(false));
+  $("chess-enabled-chk")?.addEventListener("change", (e) => {
+    const on = !!e.target.checked;
+    const next = state.plugins.map((p) => (p && p.id === "cat-chess-assist") ? { ...p, enabled: on } : p);
+    savePluginsList(next, on ? "Chess Ассистент включён" : "Chess Ассистент выключен (вернуть можно в Расширениях)");
+    syncChessPopoverUi();
+  });
+  $("chess-toggle-hud")?.addEventListener("click", () => {
+    send({ action: "plugin_trigger", id: "cat-chess-assist" });
+  });
   $("chess-open-com")?.addEventListener("click", () => { send({ action: "tab_new", url: "https://www.chess.com/play" }); toggleChessPopover(false); });
   $("chess-open-li")?.addEventListener("click", () => { send({ action: "tab_new", url: "https://lichess.org/" }); toggleChessPopover(false); });
+  $("chess-open-puz")?.addEventListener("click", () => { send({ action: "tab_new", url: "https://lichess.org/training" }); toggleChessPopover(false); });
+  $("chess-open-ana")?.addEventListener("click", () => { send({ action: "tab_new", url: "https://lichess.org/analysis" }); toggleChessPopover(false); });
   $("plug-more-close")?.addEventListener("click", () => togglePlugMorePopover(false));
+  $("plug-more-reset")?.addEventListener("click", () => resetPlugTbLayout());
+
+  $("spd-close")?.addEventListener("click", () => toggleSpdPopover(false));
+  $("spd-reset")?.addEventListener("click", () => setTabSpeed(1, true));
+  $("spd-minus")?.addEventListener("click", () => setTabSpeed(getActiveSpeed() - 0.25, true));
+  $("spd-plus")?.addEventListener("click", () => setTabSpeed(getActiveSpeed() + 0.25, true));
+  $("spd-slider")?.addEventListener("input", (e) => setTabSpeed(e.target.value, true));
+  $("spd-presets")?.addEventListener("click", (e) => {
+    const b = e.target.closest(".vol-preset");
+    if (!b) return;
+    setTabSpeed(Number(b.dataset.s), true);
+  });
 
   $("vol-close")?.addEventListener("click", () => toggleVolPopover(false));
   $("vol-reset")?.addEventListener("click", () => setTabVolume(100, true));
@@ -5954,9 +6389,15 @@
   if (calcPopoverEl) new ResizeObserver(() => { if (state.calcOpen && !popAnim.active) reportPopover(); }).observe(calcPopoverEl);
   if (currPopoverEl) new ResizeObserver(() => { if (state.currOpen && !popAnim.active) reportPopover(); }).observe(currPopoverEl);
   if (volPopoverEl) new ResizeObserver(() => { if (state.volOpen && !popAnim.active) reportPopover(); }).observe(volPopoverEl);
+  if (spdPopoverEl) new ResizeObserver(() => { if (state.spdOpen && !popAnim.active) reportPopover(); }).observe(spdPopoverEl);
   if (aiPopoverEl) new ResizeObserver(() => { if (state.aiOpen && !popAnim.active) reportPopover(); }).observe(aiPopoverEl);
   if (chessPopoverEl) new ResizeObserver(() => { if (state.chessOpen && !popAnim.active) reportPopover(); }).observe(chessPopoverEl);
+  if (inboxPopoverEl) new ResizeObserver(() => { if (state.inboxOpen && !popAnim.active) reportPopover(); }).observe(inboxPopoverEl);
   if (plugMorePopoverEl) new ResizeObserver(() => { if (state.plugMoreOpen && !popAnim.active) reportPopover(); }).observe(plugMorePopoverEl);
+  ["passgen-popover"].forEach((pid) => {
+    const el = $(pid);
+    if (el) new ResizeObserver(() => { if (!el.classList.contains("hidden") && !popAnim.active) reportPopover(); }).observe(el);
+  });
   updateCurrView();
 
   document.addEventListener("click", (e) => {
@@ -5964,44 +6405,394 @@
     if (state.calcOpen && calcPopoverEl && !calcPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-calc")) toggleCalcPopover(false);
     if (state.currOpen && currPopoverEl && !currPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-curr")) { closeCurrPicker(); toggleCurrPopover(false); }
     if (state.volOpen && volPopoverEl && !volPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-gain,#btn-plug-more")) toggleVolPopover(false);
+    if (state.spdOpen && spdPopoverEl && !spdPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-spd,#btn-plug-more")) toggleSpdPopover(false);
     if (state.aiOpen && aiPopoverEl && !aiPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-ai,#btn-plug-more")) toggleAiPopover(false);
     if (state.chessOpen && chessPopoverEl && !chessPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-chess,#btn-plug-more")) toggleChessPopover(false);
+    if (state.inboxOpen && inboxPopoverEl && !inboxPopoverEl.contains(e.target) && !e.target.closest("#btn-panel-inbox")) toggleInboxPopover(false);
     if (state.plugMoreOpen && plugMorePopoverEl && !plugMorePopoverEl.contains(e.target) && !e.target.closest("#btn-plug-more")) togglePlugMorePopover(false);
   });
 
-  // --- In-app Rating (1-5 stars), Text Review & GitHub Star Prompt ---
+  // --- In-app Rating (1-5 stars), Tags, Review Inbox & Live Notifications ---
   const FB_KEY = "mopsx_feedback_v1";
-  const FB_GH_REPO = "https://github.com/mrmops020114-commits/MopsX-Browser";
+  const IBX_LOCAL_KEY = "mopsx_feedback_inbox_v1";
+  const IBX_META_KEY = "mopsx_inbox_meta_v1";
+  const FB_GH_REPO_SLUG = "mrmops020114-commits/MopsX-Browser";
+  const FB_GH_REPO = `https://github.com/${FB_GH_REPO_SLUG}`;
   const FB_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
   const FB_LABELS = {
     0: "Нажмите на звёздочку",
-    1: "Совсем не зашло",
-    2: "Есть что улучшить",
-    3: "Нормально, но можно лучше",
-    4: "Нравится!",
-    5: "Огонь, отличный браузер!"
+    1: "😕 Совсем не зашло",
+    2: "😐 Есть что улучшить",
+    3: "🙂 Нормально, можно лучше",
+    4: "😊 Очень нравится!",
+    5: "🔥 Огонь, отличный браузер!"
   };
-  const readFbState = () => {
-    try {
-      const raw = localStorage.getItem(FB_KEY);
-      if (raw) return { launches: 0, activeMs: 0, submitted: false, dismissedAt: 0, neverAsk: false, rating: 0, text: "", starredClicked: false, ...JSON.parse(raw) };
-    } catch {}
-    return { launches: 0, activeMs: 0, submitted: false, dismissedAt: 0, neverAsk: false, rating: 0, text: "", starredClicked: false };
+  const readJsonLs = (k, def) => {
+    try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) : def; } catch { return def; }
   };
-  const writeFbState = (st) => {
-    try { localStorage.setItem(FB_KEY, JSON.stringify(st)); } catch {}
-  };
+  const writeJsonLs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  const readFbState = () => ({
+    launches: 0, activeMs: 0, submitted: false, dismissedAt: 0, neverAsk: false,
+    rating: 0, text: "", tags: [], starredClicked: false,
+    ...readJsonLs(FB_KEY, {})
+  });
   let fbState = readFbState();
   fbState.launches = (Number(fbState.launches) || 0) + 1;
-  writeFbState(fbState);
+  writeJsonLs(FB_KEY, fbState);
 
+  let ibxMeta = {
+    readIds: [],
+    notifiedIds: [],
+    etag: "",
+    ghCache: [],
+    relayUrl: "",
+    sound: true,
+    ...readJsonLs(IBX_META_KEY, {})
+  };
+  if (!Array.isArray(ibxMeta.readIds)) ibxMeta.readIds = [];
+  if (!Array.isArray(ibxMeta.notifiedIds)) ibxMeta.notifiedIds = [];
+  if (!Array.isArray(ibxMeta.ghCache)) ibxMeta.ghCache = [];
+  let ibxFilter = "all";
+  let ibxBusy = false;
+  let ibxRelayCache = [];
+
+  const playInboxChime = () => {
+    if (!ibxMeta.sound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      [660, 880].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+        g.gain.setValueAtTime(0.0001, now + i * 0.11);
+        g.gain.exponentialRampToValueAtTime(0.06, now + i * 0.11 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.24);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + i * 0.11);
+        osc.stop(now + i * 0.11 + 0.26);
+      });
+      setTimeout(() => { try { ctx.close(); } catch {} }, 600);
+    } catch {}
+  };
+
+  const relTimeRu = (isoOrMs) => {
+    const ts = typeof isoOrMs === "number" ? isoOrMs : Date.parse(isoOrMs || "");
+    if (!ts || Number.isNaN(ts)) return "";
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 60) return "только что";
+    if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} ч назад`;
+    return new Date(ts).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+  };
+
+  const parseStarsFromIssue = (title, body) => {
+    const txt = `${title || ""}\n${body || ""}`;
+    const m = txt.match(/([1-5])\s*\/\s*5/);
+    return m ? Number(m[1]) : 0;
+  };
+
+  const isSafeHttpsUrl = (u) => {
+    try { const parsed = new URL(String(u || "")); return parsed.protocol === "https:"; } catch { return false; }
+  };
+
+  const getAllInboxItems = () => {
+    const localItems = readJsonLs(IBX_LOCAL_KEY, []);
+    const all = [
+      ...(Array.isArray(localItems) ? localItems : []),
+      ...(Array.isArray(ibxRelayCache) ? ibxRelayCache : []),
+      ...(Array.isArray(ibxMeta.ghCache) ? ibxMeta.ghCache : [])
+    ];
+    const seen = new Set();
+    const uniq = [];
+    for (const it of all) {
+      if (!it || !it.id || seen.has(it.id)) continue;
+      seen.add(it.id);
+      uniq.push(it);
+    }
+    uniq.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+    return uniq;
+  };
+
+  const renderInbox = () => {
+    const readSet = new Set(ibxMeta.readIds);
+    const all = getAllInboxItems();
+    const unreadCnt = all.filter((x) => !readSet.has(x.id)).length;
+
+    const badge = $("inbox-badge");
+    if (badge) {
+      badge.textContent = unreadCnt > 9 ? "9+" : String(unreadCnt);
+      badge.classList.toggle("hidden", unreadCnt <= 0);
+    }
+    const pill = $("ibx-unread-pill");
+    if (pill) {
+      pill.textContent = `${unreadCnt} новых`;
+      pill.classList.toggle("hidden", unreadCnt <= 0);
+    }
+    document.querySelectorAll("#inbox-popover .ibx-flt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.flt === ibxFilter);
+    });
+
+    const listEl = $("ibx-list");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    const filtered = ibxFilter === "unread" ? all.filter((x) => !readSet.has(x.id)) : all;
+    if (!filtered.length) {
+      const emp = document.createElement("div");
+      emp.className = "ibx-empty";
+      emp.textContent = ibxFilter === "unread"
+        ? "Непрочитанных сообщений нет."
+        : "Пока нет отзывов. Отзывы с GitHub Issues и ваши локальные тесты появятся здесь.";
+      listEl.appendChild(emp);
+      return;
+    }
+
+    for (const item of filtered.slice(0, 40)) {
+      const isUnread = !readSet.has(item.id);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "ibx-item" + (isUnread ? " is-unread" : "");
+
+      const top = document.createElement("div");
+      top.className = "ibx-item-top";
+      const who = document.createElement("div");
+      who.className = "ibx-item-who";
+      if (isUnread) {
+        const dot = document.createElement("span");
+        dot.className = "ibx-dot";
+        who.appendChild(dot);
+      }
+      const authorSpan = document.createElement("span");
+      authorSpan.textContent = item.author || "Пользователь";
+      who.appendChild(authorSpan);
+      top.appendChild(who);
+      if (item.stars >= 1 && item.stars <= 5) {
+        const st = document.createElement("span");
+        st.className = "ibx-stars";
+        st.textContent = "★".repeat(item.stars) + "☆".repeat(5 - item.stars);
+        top.appendChild(st);
+      }
+      card.appendChild(top);
+
+      if (item.title) {
+        const ti = document.createElement("div");
+        ti.className = "ibx-item-title";
+        ti.textContent = item.title;
+        card.appendChild(ti);
+      }
+      if (item.body) {
+        const bd = document.createElement("div");
+        bd.className = "ibx-item-body";
+        bd.textContent = item.body;
+        card.appendChild(bd);
+      }
+
+      const foot = document.createElement("div");
+      foot.className = "ibx-item-foot";
+      const src = document.createElement("span");
+      src.className = "ibx-src";
+      src.textContent = item.srcLabel || "GitHub";
+      const tm = document.createElement("span");
+      tm.textContent = relTimeRu(item.ts);
+      foot.appendChild(src);
+      foot.appendChild(tm);
+      card.appendChild(foot);
+
+      card.addEventListener("click", () => {
+        if (!readSet.has(item.id)) {
+          ibxMeta.readIds.push(item.id);
+          if (ibxMeta.readIds.length > 300) ibxMeta.readIds = ibxMeta.readIds.slice(-300);
+          writeJsonLs(IBX_META_KEY, ibxMeta);
+          renderInbox();
+        }
+        if (item.url && isSafeHttpsUrl(item.url)) {
+          send({ action: "tab_new", url: item.url });
+          toggleInboxPopover(false);
+        }
+      });
+      listEl.appendChild(card);
+    }
+  };
+
+  const notifyIfNewMessages = (items) => {
+    const known = new Set(ibxMeta.notifiedIds);
+    const readSet = new Set(ibxMeta.readIds);
+    const fresh = items.filter((it) => !known.has(it.id) && !readSet.has(it.id));
+    if (!fresh.length) return;
+    fresh.forEach((it) => known.add(it.id));
+    ibxMeta.notifiedIds = Array.from(known).slice(-300);
+    writeJsonLs(IBX_META_KEY, ibxMeta);
+    const newest = fresh[0];
+    const starTxt = newest.stars > 0 ? ` ${newest.stars}★` : "";
+    showToast(fresh.length === 1 ? `Новое сообщение${starTxt} от ${newest.author || "пользователя"}` : `Новых сообщений: ${fresh.length}`);
+    playInboxChime();
+  };
+
+  const pollInbox = async (manual = false) => {
+    if (ibxBusy) return;
+    ibxBusy = true;
+    const statusEl = $("ibx-status");
+    if (manual && statusEl) statusEl.textContent = "Проверяю новые сообщения...";
+    try {
+      const headers = { Accept: "application/vnd.github+json" };
+      if (!manual && ibxMeta.etag) headers["If-None-Match"] = ibxMeta.etag;
+      const r = await fetch(`https://api.github.com/repos/${FB_GH_REPO_SLUG}/issues?state=open&per_page=30&sort=created&direction=desc`, { headers });
+      if (r.status === 200) {
+        const etag = r.headers.get("ETag") || "";
+        const data = await r.json();
+        if (Array.isArray(data)) {
+          const parsed = data
+            .filter((x) => x && !x.pull_request)
+            .map((x) => ({
+              id: `gh-${x.id}`,
+              author: x.user && x.user.login ? `@${x.user.login}` : "GitHub",
+              title: String(x.title || "").slice(0, 140),
+              body: String(x.body || "").replace(/\r\n/g, "\n").slice(0, 500),
+              stars: parseStarsFromIssue(x.title, x.body),
+              ts: Date.parse(x.created_at || "") || Date.now(),
+              url: String(x.html_url || ""),
+              srcLabel: /отзыв|review|mopsx/i.test(String(x.title || "")) ? "Отзыв · GH" : "GitHub Issue"
+            }));
+          ibxMeta.ghCache = parsed;
+          if (etag) ibxMeta.etag = etag;
+          writeJsonLs(IBX_META_KEY, ibxMeta);
+          notifyIfNewMessages(parsed);
+        }
+      }
+      // Optional custom relay (e.g. ntfy.sh topic JSON poll)
+      const relay = String(ibxMeta.relayUrl || "").trim();
+      if (relay && isSafeHttpsUrl(relay)) {
+        try {
+          const pollUrl = /ntfy\.sh\/[^/]+$/i.test(relay) ? `${relay}/json?poll=1&since=24h` : relay;
+          const rr = await fetch(pollUrl, { cache: "no-store" });
+          if (rr.ok) {
+            const rawTxt = await rr.text();
+            const parsedRelay = [];
+            for (const line of rawTxt.split(/\r?\n/)) {
+              const t = line.trim();
+              if (!t) continue;
+              try {
+                const j = JSON.parse(t);
+                if (j.event && j.event !== "message") continue;
+                const msg = String(j.message || j.text || j.body || "").trim();
+                if (!msg) continue;
+                const title = String(j.title || "Сообщение").trim();
+                parsedRelay.push({
+                  id: `rl-${j.id || msg.slice(0, 24)}`,
+                  author: String(j.author || "Канал"),
+                  title: title.slice(0, 120),
+                  body: msg.slice(0, 500),
+                  stars: parseStarsFromIssue(title, msg),
+                  ts: j.time ? Number(j.time) * 1000 : Date.now(),
+                  url: "",
+                  srcLabel: "Канал"
+                });
+              } catch {}
+            }
+            if (parsedRelay.length) {
+              ibxRelayCache = parsedRelay;
+              notifyIfNewMessages(parsedRelay);
+            }
+          }
+        } catch {}
+      }
+      if (statusEl) {
+        const hhmm = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+        statusEl.textContent = `Обновлено в ${hhmm} · автопроверка каждые 4 мин`;
+      }
+    } catch {
+      if (statusEl) statusEl.textContent = "Не удалось проверить GitHub — показан кэш";
+    } finally {
+      ibxBusy = false;
+      renderInbox();
+    }
+  };
+
+  function toggleInboxPopover(forceState) {
+    const next = typeof forceState === "boolean" ? forceState : !state.inboxOpen;
+    state.inboxOpen = next;
+    if (inboxPopoverEl) {
+      if (next) {
+        closeAllPopovers("inbox");
+        renderInbox();
+        inboxPopoverEl.classList.remove("hidden");
+        placeToolPopover(inboxPopoverEl, $("btn-panel-inbox") || $("btn-panel-settings"));
+        popSlide(inboxPopoverEl, true, { dir: "down", rad: 15, durOpen: 215 });
+        pollInbox(false);
+      } else {
+        popSlide(inboxPopoverEl, false, { dir: "down", rad: 15, durClose: 145 });
+      }
+    }
+    syncToolBtnActive();
+  }
+
+  $("btn-panel-inbox")?.addEventListener("click", (e) => { e.stopPropagation(); toggleInboxPopover(undefined); });
+  $("ibx-close")?.addEventListener("click", () => toggleInboxPopover(false));
+  $("ibx-refresh")?.addEventListener("click", () => pollInbox(true));
+  $("ibx-write-btn")?.addEventListener("click", () => { toggleInboxPopover(false); openFeedbackModal(true); });
+  $("ibx-mark-all")?.addEventListener("click", () => {
+    const ids = getAllInboxItems().map((x) => x.id);
+    const merged = new Set([...ibxMeta.readIds, ...ids]);
+    ibxMeta.readIds = Array.from(merged).slice(-400);
+    ibxMeta.notifiedIds = Array.from(new Set([...ibxMeta.notifiedIds, ...ids])).slice(-400);
+    writeJsonLs(IBX_META_KEY, ibxMeta);
+    renderInbox();
+    showToast("Все сообщения отмечены прочитанными");
+  });
+  $("ibx-cfg-btn")?.addEventListener("click", () => {
+    const panel = $("ibx-cfg-panel");
+    if (!panel) return;
+    panel.classList.toggle("hidden");
+    if ($("ibx-sound")) $("ibx-sound").checked = !!ibxMeta.sound;
+    if ($("ibx-relay-in")) $("ibx-relay-in").value = ibxMeta.relayUrl || "";
+    requestAnimationFrame(() => { if (!popAnim.active) reportPopover(); });
+  });
+  $("ibx-sound")?.addEventListener("change", (e) => {
+    ibxMeta.sound = !!e.target.checked;
+    writeJsonLs(IBX_META_KEY, ibxMeta);
+  });
+  $("ibx-relay-save")?.addEventListener("click", () => {
+    const v = String($("ibx-relay-in")?.value || "").trim();
+    if (v && !isSafeHttpsUrl(v)) { showToast("Укажите корректный https:// адрес"); return; }
+    ibxMeta.relayUrl = v;
+    writeJsonLs(IBX_META_KEY, ibxMeta);
+    showToast(v ? "Дополнительный канал сохранён" : "Дополнительный канал очищен");
+    pollInbox(true);
+  });
+  document.querySelectorAll("#inbox-popover .ibx-flt").forEach((b) => {
+    b.addEventListener("click", () => { ibxFilter = b.dataset.flt || "all"; renderInbox(); });
+  });
+
+  // Feedback Modal logic
   let fbPicked = 0;
   let fbHover = 0;
+  let fbTags = new Set();
+  const syncFbCount = () => {
+    const ta = $("fb-text");
+    const c = $("fb-count");
+    if (ta && c) c.textContent = `${ta.value.length} / 1000`;
+  };
+  const syncFbGhStars = () => {
+    const pill = $("fb-gh-count");
+    if (!pill) return;
+    const st = window.mopsStats?.readCache?.()?.gh?.stars;
+    if (typeof st === "number" && st >= 0) {
+      pill.textContent = `★ ${st}`;
+      pill.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+    }
+  };
   const paintFbStars = () => {
     const active = fbHover || fbPicked;
+    if (feedbackModalEl) feedbackModalEl.setAttribute("data-rating", String(active));
     document.querySelectorAll("#fb-stars .fb-star").forEach((btn) => {
-      const v = Number(btn.dataset.val || 0);
-      btn.classList.toggle("is-active", v <= active);
+      btn.classList.toggle("is-active", Number(btn.dataset.val || 0) <= active);
     });
     const lbl = $("fb-rating-lbl");
     if (lbl) {
@@ -6011,15 +6802,15 @@
     const subBtn = $("fb-submit");
     if (subBtn) subBtn.disabled = fbPicked < 1;
   };
+  const paintFbChips = () => {
+    document.querySelectorAll("#fb-chips .fb-chip").forEach((c) => {
+      c.classList.toggle("is-on", fbTags.has(c.dataset.tag));
+    });
+  };
   const closeFeedbackModal = (mode) => {
     if (!feedbackModalEl || feedbackModalEl.classList.contains("hidden")) return;
-    if (mode === "snooze") {
-      fbState.dismissedAt = Date.now();
-      writeFbState(fbState);
-    } else if (mode === "never") {
-      fbState.neverAsk = true;
-      writeFbState(fbState);
-    }
+    if (mode === "snooze") { fbState.dismissedAt = Date.now(); writeJsonLs(FB_KEY, fbState); }
+    else if (mode === "never") { fbState.neverAsk = true; writeJsonLs(FB_KEY, fbState); }
     popSlide(feedbackModalEl, false, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durClose: 150 });
   };
   const openFeedbackModal = (force = false) => {
@@ -6030,15 +6821,19 @@
       if (document.hidden || state.updateOpen || state.openPanel) return;
       if (confirmModalEl && !confirmModalEl.classList.contains("hidden")) return;
       if (grpModal && !grpModal.classList.contains("hidden")) return;
-      if (state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen || state.calcOpen || state.currOpen || state.volOpen || state.aiOpen || state.chessOpen || state.plugMoreOpen || state.findOpen) return;
+      if (state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen || state.calcOpen || state.currOpen || state.volOpen || state.spdOpen || state.aiOpen || state.chessOpen || state.inboxOpen || state.plugMoreOpen || state.findOpen) return;
     }
     closeAllPopovers();
     fbPicked = fbState.rating || 0;
     fbHover = 0;
+    fbTags = new Set(Array.isArray(fbState.tags) ? fbState.tags : []);
     if ($("fb-text")) $("fb-text").value = fbState.text || "";
     $("fb-step-form")?.classList.remove("hidden");
     $("fb-step-thanks")?.classList.add("hidden");
     paintFbStars();
+    paintFbChips();
+    syncFbCount();
+    syncFbGhStars();
     feedbackModalEl.classList.remove("hidden");
     popSlide(feedbackModalEl, true, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durOpen: 230 });
   };
@@ -6046,18 +6841,18 @@
 
   const openGhRepo = () => {
     fbState.starredClicked = true;
-    writeFbState(fbState);
+    writeJsonLs(FB_KEY, fbState);
     send({ action: "tab_new", url: FB_GH_REPO });
     showToast("Открыли GitHub — будем рады звезде ⭐");
   };
   const openGhIssueWithFeedback = () => {
     const stars = fbState.rating || fbPicked || 0;
     const starStr = stars > 0 ? "★".repeat(stars) + "☆".repeat(5 - stars) : "без оценки";
+    const tags = Array.isArray(fbState.tags) && fbState.tags.length ? `\nТемы: ${fbState.tags.join(", ")}` : "";
     const comment = (fbState.text || "").trim();
     const title = `Отзыв о MopsX: ${stars}/5`;
-    const body = `Оценка: ${starStr} (${stars}/5)\n\n${comment || "(без комментария)"}`;
-    const url = `${FB_GH_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
-    send({ action: "tab_new", url });
+    const body = `Оценка: ${starStr} (${stars}/5)${tags}\n\n${comment || "(без комментария)"}`;
+    send({ action: "tab_new", url: `${FB_GH_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}` });
     closeFeedbackModal("done");
     showToast("Открыли форму отзыва на GitHub");
   };
@@ -6068,54 +6863,167 @@
     btn.addEventListener("mouseleave", () => { fbHover = 0; paintFbStars(); });
     btn.addEventListener("click", () => { fbPicked = v; paintFbStars(); });
   });
+  document.querySelectorAll("#fb-chips .fb-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const tg = chip.dataset.tag;
+      if (!tg) return;
+      if (fbTags.has(tg)) fbTags.delete(tg); else fbTags.add(tg);
+      paintFbChips();
+    });
+  });
+  $("fb-text")?.addEventListener("input", syncFbCount);
   $("fb-gh-quick")?.addEventListener("click", openGhRepo);
-  $("fb-thanks-star")?.addEventListener("click", () => { openGhRepo(); });
+  $("fb-thanks-star")?.addEventListener("click", openGhRepo);
   $("fb-thanks-issue")?.addEventListener("click", openGhIssueWithFeedback);
   $("fb-x")?.addEventListener("click", () => closeFeedbackModal("snooze"));
   $("fb-later")?.addEventListener("click", () => closeFeedbackModal("snooze"));
   $("fb-never")?.addEventListener("click", () => closeFeedbackModal("never"));
   $("fb-done")?.addEventListener("click", () => closeFeedbackModal("done"));
   $("fb-done-x")?.addEventListener("click", () => closeFeedbackModal("done"));
-  $("fb-submit")?.addEventListener("click", () => {
+  $("fb-submit")?.addEventListener("click", async () => {
     if (fbPicked < 1) return;
     const text = ($("fb-text")?.value || "").trim().slice(0, 1000);
+    const tags = Array.from(fbTags);
     fbState.rating = fbPicked;
     fbState.text = text;
+    fbState.tags = tags;
     fbState.submitted = true;
     fbState.submittedAt = Date.now();
-    writeFbState(fbState);
+    writeJsonLs(FB_KEY, fbState);
+
+    // Push into local Inbox immediately so user sees it right away with badge!
+    const localItems = readJsonLs(IBX_LOCAL_KEY, []);
+    const newItem = {
+      id: `loc-${Date.now()}`,
+      author: "Вы (локально)",
+      title: `Оценка: ${fbPicked}/5${tags.length ? " · " + tags.join(", ") : ""}`,
+      body: text || "(без комментария)",
+      stars: fbPicked,
+      ts: Date.now(),
+      url: "",
+      srcLabel: "Локально"
+    };
+    const nextLocal = [newItem, ...(Array.isArray(localItems) ? localItems : [])].slice(0, 50);
+    writeJsonLs(IBX_LOCAL_KEY, nextLocal);
+    ibxMeta.notifiedIds.push(newItem.id);
+    writeJsonLs(IBX_META_KEY, ibxMeta);
+    renderInbox();
+
+    // Optional relay POST (only if configured in Inbox settings)
+    const relay = String(ibxMeta.relayUrl || "").trim();
+    if (relay && isSafeHttpsUrl(relay)) {
+      try {
+        await fetch(relay, {
+          method: "POST",
+          headers: { "Title": `MopsX ${fbPicked}/5`, "Content-Type": "text/plain; charset=utf-8" },
+          body: `${"★".repeat(fbPicked)}${"☆".repeat(5 - fbPicked)} (${fbPicked}/5)${tags.length ? " [" + tags.join(", ") + "]" : ""}\n${text || "(без комментария)"}`
+        });
+      } catch {}
+    }
 
     const isHigh = fbPicked >= 4;
     if ($("fb-thanks-badge")) $("fb-thanks-badge").textContent = `${fbPicked} / 5`;
     if ($("fb-thanks-title")) $("fb-thanks-title").textContent = isHigh ? "Спасибо за высокую оценку!" : "Спасибо за честный отзыв!";
+    if ($("fb-summary-stars")) $("fb-summary-stars").textContent = "★".repeat(fbPicked) + "☆".repeat(5 - fbPicked);
+    const stBox = $("fb-summary-tags");
+    if (stBox) {
+      stBox.innerHTML = "";
+      tags.forEach((tg) => {
+        const sp = document.createElement("span");
+        sp.className = "fb-summary-tag";
+        sp.textContent = tg;
+        stBox.appendChild(sp);
+      });
+    }
+    if ($("fb-summary-text")) $("fb-summary-text").textContent = text || "Без текстового комментария.";
     if ($("fb-thanks-body")) {
       $("fb-thanks-body").textContent = isHigh
-        ? "Отзыв сохранён. Если есть 3 секунды — поставьте звезду на GitHub и при желании отправьте текст автору!"
-        : "Отзыв сохранён. Отправьте его автору через GitHub Issue — мы разберём каждое замечание и улучшим браузер.";
+        ? "Поставьте звезду на GitHub — и при желании отправьте отзыв автору, чтобы он появился прямо в его входящих!"
+        : "Отправьте отзыв автору через GitHub Issue — он сразу прилетит во входящие разработчика.";
     }
-    const issueBtn = $("fb-thanks-issue");
-    if (issueBtn) issueBtn.textContent = text ? "Отправить отзыв автору (GitHub)" : "Написать автору на GitHub";
     $("fb-step-form")?.classList.add("hidden");
     $("fb-step-thanks")?.classList.remove("hidden");
     requestAnimationFrame(() => { if (!popAnim.active) reportPopover(); });
-    showToast("Спасибо за оценку MopsX!");
+    playInboxChime();
+    showToast("Отзыв добавлен в «Входящие»!");
   });
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && feedbackModalEl && !feedbackModalEl.classList.contains("hidden")) {
-      closeFeedbackModal(fbState.submitted ? "done" : "snooze");
+    if (e.key === "Escape") {
+      if (feedbackModalEl && !feedbackModalEl.classList.contains("hidden")) closeFeedbackModal(fbState.submitted ? "done" : "snooze");
+      else if (state.inboxOpen) toggleInboxPopover(false);
     }
   });
+
+  renderInbox();
+  setTimeout(() => pollInbox(false), 10000);
+  setInterval(() => { if (!document.hidden) pollInbox(false); }, 4 * 60 * 1000);
 
   // Track active browsing time (5 min total OR 3rd+ launch with 1 min active)
   const fbTimer = setInterval(() => {
     if (fbState.submitted || fbState.neverAsk) { clearInterval(fbTimer); return; }
     if (document.hidden) return;
     fbState.activeMs = (Number(fbState.activeMs) || 0) + 15000;
-    writeFbState(fbState);
+    writeJsonLs(FB_KEY, fbState);
     if (fbState.dismissedAt && (Date.now() - fbState.dismissedAt < FB_SNOOZE_MS)) return;
     const ready = fbState.activeMs >= 5 * 60 * 1000 || (fbState.launches >= 3 && fbState.activeMs >= 60 * 1000);
     if (ready) openFeedbackModal(false);
   }, 15000);
+
+  // Password Generator Plugin (cat-pass-gen)
+  function generatePassword() {
+    const len = Number($("pg-len")?.value || 18);
+    if ($("pg-len-val")) $("pg-len-val").textContent = String(len);
+    const sets = [];
+    if ($("pg-up")?.checked !== false) sets.push("ABCDEFGHJKLMNPQRSTUVWXYZ");
+    if ($("pg-lo")?.checked !== false) sets.push("abcdefghijkmnopqrstuvwxyz");
+    if ($("pg-num")?.checked !== false) sets.push("23456789");
+    if ($("pg-sym")?.checked !== false) sets.push("!@#$%&*_-+=?");
+    if (!sets.length) sets.push("abcdefghijkmnopqrstuvwxyz23456789");
+    const pool = sets.join("");
+    const rnd = new Uint32Array(len);
+    crypto.getRandomValues(rnd);
+    let out = "";
+    for (let i = 0; i < len; i++) out += pool[rnd[i] % pool.length];
+    if ($("pg-out")) $("pg-out").value = out;
+    const bits = Math.round(len * Math.log2(pool.length));
+    const pct = Math.max(15, Math.min(100, Math.round((bits / 128) * 100)));
+    const lbl = bits >= 95 ? "Бронебойный" : bits >= 70 ? "Сильный" : bits >= 50 ? "Средний" : "Слабый";
+    const col = bits >= 95 ? "#4ade80" : bits >= 70 ? "#38bdf8" : bits >= 50 ? "#fbbf24" : "#f87171";
+    if ($("pg-str-lbl")) $("pg-str-lbl").textContent = `${lbl} (~${bits} бит)`;
+    if ($("pg-str-fill")) { $("pg-str-fill").style.width = `${pct}%`; $("pg-str-fill").style.background = col; }
+  }
+  function togglePassgenPopover(forceState, anchorBtn) {
+    const pop = $("passgen-popover"); if (!pop) return;
+    const next = typeof forceState === "boolean" ? forceState : !state.passgenOpen;
+    if (next) {
+      const hasPlug = state.plugins.some((p) => p && p.id === "cat-pass-gen" && p.enabled);
+      if (!hasPlug) {
+        showToast("Включите плагин «Генератор паролей» в Расширениях");
+        togglePlugPopover(true);
+        return;
+      }
+    }
+    state.passgenOpen = next;
+    if (next) {
+      closeAllPopovers("passgen"); generatePassword();
+      pop.classList.remove("hidden");
+      placeToolPopover(pop, anchorBtn || $("btn-plug-passgen") || $("btn-plug-more") || $("btn-panel-plugins"));
+      popSlide(pop, true, { dir: "down", rad: 15, durOpen: 205 });
+    } else {
+      popSlide(pop, false, { dir: "down", rad: 15, durClose: 140 });
+    }
+    syncToolBtnActive();
+    renderPlugToolbarButtons();
+  }
+  $("pg-close")?.addEventListener("click", () => togglePassgenPopover(false));
+  $("pg-gen")?.addEventListener("click", generatePassword);
+  ["pg-len", "pg-up", "pg-lo", "pg-num", "pg-sym"].forEach((id) => $(id)?.addEventListener("input", generatePassword));
+  $("pg-copy")?.addEventListener("click", async () => {
+    const v = $("pg-out")?.value || "";
+    if (!v) return;
+    try { await navigator.clipboard.writeText(v); showToast("Пароль скопирован"); } catch { showToast("Не удалось скопировать"); }
+  });
 
   // Initial boot (apply cached theme visually without overwriting C++ saved state).
   try {

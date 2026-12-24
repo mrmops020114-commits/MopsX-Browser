@@ -51,6 +51,11 @@
     }
     html[data-mascot="plush"] .mascot-svg { display: none !important; }
     html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
+    .mascot-svg .m1-fill { fill: #f8fafc; }
+    html[data-theme="snow"] .mascot-svg .m1-fill,
+    html.is-light-wall .mascot-svg .m1-fill { fill: #0b0b0e; }
+    html[data-theme="snow"] .mascot-plush,
+    html.is-light-wall .mascot-plush { filter: brightness(0.06); }
     .ny-hat { opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
     html.winter-mode .ny-hat { opacity: 1; }
     html.winter-mode .greeting-row { margin-top: -12px; }
@@ -876,6 +881,10 @@
       box-shadow: 0 0 8px var(--icon-glow);
     }
     body[data-clock-font="mono"] .clock { font-family: "Cascadia Mono", "Consolas", monospace; }
+    body[data-clock-font="thin"] .clock { font-weight: 200 !important; letter-spacing: 0.015em; }
+    body[data-clock-font="thin"] .clock #hh,
+    body[data-clock-font="thin"] .clock #mm,
+    body[data-clock-font="thin"] .clock #ss { font-weight: 200 !important; }
     body[data-clock-font="serif"] .clock { font-family: Georgia, "Times New Roman", serif; }
     body[data-clock-font="rounded"] .clock { font-family: "Segoe UI Rounded", "Arial Rounded MT Bold", "Segoe UI", sans-serif; }
     body[data-clock-color="theme"] .clock { color: var(--icon-a); }
@@ -2402,6 +2411,392 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* =====================================================================
+       MopsX NewTab Beauty Lab (Test Build — full backup saved)
+       1. Music Player Showcase   2. Animated Weather + Thermal Accent + 4h
+       3. 4 New Wallpapers Picker 4. Unified Glass + macOS Dock Wave
+       5. Subtle 3D Mouse Parallax 6. Refined Clock & Greeting Rhythm
+       ===================================================================== */
+
+    /* 6. Refined Clock, Greeting & Vertical Rhythm */
+    .hero {
+      gap: 0;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .greeting-row {
+      margin-bottom: 10px;
+      letter-spacing: 0.14em;
+      font-weight: 600;
+      opacity: 0.88;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+    }
+    .clock-line {
+      gap: 14px;
+      align-items: center;
+    }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.028em;
+      filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.44));
+    }
+    .clock .colon {
+      opacity: 0.62;
+    }
+
+    /* 4. Unified Frosted Glass Material for Search & Dock */
+    .search-shell {
+      backdrop-filter: blur(24px) saturate(1.48);
+      -webkit-backdrop-filter: blur(24px) saturate(1.48);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      transition:
+        transform 220ms cubic-bezier(0.22, 1.32, 0.36, 1),
+        border-color 180ms ease,
+        box-shadow 220ms ease,
+        background 180ms ease;
+    }
+    .search-shell:focus-within {
+      transform: translateY(-1px) scale(1.018);
+      border-color: color-mix(in srgb, var(--icon-a) 68%, rgba(255, 255, 255, 0.35));
+      box-shadow:
+        0 22px 54px rgba(0, 0, 0, 0.48),
+        0 0 0 3px color-mix(in srgb, var(--icon-a) 22%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .dock {
+      backdrop-filter: blur(24px) saturate(1.5);
+      -webkit-backdrop-filter: blur(24px) saturate(1.5);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 20px 52px rgba(0, 0, 0, 0.44),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      overflow: visible;
+    }
+    .dock .dial {
+      transform-origin: center bottom;
+      transition: transform 150ms cubic-bezier(0.22, 1.28, 0.36, 1), filter 150ms ease;
+      will-change: transform;
+    }
+    .dock .dial .dial-label {
+      pointer-events: none;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .dock .dial.is-dock-hover .dial-label {
+      opacity: 1 !important;
+      transform: translateX(-50%) translateY(-4px) scale(1) !important;
+    }
+
+    /* 5. Smooth 3D Background Parallax */
+    .bg-photo {
+      transform: translate3d(var(--px-bg-x, 0px), var(--px-bg-y, 0px), 0) scale(1.045);
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-image 360ms ease;
+      will-change: transform;
+    }
+    html.quiet-ui .bg-photo {
+      transform: scale(1.0);
+    }
+    #widget-weather, #widget-music {
+      will-change: transform;
+      transform-style: preserve-3d;
+    }
+
+    /* 1. Upgraded Music Player Showcase (Apple Music / Dynamic Island vibe) */
+    #widget-music {
+      width: 308px;
+      padding: 15px 16px 14px;
+      border-radius: 22px;
+      backdrop-filter: blur(26px) saturate(1.55);
+      -webkit-backdrop-filter: blur(26px) saturate(1.55);
+      border: 1px solid color-mix(in srgb, var(--wm-ambient, var(--icon-a)) 42%, rgba(255, 255, 255, 0.18));
+      box-shadow:
+        0 24px 58px rgba(0, 0, 0, 0.48),
+        0 0 38px -14px color-mix(in srgb, var(--wm-ambient, var(--icon-a)) 72%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition:
+        width 280ms cubic-bezier(0.22, 1.2, 0.36, 1),
+        padding 260ms ease,
+        border-color 420ms ease,
+        box-shadow 420ms ease;
+    }
+    #widget-music.is-playing .ntw-music-bg {
+      opacity: 0.66;
+      animation: wmAmbientBreath 6.5s ease-in-out infinite;
+    }
+    @keyframes wmAmbientBreath {
+      0%, 100% { transform: scale(1.15); filter: blur(34px) saturate(1.6) brightness(0.48); }
+      50% { transform: scale(1.24); filter: blur(38px) saturate(1.8) brightness(0.58); }
+    }
+    .ntw-music-expand-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.78);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 3 !important;
+      opacity: 0.7;
+      transition: opacity 150ms ease, background 150ms ease, transform 160ms ease;
+    }
+    .ntw-music-expand-btn:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.18);
+      transform: scale(1.08);
+    }
+    .ntw-music-expand-btn svg {
+      width: 12px;
+      height: 12px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    #widget-music .ntw-cover-wrap {
+      transition: width 260ms cubic-bezier(0.22, 1.2, 0.36, 1), height 260ms cubic-bezier(0.22, 1.2, 0.36, 1), transform 260ms ease, box-shadow 260ms ease;
+    }
+    #widget-music.is-playing .ntw-cover-wrap {
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.24);
+    }
+    #widget-music .ntw-m-seek {
+      background: linear-gradient(90deg, var(--wm-ambient, var(--icon-a)) 0%, #fff var(--seek-pct, 0%), rgba(255, 255, 255, 0.18) var(--seek-pct, 0%));
+    }
+    #widget-music.is-expanded {
+      width: 344px;
+      padding: 20px 20px 18px;
+    }
+    #widget-music.is-expanded .ntw-music-row {
+      flex-direction: column;
+      text-align: center;
+      gap: 12px;
+    }
+    #widget-music.is-expanded .ntw-cover-wrap {
+      width: 112px;
+      height: 112px;
+      flex: 0 0 112px;
+      border-radius: 18px;
+    }
+    #widget-music.is-expanded .ntw-m-title {
+      font-size: 19px;
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    #widget-music.is-expanded .ntw-m-subline {
+      justify-content: center;
+    }
+    #widget-music.is-expanded .ntw-m-btn.play {
+      width: 48px;
+      height: 48px;
+    }
+
+    /* 2. Upgraded Weather Widget (Dynamic Thermal Accent + Animated SVG + 4h) */
+    #widget-weather {
+      width: 246px;
+      padding: 15px 15px 13px;
+      border-radius: 22px;
+      backdrop-filter: blur(26px) saturate(1.5);
+      -webkit-backdrop-filter: blur(26px) saturate(1.5);
+      background:
+        radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--wx-accent, #7dd3fc) 22%, transparent), transparent 62%),
+        rgba(14, 18, 28, var(--w-glass-a, 0.56));
+      border: 1px solid color-mix(in srgb, var(--wx-accent, #7dd3fc) 34%, rgba(255, 255, 255, 0.16));
+      box-shadow:
+        0 22px 54px rgba(0, 0, 0, 0.44),
+        0 0 34px -16px color-mix(in srgb, var(--wx-accent, #7dd3fc) 65%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: border-color 420ms ease, box-shadow 420ms ease;
+    }
+    #widget-weather .ntw-temp {
+      background: linear-gradient(180deg, #ffffff 20%, color-mix(in srgb, var(--wx-accent, #bae6fd) 76%, #fff) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+    }
+    #widget-weather .ntw-wicon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--wx-accent, #7dd3fc) 18%, rgba(255, 255, 255, 0.05));
+      border: 1px solid color-mix(in srgb, var(--wx-accent, #7dd3fc) 32%, rgba(255, 255, 255, 0.12));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #widget-weather .ntw-wicon svg {
+      width: 30px;
+      height: 30px;
+    }
+    @keyframes wxSpinSlow { to { transform: rotate(360deg); } }
+    @keyframes wxFloat { 0%, 100% { transform: translateX(-1.2px); } 50% { transform: translateX(1.2px); } }
+    @keyframes wxDrop { 0% { opacity: 0.2; transform: translateY(-2px); } 55% { opacity: 1; } 100% { opacity: 0.15; transform: translateY(3px); } }
+    @keyframes wxFog { 0%, 100% { opacity: 0.55; transform: translateX(-1px); } 50% { opacity: 1; transform: translateX(1px); } }
+    .wx-anim-sun { transform-origin: 12px 12px; animation: wxSpinSlow 18s linear infinite; }
+    .wx-anim-cloud { animation: wxFloat 4.2s ease-in-out infinite; }
+    .wx-anim-drop { animation: wxDrop 1.4s ease-in-out infinite; }
+    .wx-anim-drop.d2 { animation-delay: 0.35s; }
+    .wx-anim-drop.d3 { animation-delay: 0.7s; }
+    .wx-anim-fog { animation: wxFog 3.4s ease-in-out infinite; }
+    .wx-anim-fog.f2 { animation-delay: 0.8s; }
+    .ntw-hl-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      opacity: 0.78;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .ntw-hl-row.hidden { display: none; }
+    .ntw-hourly {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .ntw-hourly.hidden { display: none; }
+    .ntw-hr-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 2px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ntw-hr-t { opacity: 0.62; font-weight: 600; }
+    .ntw-hr-v { font-size: 11.5px; font-weight: 700; }
+    .ntw-hr-cell svg { width: 15px; height: 15px; stroke: var(--wx-accent, #bae6fd); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* 3. Subtle Test Wallpaper Switcher Pill (bottom-right) */
+    html.is-light-wall { color: #0f172a; }
+    html.is-light-wall .greeting-row { color: rgba(15, 23, 42, 0.72); text-shadow: none; }
+    html.is-light-wall .clock { color: #0f172a; filter: drop-shadow(0 8px 20px rgba(255, 255, 255, 0.65)); }
+    html.is-light-wall .search-shell {
+      background: rgba(255, 255, 255, 0.66);
+      border-color: rgba(15, 23, 42, 0.14);
+      color: #0f172a;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    html.is-light-wall .search-shell input { color: #0f172a; }
+    html.is-light-wall .search-shell input::placeholder { color: rgba(15, 23, 42, 0.52); }
+    html.is-light-wall .dock {
+      background: rgba(255, 255, 255, 0.58);
+      border-color: rgba(15, 23, 42, 0.12);
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    html.is-light-wall #widget-weather {
+      background: rgba(255, 255, 255, 0.66);
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+    html.is-light-wall #widget-weather .ntw-temp {
+      background: linear-gradient(180deg, #0f172a 18%, #334155 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    html.is-light-wall #widget-weather .ntw-wm-pill,
+    html.is-light-wall .studio-footer { color: rgba(15, 23, 42, 0.45); }
+
+    /* Extra Spotify Player micro-actions */
+    .ntw-music-head-acts {
+      position: absolute !important;
+      top: 11px !important;
+      right: 11px !important;
+      display: inline-flex;
+      gap: 4px;
+      z-index: 5 !important;
+    }
+    .ntw-music-head-acts .ntw-music-expand-btn { position: static; }
+    #widget-music:not(.is-expanded) .ntw-music-meta { padding-right: 52px; }
+    #widget-music {
+      padding: 13px 15px 12px;
+    }
+    .ntw-music-expand-btn.is-ok { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); }
+    #widget-music.is-playing .ntw-cover-wrap {
+      animation: wmCoverAura 3.4s ease-in-out infinite;
+    }
+    @keyframes wmCoverAura {
+      0%, 100% { box-shadow: 0 12px 28px rgba(0,0,0,0.48), 0 0 18px -6px var(--wm-ambient, var(--icon-a)); }
+      50% { box-shadow: 0 14px 32px rgba(0,0,0,0.52), 0 0 28px -3px var(--wm-ambient, var(--icon-a)); }
+    }
+    .ntw-cover-wrap:active { transform: scale(0.95) !important; }
+    #wm-dur { cursor: pointer; }
+    #wm-dur:hover { opacity: 1; text-decoration: underline; }
+    .ntw-live-dot {
+      width: 5.5px; height: 5.5px; border-radius: 99px;
+      background: #4ade80; box-shadow: 0 0 8px #4ade80;
+      display: none; flex-shrink: 0;
+    }
+    #widget-music.is-playing .ntw-live-dot { display: inline-block; animation: wmDotPulse 1.6s ease-in-out infinite; }
+    @keyframes wmDotPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    /* Dynamic Accent Integration on New Tab */
+    html.has-dyn-accent #block-search .search-shell:focus-within {
+      border-color: color-mix(in srgb, var(--dyn-accent) 68%, rgba(255, 255, 255, 0.25)) !important;
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--dyn-accent) 44%, transparent),
+        0 18px 46px rgba(0, 0, 0, 0.42),
+        0 0 34px -8px color-mix(in srgb, var(--dyn-accent) 52%, transparent) !important;
+    }
+    html.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #hh,
+    html.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #mm,
+    html.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #ss {
+      background: linear-gradient(180deg, #ffffff 18%, color-mix(in srgb, var(--dyn-accent) 72%, #ffffff) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 26px color-mix(in srgb, var(--dyn-accent) 34%, transparent));
+    }
+    html.is-light-wall.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #hh,
+    html.is-light-wall.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #mm,
+    html.is-light-wall.has-dyn-accent body[data-clock-color="auto"][data-clock-style="clean"] .clock #ss {
+      background: linear-gradient(180deg, #0f172a 18%, color-mix(in srgb, var(--dyn-accent) 78%, #0f172a) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px color-mix(in srgb, var(--dyn-accent) 22%, transparent));
+    }
+    #widget-music:not(.has-cover) {
+      background: rgba(14, 18, 28, var(--w-glass-a, 0.56));
+    }
+    #block-search .search-shell {
+      background: rgba(14, 18, 28, calc(var(--w-glass-a, 0.56) * 0.92));
+    }
+    #dials.dock {
+      background: rgba(14, 18, 28, calc(var(--w-glass-a, 0.56) * 0.88));
+    }
+    html.is-light-wall #widget-weather {
+      background:
+        radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--wx-accent, #0284c7) 18%, transparent), transparent 62%),
+        rgba(255, 255, 255, var(--w-glass-a, 0.72));
+    }
+    html.is-light-wall #block-search .search-shell,
+    html.is-light-wall #dials.dock {
+      background: rgba(255, 255, 255, var(--w-glass-a, 0.72));
+    }
   </style>
 </head>
 <body>
@@ -2439,23 +2834,22 @@
             <span class="drag-tag">Персонаж</span>
             <span class="clyde-halo"></span>
             <div class="hero-pug-rig">
-              <svg class="mascot-svg hero-clyde" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <svg class="mascot-svg hero-clyde" viewBox="5 20 90 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
-                  <linearGradient id="ntIconG" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" style="stop-color:var(--icon-a)"/>
-                    <stop offset="100%" style="stop-color:var(--icon-c)"/>
-                  </linearGradient>
                   <mask id="ntIconMask">
-                    <rect width="100" height="100" fill="#fff"/>
-                    <ellipse class="clyde-eye ce-l" cx="36" cy="51" rx="7.6" ry="9.2" fill="#000"/>
-                    <ellipse class="clyde-eye ce-r" cx="64" cy="51" rx="7.6" ry="9.2" fill="#000"/>
+                    <rect width="100" height="100" fill="#000"/>
+                    <g class="clyde-body">
+                      <path class="clyde-ear cear-l" d="M25.8 29.2C18.2 28.5 12.2 34 10.8 44C9.8 51.5 12 59.2 16.5 60.2C20.2 61 21.6 55.8 21.8 48.8C22 40.5 25.5 34.2 28.5 30.8C27.8 29.6 26.8 29.3 25.8 29.2Z" fill="#fff"/>
+                      <path class="clyde-ear cear-r" d="M74.2 29.2C81.8 28.5 87.8 34 89.2 44C90.2 51.5 88 59.2 83.5 60.2C79.8 61 78.4 55.8 78.2 48.8C78 40.5 74.5 34.2 71.5 30.8C72.2 29.6 73.2 29.3 74.2 29.2Z" fill="#fff"/>
+                      <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff" stroke="#000" stroke-width="4.4" stroke-linejoin="round"/>
+                      <path d="M50 25.5C63.5 25.5 72.5 30.5 75.5 42C78.2 52.5 77.5 65.5 69.5 72.5C63 77.8 56.8 78.2 50 78.2C43.2 78.2 37 77.8 30.5 72.5C22.5 65.5 21.8 52.5 24.5 42C27.5 30.5 36.5 25.5 50 25.5Z" fill="#fff"/>
+                      <rect class="clyde-eye ce-l" x="35.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                      <rect class="clyde-eye ce-r" x="56.1" y="43.7" width="8.8" height="13.6" rx="4.4" fill="#000"/>
+                      <path d="M46.4 60.27L53.6 60.27L50 63.67Z" fill="#000" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/>
+                    </g>
                   </mask>
                 </defs>
-                <g class="clyde-body">
-                  <path class="clyde-ear cear-l" d="M27 25C16 26 9 36 8 52C7.4 61 14 66 21 60L25 41Z" fill="url(#ntIconG)" fill-opacity="0.86"/>
-                  <path class="clyde-ear cear-r" d="M73 25C84 26 91 36 92 52C92.6 61 86 66 79 60L75 41Z" fill="url(#ntIconG)" fill-opacity="0.86"/>
-                  <path mask="url(#ntIconMask)" d="M24 30C27 20 38 17 50 17C62 17 73 20 76 30C80 41 82 54 78 65C74 76 63 81 50 81C37 81 26 76 22 65C18 54 20 41 24 30Z" fill="url(#ntIconG)"/>
-                </g>
+                <rect width="100" height="100" class="m1-fill" mask="url(#ntIconMask)"/>
               </svg>
               <img class="mascot-plush hero-pug" src="mascot-pug.png" alt="MopsX" />
               <svg class="hero-ny-hat ny-hat" viewBox="0 0 120 82" fill="none" aria-hidden="true">
@@ -2554,10 +2948,12 @@
       <span id="w-cond">Определяем...</span>
       <span id="w-wind"></span>
     </div>
+    <div id="w-hl" class="ntw-hl-row hidden"></div>
     <div class="ntw-wmetrics">
       <div class="ntw-wm-pill"><span class="ntw-wm-lbl">Ощущается</span><span id="w-feels" class="ntw-wm-val">—</span></div>
       <div class="ntw-wm-pill"><span class="ntw-wm-lbl">Влажность</span><span id="w-hum" class="ntw-wm-val">—</span></div>
     </div>
+    <div id="w-hourly" class="ntw-hourly hidden"></div>
   </section>
 
   <section id="widget-notes" class="nt-widget drag-block hidden-widget" data-block="notesPos">
@@ -2600,6 +2996,14 @@
 
   <section id="widget-music" class="nt-widget drag-block" data-block="musicPos">
     <div id="wm-bg" class="ntw-music-bg" aria-hidden="true"></div>
+    <div class="ntw-music-head-acts">
+      <button id="wm-copy" type="button" class="ntw-music-expand-btn" title="Копировать название трека" aria-label="Копировать трек">
+        <svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>
+      </button>
+      <button id="wm-expand" type="button" class="ntw-music-expand-btn" title="Развернуть / свернуть плеер" aria-label="Развернуть плеер">
+        <svg viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9"/></svg>
+      </button>
+    </div>
     <span class="drag-tag">Музыка</span>
     <div class="ntw-music-row">
       <div id="wm-cover-wrap" class="ntw-cover-wrap" title="Источник музыки">
@@ -2612,6 +3016,7 @@
         <div id="wm-title" class="ntw-m-title">Музыка не играет</div>
         <div id="wm-artist" class="ntw-m-artist">Включите трек в MopsX или плеере</div>
         <div class="ntw-m-subline">
+          <span class="ntw-live-dot" aria-hidden="true"></span>
           <span class="ntw-eq" aria-hidden="true"><span></span><span></span><span></span></span>
           <span id="wm-source" class="ntw-music-src">Ожидание</span>
           <button id="wm-jump" type="button" class="ntw-m-jump hidden">• Открыть</button>
@@ -2984,6 +3389,7 @@
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[t] || THEME_WALLPAPERS.obsidian}")`;
+      document.documentElement.classList.toggle("is-light-wall", customBg.includes("pearl-light.jpg"));
       try { localStorage.setItem("mopsx_theme_cache", t); } catch {}
       if (typeof liveCanvas !== "undefined" && typeof syncLiveWallpaper === "function") syncLiveWallpaper();
       if (typeof syncNyFgSnow === "function") syncNyFgSnow();
@@ -3004,6 +3410,8 @@
       bgBlur: 0,
       bgDim: 0,
       bgLight: 100,
+      widgetGlassOpacity: 56,
+      dynAccent: true,
       liveWall: true,
       liveStyle: "auto",
       livePower: 100,
@@ -3123,6 +3531,7 @@
       [widgetMusicEl, "musicPos"]
     ];
 
+    var __ntBeautyReady = false;
     function applyLayout() {
       const cs = ntLayout.clockStyle === "minimal" ? "clean" : (ntLayout.clockStyle || "clean");
       document.body.setAttribute("data-preset", ntLayout.preset || "center");
@@ -3136,11 +3545,14 @@
         : Math.max(30, 100 - Number(ntLayout.bgDim ?? 0));
       document.documentElement.style.setProperty("--bg-blur", `${blurPx}px`);
       document.documentElement.style.setProperty("--bg-bright", String(lightPct / 100));
+      const gOp = Math.max(18, Math.min(90, Number(ntLayout.widgetGlassOpacity ?? 56)));
+      document.documentElement.style.setProperty("--w-glass-a", (gOp / 100).toFixed(2));
 
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       const curTh = document.documentElement.getAttribute("data-theme") || "obsidian";
       bgPhoto.style.backgroundImage = customBg ? `url("${customBg}")` : `url("${THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.obsidian}")`;
+      document.documentElement.classList.toggle("is-light-wall", customBg.includes("pearl-light.jpg"));
 
       const rootSt = document.documentElement.style;
       if (ntLayout.iconGradMode === "custom" && ntLayout.iconColorA && ntLayout.iconColorC) {
@@ -3167,6 +3579,7 @@
       document.documentElement.classList.toggle("winter-mode", !!ntLayout.winterMode);
       syncLiveWallpaper();
       if (typeof syncNyFgSnow === "function") syncNyFgSnow();
+      if (typeof refreshWallpaperAccent === "function") refreshWallpaperAccent();
       blockGreeting.classList.toggle("hidden-widget", !ntLayout.showGreeting);
       blockMascot.classList.toggle("hidden-widget", !ntLayout.showMascot);
       blockSearch.classList.toggle("hidden-widget", !ntLayout.showSearch);
@@ -3671,9 +4084,16 @@
 
     function resolveLiveMode() {
       if (ntLayout.liveWall === false || ntLayout.quietUi) return "off";
-      let hasCustom = false;
-      try { hasCustom = !!localStorage.getItem("mopsx_custom_bg_v1"); } catch {}
-      if (hasCustom) return "wind";
+      let customBg = "";
+      try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
+      if (customBg) {
+        if (customBg.includes("matcha")) return "wind";
+        if (customBg.includes("kyoto")) return "water";
+        if (customBg.includes("eclipse")) return "eclipse";
+        if (customBg.includes("glacial")) return "snow";
+        if (customBg.includes("monolith")) return "coast";
+        return "ribbons";
+      }
       const th = document.documentElement.getAttribute("data-theme") || "obsidian";
       const autoMap = {
         obsidian: "ribbons",
@@ -3832,15 +4252,8 @@
             float mistBand = (1.0 - smoothstep(0.28, 0.62, uv.y)) * smoothstep(0.18, 0.55, luma);
             float mist = fbm(vec2(uv.x * 2.4 - t * 0.045, uv.y * 3.6)) * fbm(vec2(uv.x * 4.1 - t * 0.072, uv.y * 2.2));
             col += vec3(0.76, 0.84, 0.80) * smoothstep(0.20, 0.62, mist) * mistBand * 0.09 * pw;
-            // Crisp diagonal fine forest rain
-            float rx = uv.x * 115.0 + uv.y * 14.0;
-            float ri = floor(rx);
-            float rOff = hash(vec2(ri, 3.7));
-            float rLen = fract(uv.y * 5.2 - t * (1.8 + rOff * 0.9) + rOff * 7.0);
-            float rDrop = smoothstep(0.92, 0.995, rLen) * smoothstep(0.45, 0.0, abs(fract(rx) - 0.5)) * step(0.68, hash(vec2(ri, 9.1)));
-            col += vec3(0.82, 0.90, 0.88) * rDrop * 0.14 * pw;
           } else if (u_mode == 3) {
-            // Kyoto Rain: bamboo sway + warm lantern flicker + stone puddle rain ripples + fine falling rain
+            // Kyoto: bamboo sway + warm lantern flicker (no rain)
             float greenDom = orig.g - max(orig.r, orig.b);
             float bambooMask = smoothstep(0.012, 0.06, greenDom) * smoothstep(0.50, 0.92, uv.x);
             float bSway = sin(uv.y * 22.0 - t * 1.9 + uv.x * 8.0) * 0.0019 * bambooMask * pw;
@@ -3850,25 +4263,6 @@
             float lantern = smoothstep(0.18, 0.45, orig.r - orig.b) * smoothstep(0.32, 0.85, orig.r);
             float flick = 0.05 * sin(t * 4.3) + 0.03 * sin(t * 9.7 + 1.3);
             col += vec3(1.0, 0.72, 0.36) * lantern * flick * pw;
-            // Concentric puddle ripples strictly on wet dark stone courtyard
-            float floorMask = smoothstep(0.54, 0.70, uv.y) * (1.0 - smoothstep(0.52, 0.85, luma));
-            float ripSum = 0.0;
-            for (int i = 0; i < 4; i++) {
-              float fi = float(i);
-              float cycle = fract(t * (0.42 + fi * 0.09) + fi * 0.37);
-              vec2 c = vec2(0.42 + 0.38 * hash(vec2(fi, floor(t * 0.42 + fi * 0.37))), 0.62 + 0.30 * hash(vec2(fi + 5.1, floor(t * 0.42 + fi * 0.37))));
-              float d = length((uv - c) * vec2(1.0, 2.3));
-              float ring = smoothstep(0.018, 0.0, abs(d - cycle * 0.085)) * (1.0 - cycle);
-              ripSum += ring;
-            }
-            col += vec3(0.68, 0.72, 0.78) * ripSum * floorMask * 0.16 * pw;
-            // Crisp falling night rain streaks
-            float kx = uv.x * 130.0 + uv.y * 10.0;
-            float ki = floor(kx);
-            float ko = hash(vec2(ki, 1.9));
-            float ky = fract(uv.y * 4.8 - t * (2.2 + ko * 1.1) + ko * 11.0);
-            float rain = smoothstep(0.91, 0.996, ky) * smoothstep(0.42, 0.0, abs(fract(kx) - 0.5)) * step(0.60, hash(vec2(ki, 7.3)));
-            col += vec3(0.84, 0.86, 0.92) * rain * 0.19 * pw;
           } else if (u_mode == 6) {
             // Glacial Abyss: locked razor-sharp ice cracks + moonlit crystalline ridge shimmer + faint frost drift
             float ridge = smoothstep(0.26, 0.68, luma);
@@ -4389,24 +4783,63 @@
     let wSugIdx = -1;
 
     function weatherDescAndIcon(code) {
-      if (code === 0) return ["Ясно", "rgba(251, 191, 36, 0.22)", `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`];
-      if (code <= 3) return ["Облачно", "rgba(148, 163, 184, 0.20)", `<svg viewBox="0 0 24 24"><path d="M17.5 19H9a4.5 4.5 0 0 1-.4-8.98A5.5 5.5 0 0 1 19 11.5a3.5 3.5 0 0 1-1.5 7.5z"/></svg>`];
-      if (code <= 48) return ["Туман", "rgba(148, 163, 184, 0.16)", `<svg viewBox="0 0 24 24"><path d="M4 10h16M4 14h14M6 18h12"/></svg>`];
-      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return ["Дождь", "rgba(56, 189, 248, 0.22)", `<svg viewBox="0 0 24 24"><path d="M16.5 15H8a4 4 0 0 1-.4-7.98A5 5 0 0 1 17 8.5a3 3 0 0 1-.5 6.5z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></svg>`];
-      if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["Снег", "rgba(186, 230, 253, 0.24)", `<svg viewBox="0 0 24 24"><path d="M12 3v18M5.2 7l13.6 10M18.8 7L5.2 17"/></svg>`];
-      return ["Гроза", "rgba(167, 139, 250, 0.24)", `<svg viewBox="0 0 24 24"><path d="M16.5 14H8a4 4 0 0 1-.4-7.98A5 5 0 0 1 17 7.5a3 3 0 0 1-.5 6.5z"/><polyline points="13 13 10 18 14 18 11 22"/></svg>`];
+      if (code === 0) return ["Ясно", "rgba(251, 191, 36, 0.24)", `<svg viewBox="0 0 24 24"><g class="wx-anim-sun"><circle cx="12" cy="12" r="4.1" fill="#fde68a" fill-opacity="0.35" stroke="#fcd34d"/><path stroke="#fcd34d" d="M12 2.2v2.2M12 19.6v2.2M5.07 5.07l1.55 1.55M17.38 17.38l1.55 1.55M2.2 12h2.2M19.6 12h2.2M5.07 18.93l1.55-1.55M17.38 6.62l1.55-1.55"/></g></svg>`];
+      if (code <= 2) return ["Малооблачно", "rgba(186, 230, 253, 0.22)", `<svg viewBox="0 0 24 24"><circle cx="16.2" cy="8.2" r="3.2" stroke="#fcd34d" fill="#fde68a" fill-opacity="0.30"/><g class="wx-anim-cloud"><path d="M16.5 18.5H7.8a3.8 3.8 0 0 1-.4-7.58A4.6 4.6 0 0 1 16.4 12a3.3 3.3 0 0 1 .1 6.5z" fill="#e2e8f0" fill-opacity="0.18" stroke="#e2e8f0"/></g></svg>`];
+      if (code <= 3) return ["Облачно", "rgba(148, 163, 184, 0.22)", `<svg viewBox="0 0 24 24"><g class="wx-anim-cloud"><path d="M17.5 19H8.8a4.4 4.4 0 0 1-.4-8.78A5.4 5.4 0 0 1 18.8 11.4a3.6 3.6 0 0 1-1.3 7.6z" fill="#cbd5e1" fill-opacity="0.20" stroke="#e2e8f0"/></g></svg>`];
+      if (code <= 48) return ["Туман", "rgba(148, 163, 184, 0.18)", `<svg viewBox="0 0 24 24"><path class="wx-anim-fog" stroke="#cbd5e1" d="M3.5 9.5h17"/><path class="wx-anim-fog f2" stroke="#94a3b8" d="M5 13.5h14"/><path class="wx-anim-fog" stroke="#64748b" d="M6.5 17.5h11"/></svg>`];
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return ["Дождь", "rgba(56, 189, 248, 0.24)", `<svg viewBox="0 0 24 24"><path d="M16.5 14H7.8a3.8 3.8 0 0 1-.4-7.58A4.8 4.8 0 0 1 16.8 7.6a3 3 0 0 1-.3 6.4z" fill="#93c5fd" fill-opacity="0.18" stroke="#bae6fd"/><path class="wx-anim-drop" stroke="#38bdf8" d="M8.5 16.5l-1.2 3.2"/><path class="wx-anim-drop d2" stroke="#38bdf8" d="M12.5 16.5l-1.2 3.2"/><path class="wx-anim-drop d3" stroke="#38bdf8" d="M16.5 16.5l-1.2 3.2"/></svg>`];
+      if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return ["Снег", "rgba(186, 230, 253, 0.26)", `<svg viewBox="0 0 24 24"><path d="M16.5 13.5H7.8a3.8 3.8 0 0 1-.4-7.58A4.8 4.8 0 0 1 16.8 7.1a3 3 0 0 1-.3 6.4z" fill="#e0f2fe" fill-opacity="0.18" stroke="#e0f2fe"/><circle class="wx-anim-drop" cx="8.5" cy="17.5" r="1.1" fill="#e0f2fe" stroke="none"/><circle class="wx-anim-drop d2" cx="12.5" cy="18.2" r="1.1" fill="#e0f2fe" stroke="none"/><circle class="wx-anim-drop d3" cx="16.2" cy="17.2" r="1.1" fill="#e0f2fe" stroke="none"/></svg>`];
+      return ["Гроза", "rgba(167, 139, 250, 0.26)", `<svg viewBox="0 0 24 24"><path d="M16.5 13.5H7.8a3.8 3.8 0 0 1-.4-7.58A4.8 4.8 0 0 1 16.8 7.1a3 3 0 0 1-.3 6.4z" fill="#c4b5fd" fill-opacity="0.20" stroke="#ddd6fe"/><polyline class="wx-anim-drop" stroke="#fde047" points="13 13.5 10.2 18 13.4 18 11 22"/></svg>`];
+    }
+    function thermalAccent(temp) {
+      const t = Number(temp);
+      if (!Number.isFinite(t)) return "#7dd3fc";
+      if (t <= -2) return "#60a5fa";
+      if (t <= 6) return "#7dd3fc";
+      if (t <= 14) return "#5eead4";
+      if (t <= 22) return "#fcd34d";
+      return "#fb923c";
+    }
+    function miniWxSvg(code) {
+      if (code === 0) return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/></svg>`;
+      if (code <= 48) return `<svg viewBox="0 0 24 24"><path d="M17 18H8a4 4 0 0 1-.3-7.98A4.8 4.8 0 0 1 17 11.2a3.2 3.2 0 0 1 0 6.8z"/></svg>`;
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return `<svg viewBox="0 0 24 24"><path d="M16.5 14H8a3.8 3.8 0 0 1-.3-7.58A4.8 4.8 0 0 1 16.8 7.6a3 3 0 0 1-.3 6.4z"/><path d="M9 17l-1 3M14 17l-1 3"/></svg>`;
+      return `<svg viewBox="0 0 24 24"><path d="M12 4v16M6 8l12 8M18 8L6 16"/></svg>`;
     }
     function applyWeatherUi(d) {
       if (!d) return;
       if (wCityBtn) wCityBtn.textContent = d.city || "Погода";
       if (wTempEl) wTempEl.textContent = `${Math.round(d.temp)}°`;
       const [label, tint, svg] = weatherDescAndIcon(d.code || 0);
-      if (widgetWeatherEl) widgetWeatherEl.style.setProperty("--wx-tint", tint);
+      if (widgetWeatherEl) {
+        widgetWeatherEl.style.setProperty("--wx-tint", tint);
+        widgetWeatherEl.style.setProperty("--wx-accent", thermalAccent(d.temp));
+      }
       if (wCondEl) wCondEl.textContent = label;
       if (wWindEl) wWindEl.textContent = d.wind != null ? `${Math.round(d.wind)} км/ч` : "";
       if (wFeelsEl) wFeelsEl.textContent = d.feels != null ? `${Math.round(d.feels)}°` : "—";
       if (wHumEl) wHumEl.textContent = d.hum != null ? `${Math.round(d.hum)}%` : "—";
       if (wIconEl) wIconEl.innerHTML = svg;
+      const hlEl = document.getElementById("w-hl");
+      if (hlEl) {
+        if (d.tMax != null && d.tMin != null) {
+          hlEl.textContent = `↑ ${Math.round(d.tMax)}°   ↓ ${Math.round(d.tMin)}°`;
+          hlEl.classList.remove("hidden");
+        } else {
+          hlEl.classList.add("hidden");
+        }
+      }
+      const hrEl = document.getElementById("w-hourly");
+      if (hrEl) {
+        if (Array.isArray(d.nextHours) && d.nextHours.length > 0) {
+          hrEl.innerHTML = d.nextHours.slice(0, 4).map((h) =>
+            `<div class="ntw-hr-cell"><span class="ntw-hr-t">${h.lbl}</span>${miniWxSvg(h.code)}<span class="ntw-hr-v">${Math.round(h.t)}°</span></div>`
+          ).join("");
+          hrEl.classList.remove("hidden");
+        } else {
+          hrEl.classList.add("hidden");
+        }
+      }
     }
     function closeCityPicker() {
       wCityWrap?.classList.add("hidden");
@@ -4491,14 +4924,36 @@
           lat = Number(ipJson.latitude); lon = Number(ipJson.longitude);
           cityName = ipJson.city || "Ваш город";
         }
-        const fRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m`);
+        const fRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code&forecast_days=2&timezone=auto`);
         const fJson = await fRes.json();
         const cur = fJson && fJson.current;
         if (!cur) return;
+        const daily = fJson && fJson.daily;
+        const hourly = fJson && fJson.hourly;
+        let nextHours = [];
+        if (hourly && Array.isArray(hourly.time) && Array.isArray(hourly.temperature_2m)) {
+          const curHour = new Date().getHours();
+          const startIdx = hourly.time.findIndex((t, i) => i >= curHour && new Date(t).getTime() > Date.now() - 1800000);
+          const s0 = startIdx >= 0 ? startIdx + 1 : curHour + 1;
+          for (let k = 0; k < 4; k++) {
+            const idx = s0 + k * 2;
+            if (idx < hourly.time.length) {
+              const dt = new Date(hourly.time[idx]);
+              nextHours.push({
+                lbl: `${String(dt.getHours()).padStart(2, "0")}:00`,
+                t: hourly.temperature_2m[idx],
+                code: (hourly.weather_code && hourly.weather_code[idx]) || 0
+              });
+            }
+          }
+        }
         const payload = {
           ts: Date.now(), reqCity: cityPref, city: cityName,
           temp: cur.temperature_2m, feels: cur.apparent_temperature,
-          hum: cur.relative_humidity_2m, code: cur.weather_code, wind: cur.wind_speed_10m
+          hum: cur.relative_humidity_2m, code: cur.weather_code, wind: cur.wind_speed_10m,
+          tMax: daily && Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null,
+          tMin: daily && Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null,
+          nextHours
         };
         try { localStorage.setItem("mopsx_weather_cache_v1", JSON.stringify(payload)); } catch {}
         applyWeatherUi(payload);
@@ -4581,6 +5036,7 @@
 
     let mediaState = { active: false, playing: false, source: "", tabId: -1, pos: 0, dur: 0, canSeek: false, updatedAt: 0 };
     let mediaScrubbing = false;
+    let wmShowRemaining = false;
 
     function fmtMediaSec(sec) {
       const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -4603,7 +5059,9 @@
         }
       }
       if (wmPosEl) wmPosEl.textContent = fmtMediaSec(p);
-      if (wmDurEl) wmDurEl.textContent = fmtMediaSec(d);
+      if (wmDurEl) {
+        wmDurEl.textContent = (wmShowRemaining && d > 0) ? `-${fmtMediaSec(Math.max(0, d - p))}` : fmtMediaSec(d);
+      }
     }
 
     function formatAppLabel(appId) {
@@ -4617,10 +5075,10 @@
       if (!widgetMusicEl || !imgEl) return;
       try {
         const cv = document.createElement("canvas");
-        cv.width = 4; cv.height = 4;
+        cv.width = 20; cv.height = 20;
         const ctx = cv.getContext("2d");
-        ctx.drawImage(imgEl, 0, 0, 4, 4);
-        const d = ctx.getImageData(0, 0, 4, 4).data;
+        ctx.drawImage(imgEl, 0, 0, 20, 20);
+        const d = ctx.getImageData(0, 0, 20, 20).data;
         let r = 0, g = 0, b = 0, n = 0;
         for (let i = 0; i < d.length; i += 4) {
           r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
@@ -4628,9 +5086,12 @@
         if (n > 0) {
           widgetMusicEl.style.setProperty("--wm-ambient", `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`);
         }
+        wmCoverAccentHex = extractVibrantHexFromPixels(d);
       } catch {
         widgetMusicEl.style.removeProperty("--wm-ambient");
+        wmCoverAccentHex = "";
       }
+      if (typeof syncDynamicAccent === "function") syncDynamicAccent();
     }
 
     function applyMediaState(m) {
@@ -4646,6 +5107,8 @@
         if (wmArtist) wmArtist.textContent = "Включите трек в MopsX или плеере";
         if (wmCover) { wmCover.classList.add("hidden"); wmCover.removeAttribute("src"); }
         if (wmCoverFallback) wmCoverFallback.classList.remove("hidden");
+        wmCoverAccentHex = "";
+        if (typeof syncDynamicAccent === "function") syncDynamicAccent();
         if (wmPlayIco) wmPlayIco.innerHTML = `<path d="M7.5 5.2L19 12 7.5 18.8V5.2z"/>`;
         updateMediaTimelineUi(0, 0);
         return;
@@ -4690,6 +5153,8 @@
           ? `<rect x="6.5" y="5" width="3.8" height="14" rx="1"/><rect x="13.7" y="5" width="3.8" height="14" rx="1"/>`
           : `<path d="M7.5 5.2L19 12 7.5 18.8V5.2z"/>`;
       }
+      if (!cov) wmCoverAccentHex = "";
+      if (typeof syncDynamicAccent === "function") syncDynamicAccent();
       updateMediaTimelineUi(mediaState.pos, mediaState.dur);
     }
 
@@ -4700,6 +5165,8 @@
       if (wmBg) wmBg.style.backgroundImage = "";
       widgetMusicEl?.classList.remove("has-cover");
       widgetMusicEl?.style.removeProperty("--wm-ambient");
+      wmCoverAccentHex = "";
+      if (typeof syncDynamicAccent === "function") syncDynamicAccent();
     });
 
     function sendMediaCmd(cmd, value = 0) {
@@ -4802,6 +5269,271 @@
     document.documentElement.classList.toggle("nt-hidden", document.hidden);
     pollMedia();
     scheduleMediaPoll();
+
+    // =====================================================================
+    // MopsX NewTab Beauty Lab JS (Test Build)
+    // =====================================================================
+    // 1. Music player Expand / Copy / Cover Play-Pause / Remaining Time toggle
+    const wmExpandBtn = document.getElementById("wm-expand");
+    const wmCopyBtn = document.getElementById("wm-copy");
+    const wmCoverWrap = document.getElementById("wm-cover-wrap");
+    const WM_EXP_KEY = "mopsx_wm_expanded_v1";
+    try {
+      if (localStorage.getItem(WM_EXP_KEY) === "1" && widgetMusicEl) {
+        widgetMusicEl.classList.add("is-expanded");
+      }
+    } catch {}
+    wmExpandBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!widgetMusicEl) return;
+      const ex = widgetMusicEl.classList.toggle("is-expanded");
+      try { localStorage.setItem(WM_EXP_KEY, ex ? "1" : "0"); } catch {}
+    });
+    wmCopyBtn?.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const t = (wmTitle?.textContent || "").trim();
+      const a = (wmArtist?.textContent || "").trim();
+      if (!mediaState.active || !t) return;
+      try {
+        await navigator.clipboard.writeText(a ? `${a} — ${t}` : t);
+        wmCopyBtn.classList.add("is-ok");
+        setTimeout(() => wmCopyBtn.classList.remove("is-ok"), 1100);
+      } catch {}
+    });
+    wmCoverWrap?.addEventListener("click", (e) => {
+      if (document.body.classList.contains("editing-layout")) return;
+      e.stopPropagation();
+      sendMediaCmd("toggle");
+    });
+    wmCoverWrap?.addEventListener("dblclick", (e) => {
+      if (document.body.classList.contains("editing-layout")) return;
+      e.stopPropagation();
+      wmExpandBtn?.click();
+    });
+    wmDurEl?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      wmShowRemaining = !wmShowRemaining;
+      const est = mediaState.playing ? (mediaState.pos + (Date.now() - mediaState.updatedAt) / 1000) : mediaState.pos;
+      updateMediaTimelineUi(est, mediaState.dur);
+    });
+
+    // 2. Dynamic Accent from Wallpaper / Playing Spotify Cover (shared with top chrome via localStorage)
+    const DYN_ACCENT_KEY = "mopsx_dyn_accent_v1";
+    const WALL_ACCENTS = {
+      "aurora-silk.jpg": "#818cf8",
+      "midnight-cosmos.jpg": "#60a5fa",
+      "obsidian-glass.jpg": "#94a3b8",
+      "ember-dusk.jpg": "#fb923c",
+      "crimson-silk.jpg": "#f43f5e",
+      "pearl-light.jpg": "#3b82f6",
+      "obsidian.jpg": "#818cf8",
+      "titanium.jpg": "#94a3b8",
+      "eclipse.jpg": "#f59e0b",
+      "kyoto.jpg": "#34d399",
+      "glacial.jpg": "#38bdf8",
+      "monolith.jpg": "#64748b",
+      "nebula.jpg": "#a855f7",
+      "matcha.jpg": "#4ade80"
+    };
+    let wmCoverAccentHex = "";
+    let wallAccentHex = "";
+    let lastWallAccentUrl = "";
+    let lastWrittenDynAccent = "";
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+      }
+      return [h, s, l];
+    }
+    function hslToHex(h, s, l) {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      let r, g, b;
+      if (s === 0) { r = g = b = l; }
+      else {
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        r = hue2rgb(p, q, h + 1 / 3);
+        g = hue2rgb(p, q, h);
+        b = hue2rgb(p, q, h - 1 / 3);
+      }
+      const hx = (v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0");
+      return `#${hx(r)}${hx(g)}${hx(b)}`;
+    }
+    function extractVibrantHexFromPixels(data) {
+      let bestScore = -1, br = 129, bg = 140, bb = 248;
+      let wr = 0, wg = 0, wb = 0, wSum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 180) continue;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const [, s, l] = rgbToHsl(r, g, b);
+        if (l < 0.12 || l > 0.90) continue;
+        const w = (s * 2.2 + 0.08) * (1 - Math.abs(l - 0.52) * 1.4);
+        if (w > 0.08) {
+          wr += r * w; wg += g * w; wb += b * w; wSum += w;
+        }
+        if (w > bestScore) { bestScore = w; br = r; bg = g; bb = b; }
+      }
+      const ar = wSum > 0 ? wr / wSum : br;
+      const ag = wSum > 0 ? wg / wSum : bg;
+      const ab = wSum > 0 ? wb / wSum : bb;
+      const [h, s] = rgbToHsl(ar, ag, ab);
+      const isLight = document.documentElement.classList.contains("is-light-wall");
+      const outS = Math.max(0.32, Math.min(0.84, s * 1.18));
+      const outL = isLight ? 0.44 : 0.66;
+      return hslToHex(h, outS, outL);
+    }
+    function refreshWallpaperAccent() {
+      if (!__ntBeautyReady) return;
+      let curBg = "";
+      try { curBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
+      const curTh = document.documentElement.getAttribute("data-theme") || "obsidian";
+      const wantUrl = curBg || THEME_WALLPAPERS[curTh] || THEME_WALLPAPERS.obsidian;
+      if (wantUrl === lastWallAccentUrl && wallAccentHex) { syncDynamicAccent(); return; }
+      lastWallAccentUrl = wantUrl;
+      const base = wantUrl.split("/").pop().split("?")[0];
+      if (WALL_ACCENTS[base]) {
+        wallAccentHex = WALL_ACCENTS[base];
+        syncDynamicAccent();
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        if (wantUrl !== lastWallAccentUrl) return;
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = 24; cv.height = 16;
+          const ctx = cv.getContext("2d");
+          ctx.drawImage(img, 0, 0, 24, 16);
+          wallAccentHex = extractVibrantHexFromPixels(ctx.getImageData(0, 0, 24, 16).data);
+        } catch {
+          wallAccentHex = "";
+        }
+        syncDynamicAccent();
+      };
+      img.src = wantUrl;
+    }
+    function syncDynamicAccent() {
+      if (!__ntBeautyReady) return;
+      const enabled = ntLayout.dynAccent !== false;
+      const root = document.documentElement;
+      const picked = enabled
+        ? ((mediaState.active && mediaState.playing && wmCoverAccentHex) ? wmCoverAccentHex : wallAccentHex)
+        : "";
+      if (picked && /^#[0-9a-f]{6}$/i.test(picked)) {
+        root.style.setProperty("--dyn-accent", picked);
+        root.classList.add("has-dyn-accent");
+        if (lastWrittenDynAccent !== picked) {
+          lastWrittenDynAccent = picked;
+          try { localStorage.setItem(DYN_ACCENT_KEY, picked); } catch {}
+        }
+      } else {
+        root.style.removeProperty("--dyn-accent");
+        root.classList.remove("has-dyn-accent");
+        if (lastWrittenDynAccent !== "") {
+          lastWrittenDynAccent = "";
+          try { localStorage.removeItem(DYN_ACCENT_KEY); } catch {}
+        }
+      }
+    }
+
+    __ntBeautyReady = true;
+    refreshWallpaperAccent();
+
+    // 3. macOS-style Wave Magnification on Bottom Dock
+    if (dialsEl) {
+      const resetDockScale = () => {
+        dialsEl.querySelectorAll(".dial").forEach((d) => {
+          d.style.transform = "";
+          d.classList.remove("is-dock-hover");
+        });
+      };
+      dialsEl.addEventListener("pointermove", (e) => {
+        if (document.body.classList.contains("editing-layout") || document.documentElement.classList.contains("quiet-ui")) {
+          resetDockScale();
+          return;
+        }
+        const items = dialsEl.querySelectorAll(".dial");
+        let closest = null, bestD = 9999;
+        items.forEach((d) => {
+          const r = d.getBoundingClientRect();
+          const cx = r.left + r.width * 0.5;
+          const dist = Math.abs(e.clientX - cx);
+          if (dist < bestD) { bestD = dist; closest = d; }
+          const t = Math.max(0, 1 - dist / 128);
+          const sc = 1 + t * t * 0.28;
+          const lift = -t * t * 9;
+          d.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+          d.classList.toggle("is-dock-hover", false);
+        });
+        if (closest && bestD < 44) closest.classList.add("is-dock-hover");
+      }, { passive: true });
+      dialsEl.addEventListener("pointerleave", resetDockScale, { passive: true });
+    }
+
+    // 4. Subtle 3D Mouse Parallax (background + hero + weather/music tilt)
+    (() => {
+      let tx = 0, ty = 0, cx = 0, cy = 0, pRaf = 0;
+      const heroEl = document.querySelector(".hero");
+      const canParallax = () =>
+        !document.hidden &&
+        !document.body.classList.contains("editing-layout") &&
+        !document.documentElement.classList.contains("quiet-ui");
+      const resetParallax = () => {
+        const rootSt = document.documentElement.style;
+        rootSt.removeProperty("--px-bg-x");
+        rootSt.removeProperty("--px-bg-y");
+        if (heroEl) heroEl.style.transform = "";
+        [widgetWeatherEl, widgetMusicEl].forEach((w) => { if (w) w.style.transform = ""; });
+      };
+      const step = () => {
+        if (!canParallax()) { resetParallax(); pRaf = 0; return; }
+        cx += (tx - cx) * 0.085;
+        cy += (ty - cy) * 0.085;
+        if (Math.abs(tx - cx) < 0.001 && Math.abs(ty - cy) < 0.001) {
+          cx = tx; cy = ty;
+        }
+        const rootSt = document.documentElement.style;
+        rootSt.setProperty("--px-bg-x", `${(-cx * 12).toFixed(2)}px`);
+        rootSt.setProperty("--px-bg-y", `${(-cy * 9).toFixed(2)}px`);
+        if (heroEl) {
+          heroEl.style.transform = `translate3d(${(cx * 3.5).toFixed(2)}px, ${(cy * 2.5).toFixed(2)}px, 0)`;
+        }
+        [widgetWeatherEl, widgetMusicEl].forEach((w) => {
+          if (!w || w.classList.contains("is-dragging")) return;
+          w.style.transform = `translate(-50%, -50%) translate3d(${(cx * 5).toFixed(2)}px, ${(cy * 3.5).toFixed(2)}px, 0) perspective(900px) rotateY(${(cx * 2.4).toFixed(2)}deg) rotateX(${(-cy * 2.0).toFixed(2)}deg)`;
+        });
+        if (Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001) {
+          pRaf = requestAnimationFrame(step);
+        } else {
+          pRaf = 0;
+        }
+      };
+      window.addEventListener("pointermove", (e) => {
+        if (!canParallax()) return;
+        tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+        ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+        if (!pRaf) pRaf = requestAnimationFrame(step);
+      }, { passive: true });
+      window.addEventListener("pointerleave", () => {
+        tx = 0; ty = 0;
+        if (canParallax() && !pRaf) pRaf = requestAnimationFrame(step);
+      }, { passive: true });
+    })();
   </script>
 </body>
 </html>

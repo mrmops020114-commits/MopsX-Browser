@@ -397,6 +397,18 @@
       matches: "*",
       css: "",
       js: ""
+    },
+    {
+      id: "cat-pass-gen",
+      name: "Генератор паролей",
+      category: "Инструменты",
+      recommended: true,
+      colorA: "#8b5cf6",
+      colorB: "#ec4899",
+      desc: "Добавляет кнопку генератора надёжных паролей слева от расширений (8–40 символов, A–Z, цифры, спецсимволы, шкала стойкости).",
+      matches: "*",
+      css: "",
+      js: ""
     }
   ];
 
@@ -410,6 +422,9 @@
     }
     if (id.includes("currency") || id.includes("fx")) {
       return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.16"/><path d="M12 6.8v10.4M14.8 9.2c-.6-.9-1.6-1.4-2.8-1.4-1.7 0-2.8.8-2.8 2s1 1.7 2.8 2.1c1.8.4 2.9.9 2.9 2.2 0 1.3-1.2 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.5"/></svg>`;
+    }
+    if (id.includes("pass-gen") || id.includes("passgen")) {
+      return `<svg viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="4.2" fill="currentColor" fill-opacity="0.22"/><path d="M12.7 12H21M17.5 12v3M20.5 12v2.4"/><circle cx="8.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>`;
     }
     if (id.includes("chess")) {
       return `<svg viewBox="0 0 24 24"><path d="M8.5 19h7v2h-7z" fill="currentColor" fill-opacity="0.35"/><path d="M7 19l1.2-3.5c-1.8-.8-2.7-2.6-2.4-4.7.3-2.5 2.4-5.2 6.2-6.8l.8-1.5 2.2 1.2c2.1.5 3.6 2 3.8 4.1.2 1.6-.6 3.1-2 3.8l-1.5-.8c-.5 1.3-.3 2.8.7 4.7L17 19H7z" fill="currentColor" fill-opacity="0.24"/><circle cx="11.5" cy="7.8" r="0.9" fill="currentColor" stroke="none"/></svg>`;
