@@ -713,7 +713,9 @@
       letter-spacing: -0.035em;
       background: linear-gradient(145deg, var(--icon-a) 0%, var(--icon-b) 48%, var(--icon-c) 100%);
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
+      color: transparent;
       filter: drop-shadow(0 0 16px var(--icon-glow)) drop-shadow(0 0 38px color-mix(in srgb, var(--icon-a) 44%, transparent)) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.34));
       text-shadow: none;
     }
@@ -2798,6 +2800,113 @@
       background: rgba(255, 255, 255, var(--w-glass-a, 0.72));
     }
   </style>
+<style>
+html:not([data-theme="snow"]):not(.is-light-wall) {
+  --luna-edge: inset 0 1px 0 #ffffff12,0 12px 36px #06071130;
+  --luna-panel: linear-gradient(125deg,#d9dcff12,transparent 58%),rgb(22 24 40 / var(--w-glass-a,.58));
+  --luna-line: rgb(225 227 255 / .17);
+  --luna-blur: blur(var(--ui-glass-blur,24px)) saturate(1.22);
+  --luna-bright: #dedbff;
+}
+
+html:not(.is-light-wall):not([data-theme="snow"]) .bg-vignette {
+  background: radial-gradient(ellipse 56% 65% at 49% 11%,#7464bc59,transparent 82%),
+    radial-gradient(ellipse 42% 58% at 94% 52%,#40577754,transparent),
+    linear-gradient(0deg,#0709198c,transparent 37%) !important;
+  opacity: 1;
+}
+body[data-preset="center"] .stage { padding-top:clamp(48px,12vh,156px); }
+body[data-preset="center"] .hero { gap:clamp(22px,3.2vh,42px); }
+body[data-preset="center"] .greeting-row { margin-bottom:15px; }
+html:not(.is-light-wall):not([data-theme="snow"]) #block-greeting {
+  color:#e4e3f7 !important; opacity:.94; font-weight:550; letter-spacing:.12em;
+  text-shadow:0 2px 9px #08071866;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body[data-clock-style="clean"][data-clock-color="auto"] #block-clock :is(#hh,#mm) {
+  background:linear-gradient(170deg,#fff 12%,#e6e3ff 70%,#c2bbf5) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-fill-color:transparent !important; filter:none !important;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body[data-clock-style="clean"][data-clock-color="auto"] #block-clock :is(#ss,.clock-colon) {
+  color:#c8bfff !important; -webkit-text-fill-color:currentColor !important;
+  background:none !important; filter:none !important;
+}
+#block-clock .clock-main { font-variant-numeric:tabular-nums; }
+html:not(.is-light-wall):not([data-theme="snow"]) body :is(#block-search,#widget-weather,#widget-music:not(.has-cover),#widget-focus,#widget-notes,#widget-stats,#dials.dock) {
+  background:var(--luna-panel) !important;
+  border:1px solid var(--luna-line) !important;
+  backdrop-filter:var(--luna-blur) !important;
+  box-shadow:var(--luna-edge) !important;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body #block-search {
+  border-radius:20px; min-height:54px; padding-inline:12px;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body #block-search:focus-within {
+  border-color:#cfc9ff96 !important; box-shadow:0 0 0 3px #a99df81a,var(--luna-edge) !important;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) #q { font-size:16px; font-weight:450; color:#fff; }
+html:not(.is-light-wall):not([data-theme="snow"]) #q::placeholder { color:#e3e3f2; opacity:.78; }
+html:not(.is-light-wall):not([data-theme="snow"]) :is(#nt-suggest,#nt-eng-menu,.ntw-city-suggest) {
+  background:#151727f5 !important; border:1px solid var(--luna-line); box-shadow:var(--luna-edge);
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body #dials.dock {
+  padding:10px 14px; border-radius:24px;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) body .nt-widget {
+  border-radius:22px; color:#f3f4ff;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) :is(.ntw-wm-pill,.ntw-stat-cell,.ntw-m-btn:not(.play),.ntw-cover-wrap) {
+  background:#e3e6ff10 !important; border-color:#edeeff19 !important;
+}
+html:not(.is-light-wall):not([data-theme="snow"]) :is(#wm-artist,.ntw-m-times,.ntw-m-subline) { color:#d3d4e5; opacity:.92; }
+html:not(.is-light-wall):not([data-theme="snow"]) .ntw-m-btn.play { background:#e4dfff !important; color:#17142a !important; }
+html:not(.is-light-wall):not([data-theme="snow"]) #widget-weather { --wx-accent:#c2caff !important; }
+@media (min-width:1320px) and (min-height:720px) {
+  body[data-preset="center"]:not(.editing-layout) :is(#widget-music:not(.is-expanded),#widget-weather) {
+    top:30% !important;
+  }
+}
+@media (max-height:680px) {
+  body[data-preset="center"] .stage { padding-top:28px; }
+  body[data-preset="center"] .hero { gap:14px; }
+}
+</style>
+<style>
+html.winter-mode .hero-pug-rig .hero-ny-hat {
+  width: 94%;
+  height: auto;
+  aspect-ratio: 120 / 82;
+  left: 55%;
+  top: -21%;
+  transform: translateX(-50%) rotate(-3deg);
+  filter: drop-shadow(0 1px 1px rgb(22 16 32 / .26));
+}
+html.winter-mode .emblem-wrap:hover .clyde-body { transform: none; }
+</style>
+<style>
+    /* Keep text on the pixel grid. Only the glass behind it is blurred. */
+    body .hero, body:not([data-clock-style="accent"]):not([data-clock-style="neon"]) :is(.clock, .clock-main), body .greeting-row,
+    body .nt-widget, body #block-search {
+      filter: none !important;
+      text-shadow: none !important;
+      will-change: auto;
+    }
+    body:not([data-clock-style="neon"]) .clock-main *,
+    body :is(.greeting-row, .nt-widget, #block-search, .dial-label) * {
+      text-shadow: none !important;
+    }
+    body #block-search:focus-within { transform: none; }
+    body[data-preset="custom"] #block-search:focus-within { transform: translate(-50%, -50%); }
+    body #block-search input::placeholder { opacity: .9; }
+    body .ntw-m-artist, body .ntw-m-times, body .ntw-m-subline { opacity: 1 !important; }
+    html[data-theme="obsidian"]:not(.is-light-wall) .bg-vignette {
+      background: linear-gradient(180deg, #090c221f, transparent 48%, #07081a2b) !important;
+    }
+    html[data-theme="obsidian"] .bg-photo:not(.is-drifting) { transform: none; }
+    html[data-theme="obsidian"] .bg-photo { filter: brightness(var(--bg-bright,1)) contrast(1.09) saturate(1.16); }
+    body:not([data-clock-style="accent"]):not([data-clock-style="neon"]) #block-clock :is(#hh, #mm, #ss, .clock-colon) { filter: none !important; }
+    body #block-greeting { opacity: 1 !important; }
+</style>
 </head>
 <body>
   <div id="bg-photo" class="bg-photo"></div>
@@ -2909,7 +3018,7 @@
             <button type="button" class="nt-eng-opt" data-eng="bing" title="Bing" aria-label="Bing"></button>
           </div>
         </div>
-        <input id="q" type="text" autofocus placeholder="Найти в сети или открыть сайт..." autocomplete="off" />
+        <input id="q" type="text" autofocus placeholder="Поиск или адрес сайта" autocomplete="off" />
         <div class="search-actions" id="q-actions">
           <button id="q-clear" type="button" class="search-act-btn clear" title="Очистить" aria-label="Очистить" tabindex="-1">
             <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke-linecap="round"/></svg>
@@ -3014,7 +3123,7 @@
       </div>
       <div id="wm-meta" class="ntw-music-meta">
         <div id="wm-title" class="ntw-m-title">Музыка не играет</div>
-        <div id="wm-artist" class="ntw-m-artist">Включите трек в MopsX или плеере</div>
+        <div id="wm-artist" class="ntw-m-artist">Включите трек</div>
         <div class="ntw-m-subline">
           <span class="ntw-live-dot" aria-hidden="true"></span>
           <span class="ntw-eq" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -3502,6 +3611,14 @@
     }
 
     let ntLayout = loadLayout();
+    try {
+      if (!localStorage.getItem("mopsx_glass_flow_v1")) {
+        ntLayout.liveWall = true;
+        ntLayout.liveStyle = "auto";
+        localStorage.setItem(LAYOUT_KEY, JSON.stringify(ntLayout));
+        localStorage.setItem("mopsx_glass_flow_v1", "1");
+      }
+    } catch {}
     let clockTimer = 0;
 
     function saveLayout(notifyHost = true) {
@@ -4087,6 +4204,8 @@
       let customBg = "";
       try { customBg = localStorage.getItem("mopsx_custom_bg_v1") || ""; } catch {}
       if (customBg) {
+        if (customBg.endsWith("nebula.jpg")) return "glassFlow";
+        if (customBg.includes("obsidian")) return "off";
         if (customBg.includes("matcha")) return "wind";
         if (customBg.includes("kyoto")) return "water";
         if (customBg.includes("eclipse")) return "eclipse";
@@ -4096,13 +4215,13 @@
       }
       const th = document.documentElement.getAttribute("data-theme") || "obsidian";
       const autoMap = {
-        obsidian: "ribbons",
+        obsidian: "off",
         titanium: "ribbons",
         eclipse: "eclipse",
         kyoto: "water",
         glacial: "snow",
         monolith: "coast",
-        nebula: "ribbons",
+        nebula: "glassFlow",
         matcha: "wind"
       };
       return autoMap[th] || "ribbons";
@@ -4118,6 +4237,7 @@
       snow: 6,
       eclipse: 7,
       ribbons: 8,
+      glassFlow: 11,
       coast: 10
     };
 
@@ -4179,7 +4299,7 @@
         }
       `;
       const fsSrc = `
-        precision mediump float;
+        precision highp float;
         varying vec2 v_uv;
         uniform sampler2D u_tex;
         uniform vec2 u_res;
@@ -4221,6 +4341,92 @@
         }
         vec2 safeUv(vec2 uv) {
           return clamp(coverUv(uv), vec2(0.0025), vec2(0.9975));
+        }
+
+        // Smooth reconstruction of the original texture with four bilinear reads.
+        vec3 smoothGlass(vec2 uv) {
+          vec2 pos = uv * u_texSize - .5;
+          vec2 base = floor(pos);
+          vec2 f = fract(pos);
+          vec2 g = 1.0 - f;
+          vec2 a = g*g*g / 6.;
+          vec2 b = (4. - 6.*f*f + 3.*f*f*f) / 6.;
+          vec2 c = (4. - 6.*g*g + 3.*g*g*g) / 6.;
+          vec2 d = f*f*f / 6.;
+          vec2 left = (base - .5 + b/(a+b)) / u_texSize;
+          vec2 right = (base + 1.5 + d/(c+d)) / u_texSize;
+          vec3 top = mix(texture2D(u_tex, left).rgb,
+                         texture2D(u_tex, vec2(right.x, left.y)).rgb, c.x+d.x);
+          vec3 bottom = mix(texture2D(u_tex, vec2(left.x, right.y)).rgb,
+                            texture2D(u_tex, right).rgb, c.x+d.x);
+          return mix(top, bottom, c.y+d.y);
+        }
+
+        // Original glass ribbon contours in image coordinates.
+        float arc(float x, float a, float b, float y0, float y1, float m0, float m1) {
+          float t = clamp((x-a)/(b-a),0.,1.);
+          return mix(y0,y1,t*t*(3.-2.*t)) + (b-a)*t*(1.-t)*mix(m0,-m1,t);
+        }
+        float topEdge(float x) {
+          if (x < 390.) return arc(x,0.,390.,49.,443.,1.35,.8);
+          if (x < 820.) return arc(x,390.,820.,443.,538.,.25,-.28);
+          if (x < 1200.) return arc(x,820.,1200.,538.,325.,-.28,-.75);
+          if (x < 1540.) return arc(x,1200.,1540.,325.,152.,-.75,0.);
+          return arc(x,1540.,1920.,152.,215.,0.,.31);
+        }
+        float frontEdge(float x) {
+          if (x < 470.) return arc(x,0.,470.,465.,674.,.68,.29);
+          if (x < 860.) return arc(x,470.,860.,674.,722.,.29,0.);
+          if (x < 1250.) return arc(x,860.,1250.,722.,611.,0.,-.56);
+          if (x < 1700.) return arc(x,1250.,1700.,611.,408.,-.56,-.1);
+          return arc(x,1700.,1920.,408.,426.,-.1,.22);
+        }
+        float bottomEdge(float x) {
+          if (x < 470.) return arc(x,0.,470.,853.,960.,.39,0.);
+          if (x < 870.) return arc(x,470.,870.,960.,888.,0.,-.38);
+          if (x < 1280.) return arc(x,870.,1280.,888.,653.,-.38,-.55);
+          if (x < 1700.) return arc(x,1280.,1700.,653.,544.,-.55,0.);
+          return arc(x,1700.,1920.,544.,594.,0.,.38);
+        }
+        float innerEdge(float x) {
+          if (x < 390.) return arc(x,0.,390.,345.,446.,.37,.19);
+          if (x < 800.) return arc(x,390.,800.,446.,455.,.19,-.09);
+          if (x < 1250.) return arc(x,800.,1250.,455.,376.,-.09,-.34);
+          return arc(x,1250.,1920.,376.,495.,-.34,.51);
+        }
+        float rearEdge(float x) {
+          if (x < 1300.) return arc(x,1030.,1300.,809.,831.,.25,0.);
+          if (x < 1650.) return arc(x,1300.,1650.,831.,779.,0.,-.32);
+          return arc(x,1650.,1920.,779.,655.,-.32,-.6);
+        }
+        // Deform the glass itself. Each ribbon carries its own travelling bend.
+        // The falloff confines the motion to the ribbon's existing silhouette.
+        float ribbonWeight(float dy, float width) {
+          float d = dy / width;
+          return exp(-d * d);
+        }
+        float travellingBend(float x, float speed, float offset) {
+          float phase = (x - speed * u_time + offset) * .007;
+          return sin(phase) + .22 * sin(phase * 2. - .6);
+        }
+        vec3 movingGlass(vec2 uv, float power) {
+          vec2 p = uv * u_texSize;
+          float x = p.x;
+          float y = p.y;
+          float top = ribbonWeight(y - topEdge(x), 65.);
+          float front = ribbonWeight(y - frontEdge(x), 78.);
+          float bottom = ribbonWeight(y - bottomEdge(x), 85.);
+          float rear = ribbonWeight(y - rearEdge(x), 62.) * smoothstep(1010.,1130.,x);
+          float inner = ribbonWeight(y - innerEdge(x), 55.) * (1.-smoothstep(1000.,1270.,x));
+          float weight = top + front + bottom + rear + inner;
+          float motion = top * travellingBend(x, 130., 0.)
+                       + front * travellingBend(x, 112., 230.)
+                       + bottom * travellingBend(x, 94., 560.)
+                       + rear * travellingBend(x, 102., 720.)
+                       + inner * travellingBend(x, 108., 120.);
+          float bend = 29. * min(power,1.15) * motion / max(1.,weight);
+          vec2 source = p - vec2(0.,bend);
+          return smoothGlass(source / u_texSize);
         }
 
         void main() {
@@ -4287,6 +4493,8 @@
             float stSeed = hash(sc);
             float st = step(0.9965, stSeed) * (0.4 + 0.6 * sin(t * (1.8 + stSeed * 2.2) + stSeed * 40.0));
             col += vec3(0.92, 0.94, 1.0) * st * space * 0.48 * pw;
+          } else if (u_mode == 11) {
+            col = movingGlass(baseUv, pw);
           } else if (u_mode == 8) {
             // Obsidian / Titanium / Deep Violet: ZERO double-exposure smear; razor-sharp image + silky specular sweep along ridges
             float ridge = smoothstep(0.06, 0.48, luma);
@@ -4393,9 +4601,11 @@
 
     function sizeLiveCanvas() {
       if (!liveCanvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const w = Math.min(2560, Math.max(640, Math.round(window.innerWidth * dpr)));
-      const h = Math.min(1440, Math.max(360, Math.round(window.innerHeight * dpr)));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = Math.min(liveActiveMode === "glassFlow" ? Math.max(1.5, dpr) : dpr,
+                             3840 / window.innerWidth, 2160 / window.innerHeight);
+      const w = Math.max(1, Math.round(window.innerWidth * scale));
+      const h = Math.max(1, Math.round(window.innerHeight * scale));
       if (liveCanvas.width !== w || liveCanvas.height !== h) {
         liveCanvas.width = w;
         liveCanvas.height = h;
@@ -4407,7 +4617,7 @@
       liveRafId = 0;
       if (document.hidden || liveActiveMode === "off" || !liveCanvas) return;
       liveRafId = requestAnimationFrame(drawLiveFrame);
-      if (ts - liveLastMs < 33) return; // ~30 fps cap
+      if (ts - liveLastMs < 15) return;
       const dt = Math.min(0.08, Math.max(0.016, (ts - (liveLastMs || ts)) / 1000));
       liveLastMs = ts;
       liveTime += dt;
@@ -4447,6 +4657,7 @@
         if (liveCanvas) liveCanvas.style.opacity = "0";
         return;
       }
+      liveActiveMode = nextMode;
       sizeLiveCanvas();
       if (!initLiveWebGL()) {
         // Fallback if WebGL unavailable
@@ -4455,7 +4666,8 @@
         return;
       }
       bgPhoto.classList.remove("is-drifting");
-      liveActiveMode = nextMode;
+      liveCanvas.style.filter = nextMode === "glassFlow" ? "none" : "";
+      liveCanvas.style.imageRendering = nextMode === "glassFlow" ? "auto" : "";
       ensureLiveTexture();
       if (liveTexReady && liveCanvas) liveCanvas.style.opacity = "1";
       if (!liveRafId) {
@@ -5104,7 +5316,7 @@
         if (wmSource) wmSource.textContent = "Ожидание";
         if (wmJump) wmJump.classList.add("hidden");
         if (wmTitle) wmTitle.textContent = "Музыка не играет";
-        if (wmArtist) wmArtist.textContent = "Включите трек в MopsX или плеере";
+        if (wmArtist) wmArtist.textContent = "Включите трек";
         if (wmCover) { wmCover.classList.add("hidden"); wmCover.removeAttribute("src"); }
         if (wmCoverFallback) wmCoverFallback.classList.remove("hidden");
         wmCoverAccentHex = "";
@@ -5485,55 +5697,6 @@
       dialsEl.addEventListener("pointerleave", resetDockScale, { passive: true });
     }
 
-    // 4. Subtle 3D Mouse Parallax (background + hero + weather/music tilt)
-    (() => {
-      let tx = 0, ty = 0, cx = 0, cy = 0, pRaf = 0;
-      const heroEl = document.querySelector(".hero");
-      const canParallax = () =>
-        !document.hidden &&
-        !document.body.classList.contains("editing-layout") &&
-        !document.documentElement.classList.contains("quiet-ui");
-      const resetParallax = () => {
-        const rootSt = document.documentElement.style;
-        rootSt.removeProperty("--px-bg-x");
-        rootSt.removeProperty("--px-bg-y");
-        if (heroEl) heroEl.style.transform = "";
-        [widgetWeatherEl, widgetMusicEl].forEach((w) => { if (w) w.style.transform = ""; });
-      };
-      const step = () => {
-        if (!canParallax()) { resetParallax(); pRaf = 0; return; }
-        cx += (tx - cx) * 0.085;
-        cy += (ty - cy) * 0.085;
-        if (Math.abs(tx - cx) < 0.001 && Math.abs(ty - cy) < 0.001) {
-          cx = tx; cy = ty;
-        }
-        const rootSt = document.documentElement.style;
-        rootSt.setProperty("--px-bg-x", `${(-cx * 12).toFixed(2)}px`);
-        rootSt.setProperty("--px-bg-y", `${(-cy * 9).toFixed(2)}px`);
-        if (heroEl) {
-          heroEl.style.transform = `translate3d(${(cx * 3.5).toFixed(2)}px, ${(cy * 2.5).toFixed(2)}px, 0)`;
-        }
-        [widgetWeatherEl, widgetMusicEl].forEach((w) => {
-          if (!w || w.classList.contains("is-dragging")) return;
-          w.style.transform = `translate(-50%, -50%) translate3d(${(cx * 5).toFixed(2)}px, ${(cy * 3.5).toFixed(2)}px, 0) perspective(900px) rotateY(${(cx * 2.4).toFixed(2)}deg) rotateX(${(-cy * 2.0).toFixed(2)}deg)`;
-        });
-        if (Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001) {
-          pRaf = requestAnimationFrame(step);
-        } else {
-          pRaf = 0;
-        }
-      };
-      window.addEventListener("pointermove", (e) => {
-        if (!canParallax()) return;
-        tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-        ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-        if (!pRaf) pRaf = requestAnimationFrame(step);
-      }, { passive: true });
-      window.addEventListener("pointerleave", () => {
-        tx = 0; ty = 0;
-        if (canParallax() && !pRaf) pRaf = requestAnimationFrame(step);
-      }, { passive: true });
-    })();
   </script>
 </body>
 </html>

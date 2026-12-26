@@ -62,7 +62,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.1";
+static constexpr const char* kAppVersion = "2.4.2";
 
 struct SuggestResult {
     int seq = 0;
@@ -1723,6 +1723,9 @@ public:
             IsFinalDownloadFileReady(d->path, d->total)) {
             next_state = "completed";
         }
+        if (next_state == "completed" && !d->path.empty()) {
+            EnsureMarkOfTheWeb(d->path);
+        }
         d->state = next_state;
 
         ULONGLONG now = GetTickCount64();
@@ -2273,7 +2276,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
                 if (SUCCEEDED(chrome_wv->QueryInterface(IID_ICoreWebView2_3, reinterpret_cast<void**>(chrome_wv3.put()))) && chrome_wv3) {
                     chrome_wv3->SetVirtualHostNameToFolderMapping(
-                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
                 }
 
                 ICoreWebView2Settings* settings = nullptr;
@@ -2283,6 +2286,13 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     settings->put_IsBuiltInErrorPageEnabled(FALSE);
                     settings->put_IsStatusBarEnabled(FALSE);
                     settings->put_IsZoomControlEnabled(FALSE);
+                    settings->put_AreHostObjectsAllowed(FALSE);
+                    ICoreWebView2Settings4* cs4 = nullptr;
+                    if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings4, reinterpret_cast<void**>(&cs4))) && cs4) {
+                        cs4->put_IsPasswordAutosaveEnabled(FALSE);
+                        cs4->put_IsGeneralAutofillEnabled(FALSE);
+                        cs4->Release();
+                    }
                     settings->Release();
                 }
 
@@ -2304,11 +2314,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 EventRegistrationToken tok{};
                 auto* msg_handler = MakeCallback<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(IID_ICoreWebView2WebMessageReceivedEventHandler, [this](ICoreWebView2* wv, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
                         LPWSTR src = nullptr;
+                        LPWSTR frame_src = nullptr;
                         bool trusted = false;
                         if (SUCCEEDED(wv->get_Source(&src)) && src) {
                             std::wstring s(src);
-                            trusted = s.starts_with(L"https://aether.local/index.html");
+                            trusted = (s == L"https://aether.local/index.html" || s.starts_with(L"https://aether.local/index.html?"));
                             CoTaskMemFree(src);
+                        }
+                        if (trusted && SUCCEEDED(args->get_Source(&frame_src)) && frame_src) {
+                            std::wstring fs_w(frame_src);
+                            trusted = (fs_w == L"https://aether.local/index.html" || fs_w.starts_with(L"https://aether.local/index.html?"));
+                            CoTaskMemFree(frame_src);
+                        } else {
+                            trusted = false;
                         }
                         if (!trusted) return S_OK;
                         LPWSTR json_w = nullptr;
@@ -3305,6 +3323,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             settings->put_IsStatusBarEnabled(TRUE);
             settings->put_IsZoomControlEnabled(TRUE);
             settings->put_IsScriptEnabled(TRUE);
+            settings->put_AreHostObjectsAllowed(FALSE);
 
             ICoreWebView2Settings2* settings2 = nullptr;
             if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings2, reinterpret_cast<void**>(&settings2))) && settings2) {
@@ -3372,7 +3391,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 if (spare_tab->webview3) {
                     spare_tab->webview3->SetVirtualHostNameToFolderMapping(
-                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
                 }
                 ApplyTabSettingsAndBrand(spare_tab->webview.get());
                 spare_tab->controller->put_IsVisible(FALSE);
@@ -3426,7 +3445,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
                 if (t->webview3) {
                     t->webview3->SetVirtualHostNameToFolderMapping(
-                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+                        kVirtualHost, ui_dir.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
                 }
 
                 ApplyTabSettingsAndBrand(t->webview.get());
@@ -3557,6 +3576,73 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         MaterializeTab(raw_tab, make_active);
     }
 
+    static bool IsDangerousScheme(const std::wstring& low) {
+        return low.starts_with(L"ms-msdt:") || low.starts_with(L"search-ms:") ||
+               low.starts_with(L"search:") || low.starts_with(L"shell:") ||
+               low.starts_with(L"vbscript:") || low.starts_with(L"jscript:") ||
+               low.starts_with(L"ms-appinstaller:") || low.starts_with(L"ms-officecmd:") ||
+               low.starts_with(L"ms-cxh:") || low.starts_with(L"ms-word:") ||
+               low.starts_with(L"ms-excel:") || low.starts_with(L"ms-powerpoint:") ||
+               low.starts_with(L"ms-access:") || low.starts_with(L"ms-visio:") ||
+               low.starts_with(L"ms-settings:") || low.starts_with(L"msteams:") ||
+               low.starts_with(L"ms-retail:") || low.starts_with(L"cmd:") ||
+               low.starts_with(L"powershell:") || low.starts_with(L"wscript:") ||
+               low.starts_with(L"cscript:") || low.starts_with(L"hcp:") ||
+               low.starts_with(L"mhtml:") || low.starts_with(L"res:");
+    }
+
+    static bool IsRiskyDownloadName(const std::wstring& fname, std::wstring& out_ext, bool& out_double_ext, bool& out_rtlo) {
+        out_double_ext = false;
+        out_rtlo = false;
+        for (wchar_t ch : fname) {
+            if (ch == L'\u202E' || ch == L'\u202D' || ch == L'\u202A' || ch == L'\u202B' ||
+                ch == L'\u202C' || (ch >= L'\u2066' && ch <= L'\u2069')) {
+                out_rtlo = true;
+                break;
+            }
+        }
+        std::wstring ext = fs::path(fname).extension().wstring();
+        for (auto& ch : ext) ch = static_cast<wchar_t>(std::towlower(ch));
+        out_ext = ext;
+        static const wchar_t* kRiskyExts[] = {
+            L".exe", L".msi", L".msp", L".msix", L".msixbundle", L".appx", L".appxbundle",
+            L".appinstaller", L".bat", L".cmd", L".ps1", L".psm1", L".vbs", L".vbe",
+            L".wsf", L".wsh", L".hta", L".scr", L".pif", L".reg", L".com", L".js",
+            L".jse", L".jar", L".dll", L".cpl", L".msc", L".lnk", L".url", L".scf",
+            L".chm", L".iso", L".img", L".vhd", L".vhdx", L".inf", L".sct", L".xll",
+            L".docm", L".xlsm", L".pptm", L".py", L".pyw", L".sh", L".gadget"
+        };
+        bool risky = out_rtlo;
+        for (const wchar_t* k : kRiskyExts) {
+            if (ext == k) { risky = true; break; }
+        }
+        if (risky && !ext.empty()) {
+            std::wstring stem_ext = fs::path(fname).stem().extension().wstring();
+            for (auto& ch : stem_ext) ch = static_cast<wchar_t>(std::towlower(ch));
+            if (stem_ext == L".jpg" || stem_ext == L".jpeg" || stem_ext == L".png" || stem_ext == L".gif" ||
+                stem_ext == L".pdf" || stem_ext == L".txt" || stem_ext == L".doc" || stem_ext == L".docx" ||
+                stem_ext == L".xls" || stem_ext == L".xlsx" || stem_ext == L".mp3" || stem_ext == L".mp4" ||
+                stem_ext == L".avi" || stem_ext == L".zip" || stem_ext == L".rar" || stem_ext == L".7z") {
+                out_double_ext = true;
+            }
+        }
+        return risky;
+    }
+
+    static void EnsureMarkOfTheWeb(const std::wstring& file_path) {
+        std::wstring ext;
+        bool dbl = false, rtlo = false;
+        if (!IsRiskyDownloadName(fs::path(file_path).filename().wstring(), ext, dbl, rtlo)) return;
+        std::wstring ads_path = file_path + L":Zone.Identifier";
+        HANDLE h = CreateFileW(ads_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                               CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return;
+        static const char kZoneData[] = "[ZoneTransfer]\r\nZoneId=3\r\n";
+        DWORD written = 0;
+        WriteFile(h, kZoneData, static_cast<DWORD>(sizeof(kZoneData) - 1), &written, nullptr);
+        CloseHandle(h);
+    }
+
     void WireTabEvents(Tab* t) {
         int id = t->id;
         ApplyPluginsToWebView(t, false);
@@ -3570,14 +3656,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     uri_w = uri;
                     CoTaskMemFree(uri);
                 }
+                BOOL is_redir = FALSE;
+                args->get_IsRedirected(&is_redir);
                 {
                     std::wstring low = uri_w;
                     for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
-                    if (low.starts_with(L"ms-msdt:") || low.starts_with(L"search-ms:") ||
-                        low.starts_with(L"search:") || low.starts_with(L"shell:") ||
-                        low.starts_with(L"vbscript:") || low.starts_with(L"jscript:")) {
+                    if (IsDangerousScheme(low) ||
+                        (is_redir && (low.starts_with(L"file:") || low.starts_with(L"https://aether.local") || low.starts_with(L"http://aether.local")))) {
                         args->put_Cancel(TRUE);
-                        EmitEvent("toast", "\"text\":\"Заблокирован опасный протокол\"");
+                        EmitEvent("toast", "\"text\":\"Заблокирован опасный переход\"");
                         return S_OK;
                     }
                 }
@@ -3811,8 +3898,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     std::wstring low = u;
                     for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
                     args->put_Handled(TRUE);
-                    if (!user_init || low.starts_with(L"javascript:") || low.starts_with(L"vbscript:") ||
-                        low.starts_with(L"ms-msdt:") || low.starts_with(L"search-ms:") || low.starts_with(L"shell:")) {
+                    if (!user_init || low.starts_with(L"javascript:") || low.starts_with(L"file:") ||
+                        low.starts_with(L"https://aether.local") || low.starts_with(L"http://aether.local") ||
+                        IsDangerousScheme(low)) {
                         EmitEvent("toast", "\"text\":\"Всплывающее окно заблокировано\"");
                         return S_OK;
                     }
@@ -3955,11 +4043,25 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         // Receive messages from our local New Tab page (`https://aether.local/newtab.html`).
         auto* nt_msg = MakeCallback<ICoreWebView2WebMessageReceivedEventHandler, ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs*>(IID_ICoreWebView2WebMessageReceivedEventHandler, [this, id](ICoreWebView2* wv, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
                 LPWSTR src = nullptr;
+                LPWSTR frame_src = nullptr;
                 bool is_local = false;
+                auto is_trusted_local = [](const std::wstring& u) {
+                    return u == L"https://aether.local/newtab.html" ||
+                           u.starts_with(L"https://aether.local/newtab.html?") ||
+                           u.starts_with(L"https://aether.local/newtab.html#") ||
+                           u == L"https://aether.local/settings.html" ||
+                           u.starts_with(L"https://aether.local/settings.html?") ||
+                           u.starts_with(L"https://aether.local/settings.html#");
+                };
                 if (SUCCEEDED(wv->get_Source(&src)) && src) {
-                    std::wstring s(src);
-                    is_local = s.starts_with(L"https://aether.local/");
+                    is_local = is_trusted_local(src);
                     CoTaskMemFree(src);
+                }
+                if (is_local && SUCCEEDED(args->get_Source(&frame_src)) && frame_src) {
+                    is_local = is_trusted_local(frame_src);
+                    CoTaskMemFree(frame_src);
+                } else {
+                    is_local = false;
                 }
                 if (!is_local) return S_OK;
                 LPWSTR json_w = nullptr;
@@ -4265,14 +4367,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     std::wstring fname;
                     std::wstring ext_w;
                     bool risky = false;
+                    bool dbl_ext = false;
+                    bool has_rtlo = false;
                     if (SUCCEEDED(args->get_ResultFilePath(&chk_path)) && chk_path) {
                         fname = fs::path(chk_path).filename().wstring();
-                        ext_w = fs::path(chk_path).extension().wstring();
                         CoTaskMemFree(chk_path);
-                        for (auto& ch : ext_w) ch = static_cast<wchar_t>(std::towlower(ch));
-                        risky = (ext_w == L".exe" || ext_w == L".msi" || ext_w == L".bat" || ext_w == L".cmd" ||
-                                 ext_w == L".ps1" || ext_w == L".vbs" || ext_w == L".hta" || ext_w == L".scr" ||
-                                 ext_w == L".pif" || ext_w == L".reg" || ext_w == L".com" || ext_w == L".js");
+                        risky = IsRiskyDownloadName(fname, ext_w, dbl_ext, has_rtlo);
                     }
                     if (risky) {
                         std::string dl_uri_u8;
@@ -4297,13 +4397,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         std::string fname_u8 = WideToUtf8(fname);
                         std::string fname_low = to_lower_ascii(fname_u8);
                         bool from_official_mopsx =
-                            dl_uri_low.find("github.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
-                            dl_uri_low.find("raw.githubusercontent.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
-                            ((dl_host == "objects.githubusercontent.com" ||
-                              dl_host == "release-assets.githubusercontent.com" ||
-                              dl_host == "github-releases.githubusercontent.com") &&
-                             tab_url_low.find("github.com/mrmops020114-commits/mopsx-browser") != std::string::npos &&
-                             fname_low.starts_with("mopsx"));
+                            !dbl_ext && !has_rtlo &&
+                            dl_uri_low.starts_with("https://") &&
+                            (dl_uri_low.find("github.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
+                             dl_uri_low.find("raw.githubusercontent.com/mrmops020114-commits/mopsx-browser/") != std::string::npos ||
+                             ((dl_host == "objects.githubusercontent.com" ||
+                               dl_host == "release-assets.githubusercontent.com" ||
+                               dl_host == "github-releases.githubusercontent.com") &&
+                              tab_url_low.find("github.com/mrmops020114-commits/mopsx-browser") != std::string::npos &&
+                              fname_low.starts_with("mopsx")));
                         if (from_official_mopsx) {
                             finalize_dl(args, raw_op, deferral.get());
                             raw_op->Release();
@@ -4317,7 +4419,11 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             : (dl_uri_low.starts_with("data:") || dl_uri_low.starts_with("blob:")
                                 ? "Локальная страница"
                                 : "Неизвестный источник");
-                        std::string body_u8 = "Браузер не проверяет исполняемые файлы автоматически. Запускайте, только если доверяете источнику.";
+                        std::string body_u8 = has_rtlo
+                            ? "ВНИМАНИЕ: в имени файла скрытые символы подмены расширения (RTLO)! Это частый признак вируса."
+                            : (dbl_ext
+                                ? "ВНИМАНИЕ: двойное расширение! Файл маскируется под документ/картинку, но является программой или скриптом."
+                                : "Браузер не проверяет исполняемые файлы, скрипты, ярлыки и образы дисков. Скачивайте, только если полностью доверяете сайту.");
                         std::string meta_u8 = "\"sub\":\"" + JsonEscape(sub_label) + "\""
                             + ",\"file\":\"" + JsonEscape(fname_u8) + "\""
                             + ",\"ext\":\"" + JsonEscape(ext_badge) + "\"";
@@ -5196,14 +5302,36 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             if (target_path.empty() || GetFileAttributesW(target_path.c_str()) == INVALID_FILE_ATTRIBUTES) {
                 EmitEvent("toast", "\"text\":\"Файл не найден на диске\"");
             } else {
-                INT_PTR rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                if (rc <= 32 && rc == SE_ERR_NOASSOC) {
-                    rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"openas", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-                }
-                if (rc <= 32) {
-                    std::wstring arg = L"/select,\"" + target_path + L"\"";
-                    ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-                    EmitEvent("toast", "\"text\":\"Не удалось открыть напрямую — показан в папке\"");
+                auto open_checked = [this, target_path]() {
+                    EnsureMarkOfTheWeb(target_path);
+                    INT_PTR rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                    if (rc <= 32 && rc == SE_ERR_NOASSOC) {
+                        rc = reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"openas", target_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+                    }
+                    if (rc <= 32) {
+                        std::wstring arg = L"/select,\"" + target_path + L"\"";
+                        ShellExecuteW(hwnd, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+                        EmitEvent("toast", "\"text\":\"Не удалось открыть напрямую — показан в папке\"");
+                    }
+                };
+                std::wstring ext_w;
+                bool dbl_ext = false, has_rtlo = false;
+                std::wstring fname = fs::path(target_path).filename().wstring();
+                if (IsRiskyDownloadName(fname, ext_w, dbl_ext, has_rtlo)) {
+                    std::string ext_badge = WideToUtf8(ext_w);
+                    if (!ext_badge.empty() && ext_badge[0] == '.') ext_badge.erase(0, 1);
+                    for (char& c : ext_badge) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    std::string body_u8 = has_rtlo
+                        ? "ОПАСНО: в имени файла скрытые символы подмены расширения (RTLO)! Лучше не запускайте этот файл."
+                        : (dbl_ext
+                            ? "ОПАСНО: файл с двойным расширением маскируется под документ или картинку. Уверены, что хотите открыть?"
+                            : "Это исполняемый файл, скрипт, ярлык или образ диска. Запускайте, только если уверены в источнике.");
+                    std::string meta_u8 = "\"sub\":\"Запуск из загрузок\",\"file\":\"" + JsonEscape(WideToUtf8(fname)) + "\",\"ext\":\"" + JsonEscape(ext_badge) + "\"";
+                    RequestGlassConfirm("warn", "Запустить файл?", body_u8, "Запустить", "Отмена", [open_checked](bool allow) {
+                        if (allow) open_checked();
+                    }, meta_u8);
+                } else {
+                    open_checked();
                 }
             }
             return;
@@ -6012,11 +6140,42 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 })();)JS");
             } else if (pid == "cat-pip-video") {
                 run_js(LR"JS((async function(){
+                    const showOsd = (msg) => {
+                        let o = document.getElementById('mopsx-pip-osd');
+                        if (!o) {
+                            o = document.createElement('div');
+                            o.id = 'mopsx-pip-osd';
+                            o.style.cssText = 'position:fixed;top:24px;right:24px;z-index:2147483645;padding:7px 13px;border-radius:11px;background:rgba(15,18,32,0.9);backdrop-filter:blur(12px);color:#f8fafc;font:600 12.5px system-ui,sans-serif;border:1px solid rgba(139,92,246,0.45);box-shadow:0 10px 26px rgba(0,0,0,0.42);pointer-events:none;transition:opacity 180ms ease;opacity:0';
+                            (document.documentElement || document.body).appendChild(o);
+                        }
+                        o.textContent = msg;
+                        o.style.opacity = '1';
+                        clearTimeout(o._t);
+                        o._t = setTimeout(() => { o.style.opacity = '0'; }, 1300);
+                    };
+                    if (!document.pictureInPictureEnabled) { showOsd('PiP недоступен'); return; }
                     try {
-                        if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
-                        const v = [...document.querySelectorAll('video')].sort((a,b)=>(b.offsetWidth*b.offsetHeight)-(a.offsetWidth*a.offsetHeight)).find(x=>x.readyState>0&&x.offsetWidth>80);
-                        if (v) await v.requestPictureInPicture();
-                    } catch (_) {}
+                        if (document.pictureInPictureElement) {
+                            await document.exitPictureInPicture();
+                            showOsd('PiP выключен');
+                            return;
+                        }
+                        let best = null, bestScore = -1;
+                        document.querySelectorAll('video').forEach(v => {
+                            if (v.readyState === 0) return;
+                            const r = v.getBoundingClientRect();
+                            if (r.width < 120 || r.height < 80) return;
+                            const s = ((!v.paused && !v.ended) ? 1e9 : 0) + (v.muted ? 0 : 1e6) + Math.round(r.width * r.height);
+                            if (s > bestScore) { bestScore = s; best = v; }
+                        });
+                        if (!best) { showOsd('Видео не найдено'); return; }
+                        best.removeAttribute('disablePictureInPicture');
+                        best.disablePictureInPicture = false;
+                        await best.requestPictureInPicture();
+                        showOsd('PiP включён');
+                    } catch (_) {
+                        showOsd('Не удалось открыть PiP');
+                    }
                 })();)JS");
             } else if (pid == "cat-vid-speed") {
                 run_js(LR"JS((function(){

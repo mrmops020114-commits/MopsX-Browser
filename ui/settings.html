@@ -1742,6 +1742,35 @@
     }
     .cfg-status.hidden { display: none; }
   </style>
+<style>
+html:not([data-theme="snow"]):not(.is-light-wall) {
+  --luna-edge: inset 0 1px 0 #ffffff12,0 12px 36px #06071130;
+  --luna-panel: linear-gradient(125deg,#d9dcff12,transparent 58%),rgb(22 24 40 / var(--w-glass-a,.58));
+  --luna-line: rgb(225 227 255 / .17);
+  --luna-blur: blur(var(--ui-glass-blur,24px)) saturate(1.22);
+  --luna-bright: #dedbff;
+}
+
+html:not([data-theme="snow"]) body :is(.sidebar,.card) {
+  background:var(--luna-panel) !important; border-color:var(--luna-line) !important;
+  box-shadow:var(--luna-edge) !important; backdrop-filter:var(--luna-blur) !important;
+}
+html:not([data-theme="snow"]) .nav-btn.active { background:#c1b6ff23 !important; color:#efedff !important; }
+html:not([data-theme="snow"]) .row-desc { color:#bfc1d5; }
+</style>
+<style>
+html.winter-mode .brand .brand-pug-wrap svg.brand-ny-hat {
+  width: 94%;
+  height: auto;
+  aspect-ratio: 120 / 82;
+  left: 55%;
+  top: -21%;
+  transform: translateX(-50%) rotate(-3deg);
+  filter: drop-shadow(0 1px 1px rgb(22 16 32 / .26));
+}
+html.winter-mode .brand:hover .clyde-body { transform: none; }
+</style>
+<style>body :is(.row-label,.row-desc,.nav-btn,.theme-card span) { text-shadow:none !important; filter:none !important; }</style>
 </head>
 <body>
   <canvas id="settings-snow" class="settings-snow-canvas hidden" aria-hidden="true"></canvas>
@@ -2591,13 +2620,13 @@
 
           <div class="card" data-keywords="скачивания статистика загрузки пользователи счетчик github страны">
             <div class="card-title">
-              <span>Статистика скачиваний и пользователей</span>
+              <span>Статистика загрузок и активности</span>
               <span class="badge" id="dl-stats-total-badge">Загрузка...</span>
             </div>
             <div class="row">
               <div class="row-info">
-                <div class="row-label" id="dl-stats-headline">Скачали: — · Пользуются: —</div>
-                <div class="row-desc" id="dl-stats-breakdown">Загрузка данных с счётчика пользователей и GitHub Releases...</div>
+                <div class="row-label" id="dl-stats-headline">Загрузки GitHub · Активность</div>
+                <div class="row-desc" id="dl-stats-breakdown">Загрузка данных…</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button class="btn" id="btn-dl-copy-link">Ссылка на скачивание</button>
@@ -2607,7 +2636,7 @@
             <div class="row">
               <div class="row-info">
                 <div class="row-label">Страница релизов на GitHub</div>
-                <div class="row-desc">GitHub считает скачивания .exe с Releases; живой счётчик — всех пользователей при запуске MopsX</div>
+                <div class="row-desc">GitHub считает загрузки файлов релизов. Проверка профиля доступна в меню «Аналитика».</div>
               </div>
               <a class="btn" href="https://github.com/mrmops020114-commits/MopsX-Browser/releases" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Открыть Releases</a>
             </div>
@@ -4181,22 +4210,15 @@
         const head = $("dl-stats-headline");
         const desc = $("dl-stats-breakdown");
         if (!badge || !head || !desc || !data) return;
-        const gh = data.gh || {};
-        const u = data.usage || {};
-        const totalDl = Number(gh.totalDownloads || 0);
-        const totalUsers = Number(u.totalUsers || 0);
-        const activeToday = Number(u.activeToday || 0);
-        const stars = Number(gh.stars || 0);
-        const rels = Array.isArray(gh.releases) ? gh.releases : [];
-        const ccs = Array.isArray(u.countries) ? u.countries : [];
-
-        badge.textContent = `Скачали: ${totalDl} · Пользуются: ${totalUsers}`;
-        head.textContent = `Скачали (GitHub): ${totalDl} · Пользуются браузером: ${totalUsers} · Сегодня: ${activeToday} · Звёзд: ${stars}`;
-
-        const relText = rels.length ? rels.map((r) => `${r.tag}: ${r.count}`).join(", ") : "нет релизов";
-        const ccText = ccs.length ? ccs.map((c) => `${c.code}: ${c.count}`).join(", ") : "пока нет";
-        const ts = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";
-        desc.textContent = `Релизы: ${relText} · Страны: ${ccText}${ts ? " · " + ts : ""}`;
+        const gh = data.gh;
+        const usage = data.usage;
+        badge.textContent = gh ? "Загрузок · "+gh.totalDownloads : "Нет данных GitHub";
+        head.textContent = !usage ? "Данные недоступны" : usage.legacy
+          ? "Старый счётчик · Отметки установки — "+usage.installs+" · Запросы сегодня — "+usage.activeToday
+          : "Подтверждённые профили — "+usage.verified+" · Активны сегодня — "+usage.activeToday;
+        const countries = (usage?.countries || []).map(c=>c.code+" — "+c.count).join(", ");
+        const label = usage?.legacy ? "Отметки по IP, число людей неизвестно" : "Страна по IP за 30 дней";
+        desc.textContent = (countries ? label+" · "+countries : "") + (data.stale ? " · Часть данных недоступна" : "");
       }
       async function fetchDownloadStats(manual = false) {
         const badge = $("dl-stats-total-badge");
@@ -4205,7 +4227,7 @@
           if (!window.mopsStats) throw new Error("stats missing");
           const data = await window.mopsStats.loadAll(manual);
           renderCombinedStats(data);
-          if (manual) toast(`Скачали: ${data.gh.totalDownloads} · Пользуются: ${data.usage.totalUsers}`);
+          if (manual) toast(data.stale ? "Часть данных недоступна" : "Статистика обновлена");
         } catch {
           if (badge) badge.textContent = "Ошибка сети";
           if ($("dl-stats-breakdown")) $("dl-stats-breakdown").textContent = "Не удалось получить статистику";
