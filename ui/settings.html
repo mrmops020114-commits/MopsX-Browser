@@ -4003,10 +4003,12 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
       });
 
       // Native Chrome / Edge extensions (WebView2 AddBrowserExtension)
+      const HIDDEN_SYS_EXTS = new Set(["dgiklkfkllikcanfonkcabmbdfmgleag", "mhjfbmdgcfjbbpaeojofohoefgiehjai"]);
       const renderNativeExts = (items, supported = true) => {
+        const clean = Array.isArray(items) ? items.filter((e) => e && e.id && !HIDDEN_SYS_EXTS.has(e.id)) : [];
         const list = $("native-ext-list");
         const badge = $("native-ext-badge");
-        if (badge) badge.textContent = String(Array.isArray(items) ? items.length : 0);
+        if (badge) badge.textContent = String(clean.length);
         if (!list) return;
         list.innerHTML = "";
         if (!supported) {
@@ -4016,8 +4018,8 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
           list.appendChild(d);
           return;
         }
-        if (!Array.isArray(items) || items.length === 0) return;
-        items.forEach((it) => {
+        if (clean.length === 0) return;
+        clean.forEach((it) => {
           const row = document.createElement("div");
           row.className = "row";
           row.style.cssText = "padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);gap:10px;align-items:center";

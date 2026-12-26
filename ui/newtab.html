@@ -51,9 +51,15 @@
     }
     html[data-mascot="plush"] .mascot-svg { display: none !important; }
     html:not([data-mascot="plush"]) .mascot-plush { display: none !important; }
-    .mascot-svg .m1-fill { fill: #f8fafc; }
+    .mascot-svg .m1-fill { fill: url(#ntPugGrad); }
+    #ntPugGrad .pg-s0 { stop-color: var(--icon-a, #5b8af0); }
+    #ntPugGrad .pg-s1 { stop-color: var(--icon-b, #7484eb); }
+    #ntPugGrad .pg-s2 { stop-color: var(--icon-c, #9e84e8); }
+    .mascot-svg.hero-clyde { filter: drop-shadow(0 0 16px var(--icon-glow, rgba(91, 138, 240, 0.56))) drop-shadow(0 0 34px color-mix(in srgb, var(--icon-a, #5b8af0) 40%, transparent)) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.34)); }
     html[data-theme="snow"] .mascot-svg .m1-fill,
-    html.is-light-wall .mascot-svg .m1-fill { fill: #0b0b0e; }
+    html.is-light-wall .mascot-svg .m1-fill { fill: url(#ntPugGradLight); }
+    html[data-theme="snow"] .mascot-svg.hero-clyde,
+    html.is-light-wall .mascot-svg.hero-clyde { filter: drop-shadow(0 5px 14px rgba(15, 23, 42, 0.24)); }
     html[data-theme="snow"] .mascot-plush,
     html.is-light-wall .mascot-plush { filter: brightness(0.06); }
     .ny-hat { opacity: 0; transition: opacity 260ms ease; pointer-events: none; }
@@ -2945,6 +2951,16 @@ html.winter-mode .emblem-wrap:hover .clyde-body { transform: none; }
             <div class="hero-pug-rig">
               <svg class="mascot-svg hero-clyde" viewBox="5 20 90 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <defs>
+                  <linearGradient id="ntPugGrad" x1="10" y1="20" x2="88" y2="82" gradientUnits="userSpaceOnUse">
+                    <stop class="pg-s0" offset="0%" stop-color="#5b8af0"/>
+                    <stop class="pg-s1" offset="48%" stop-color="#7484eb"/>
+                    <stop class="pg-s2" offset="100%" stop-color="#9e84e8"/>
+                  </linearGradient>
+                  <linearGradient id="ntPugGradLight" x1="12" y1="22" x2="88" y2="82" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#0f172a"/>
+                    <stop offset="55%" stop-color="#1e293b"/>
+                    <stop offset="100%" stop-color="#334155"/>
+                  </linearGradient>
                   <mask id="ntIconMask">
                     <rect width="100" height="100" fill="#000"/>
                     <g class="clyde-body">

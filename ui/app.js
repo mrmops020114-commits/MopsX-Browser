@@ -25,6 +25,7 @@
     dlOpen: false,
     volOpen: false,
     spdOpen: false,
+    ytbarOpen: false,
     dlFilter: "all",
     dlSearch: "",
     transOpen: false,
@@ -34,7 +35,7 @@
     openExtPopupId: "",
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "2.5.3",
+    appVersion: "2.5.4",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -349,6 +350,7 @@
     else if (state.currOpen && currPopoverEl && !currPopoverEl.classList.contains("hidden")) activePop = currPopoverEl;
     else if (state.volOpen && volPopoverEl && !volPopoverEl.classList.contains("hidden")) activePop = volPopoverEl;
     else if (state.spdOpen && spdPopoverEl && !spdPopoverEl.classList.contains("hidden")) activePop = spdPopoverEl;
+    else if (state.ytbarOpen && ytbarPopoverEl && !ytbarPopoverEl.classList.contains("hidden")) activePop = ytbarPopoverEl;
     else if (state.aiOpen && aiPopoverEl && !aiPopoverEl.classList.contains("hidden")) activePop = aiPopoverEl;
     else if (chessPopoverEl && state.chessOpen && !chessPopoverEl.classList.contains("hidden")) activePop = chessPopoverEl;
     else if (inboxPopoverEl && state.inboxOpen && !inboxPopoverEl.classList.contains("hidden")) activePop = inboxPopoverEl;
@@ -1298,6 +1300,7 @@
     if (except !== "curr") hidePop("currOpen", currPopoverEl, 15, 140);
     if (except !== "vol") hidePop("volOpen", volPopoverEl, 15, 140);
     if (except !== "spd") hidePop("spdOpen", spdPopoverEl, 15, 140);
+    if (except !== "ytbar") hidePop("ytbarOpen", ytbarPopoverEl, 15, 140);
     if (except !== "ai") hidePop("aiOpen", aiPopoverEl, 15, 145);
     if (except !== "chess") hidePop("chessOpen", chessPopoverEl, 15, 145);
     if (except !== "inbox") hidePop("inboxOpen", inboxPopoverEl, 15, 145);
@@ -1405,6 +1408,7 @@
     if (id.includes("clean")) return ["#06b6d4", "#3b82f6"];
     if (id.includes("dark")) return ["#6366f1", "#a855f7"];
     if (id.includes("copy")) return ["#10b981", "#14b8a6"];
+    if (id.includes("yt-progress")) return ["#ec4899", "#38bdf8"];
     if (id.includes("yt") || id.includes("vid")) return ["#ef4444", "#f97316"];
     if (id.includes("scroll")) return ["#3b82f6", "#6366f1"];
     if (id.includes("zoom")) return ["#ec4899", "#f43f5e"];
@@ -1417,6 +1421,7 @@
   }
 
   const MANDATORY_PIN_EXT_ID = "ikkiomngodfmfdmeomohmjeobdgpholf";
+  const HIDDEN_SYSTEM_EXT_IDS = new Set(["dgiklkfkllikcanfonkcabmbdfmgleag", "mhjfbmdgcfjbbpaeojofohoefgiehjai"]);
   const EXT_PINNED_STORE_KEY = "mopsx_ext_pinned_v1";
   let extPinnedCache = null;
   let knownPluginIds = null;
@@ -1567,7 +1572,7 @@
       }
       const desc = document.createElement("div");
       desc.className = "plug-desc";
-      desc.textContent = ext.popup ? "Расширение Chrome · меню доступно" : ext.id;
+      desc.textContent = ext.popup ? "Меню доступно" : ext.id;
       meta.appendChild(trow);
       meta.appendChild(desc);
 
@@ -1698,7 +1703,7 @@
         delBtn.innerHTML = `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
         delBtn.addEventListener("click", (e) => {
           e.stopPropagation();
-          const next = state.plugins.filter((_, i) => i !== idx);
+          const next = state.plugins.filter((item, i) => (pl && pl.id) ? (!item || item.id !== pl.id) : (i !== idx));
           savePluginsList(next, `Удалён: ${pl.name}`);
         });
         acts.appendChild(delBtn);
@@ -4785,7 +4790,7 @@
   function dismissAllTransientUi() {
     const anyCtx = [ctxMenu, grpCtx, pageCtx, grpModal].some((m) => m && !m.classList.contains("hidden"));
     const anyPop = state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen
-      || state.calcOpen || state.currOpen || state.passgenOpen || state.volOpen || state.spdOpen || state.aiOpen || state.chessOpen || state.inboxOpen
+      || state.calcOpen || state.currOpen || state.passgenOpen || state.volOpen || state.spdOpen || state.ytbarOpen || state.aiOpen || state.chessOpen || state.inboxOpen
       || state.plugMoreOpen || state.findOpen || !!state.openPanel;
     if (anyPop) {
       closeAllPopovers();
@@ -5426,6 +5431,7 @@
           closeAllCtxMenus();
           const prevTabId = state.activeId;
           state.activeId = msg.id;
+          if (state.chessOpen) syncChessPopoverUi();
           if (prevTabId !== msg.id && !document.documentElement.classList.contains("quiet-ui")) {
             const pIdx = state.tabs.findIndex((x) => x.id === prevTabId);
             const nIdx = state.tabs.findIndex((x) => x.id === msg.id);
@@ -5577,7 +5583,7 @@
 
         case "native_ext_list":
           if (Array.isArray(msg.items)) {
-            state.nativeExts = msg.items;
+            state.nativeExts = msg.items.filter((e) => e && e.id && !HIDDEN_SYSTEM_EXT_IDS.has(e.id));
             updatePlugBadge();
             if (state.plugOpen) renderPlugPopover();
           }
@@ -5588,6 +5594,8 @@
             let needsCatalogUpgrade = false;
             const catChess = PLUG_CATALOG.find((c) => c && c.id === "cat-chess-assist");
             const catAudio = PLUG_CATALOG.find((c) => c && c.id === "cat-audio-boost");
+            const catYtBar = PLUG_CATALOG.find((c) => c && c.id === "cat-yt-progress");
+            const ytbMarkRe = /\/\*MOPSX_YTBAR_CFG\*\/[\s\S]*?\/\*END_MOPSX_YTBAR_CFG\*\/\s*/;
             const synced = msg.plugins.map((pl) => {
               if (pl && pl.id === "cat-chess-assist" && catChess && pl.js !== catChess.js) {
                 needsCatalogUpgrade = true;
@@ -5596,6 +5604,16 @@
               if (pl && pl.id === "cat-audio-boost" && catAudio && (pl.js !== catAudio.js || pl.name !== catAudio.name)) {
                 needsCatalogUpgrade = true;
                 return { ...pl, name: catAudio.name, desc: catAudio.desc, js: catAudio.js };
+              }
+              if (pl && pl.id === "cat-yt-progress" && catYtBar) {
+                const curBody = String(pl.js || "").replace(ytbMarkRe, "");
+                const catBody = String(catYtBar.js || "").replace(ytbMarkRe, "");
+                if (curBody !== catBody) {
+                  const hdrMatch = String(pl.js || "").match(ytbMarkRe);
+                  const hdr = hdrMatch ? hdrMatch[0] : `/*MOPSX_YTBAR_CFG*/window.__mopsxYtBarCfg=${JSON.stringify(ytbarCfg)};/*END_MOPSX_YTBAR_CFG*/\n`;
+                  needsCatalogUpgrade = true;
+                  return { ...pl, desc: catYtBar.desc, js: hdr + catBody };
+                }
               }
               return pl;
             });
@@ -5611,6 +5629,7 @@
             }
             updatePlugBadge();
             if (state.plugOpen) renderPlugPopover();
+            if (state.chessOpen) syncChessPopoverUi();
             if (state.openPanel === "settings") renderPanel();
             if (newlyAdded.length && activeConfirmId === -1) {
               const np = newlyAdded[0];
@@ -6049,6 +6068,7 @@
   const currPopoverEl = $("curr-popover");
   const volPopoverEl = $("vol-popover");
   const spdPopoverEl = $("spd-popover");
+  const ytbarPopoverEl = $("ytbar-popover");
   const aiPopoverEl = $("ai-popover");
   const chessPopoverEl = $("chess-popover");
   const inboxPopoverEl = $("inbox-popover");
@@ -6416,7 +6436,10 @@
     const desc = $("chess-pop-desc");
     const pl = state.plugins.find((p) => p && p.id === "cat-chess-assist");
     const isOn = !!(pl && pl.enabled);
-    if (chk) chk.checked = isOn;
+    if (chk) {
+      chk.checked = isOn;
+      chk.closest(".switch")?.classList.toggle("on", isOn);
+    }
     if (lbl) {
       lbl.textContent = isOn ? "Включён" : "Выключен";
       lbl.classList.toggle("on", isOn);
@@ -6473,6 +6496,7 @@
     $("btn-plug-passgen")?.classList.toggle("active", !!state.passgenOpen);
     $("btn-plug-gain")?.classList.toggle("active", !!state.volOpen);
     $("btn-plug-spd")?.classList.toggle("active", !!state.spdOpen);
+    $("btn-plug-ytbar")?.classList.toggle("active", !!state.ytbarOpen);
     $("btn-plug-ai")?.classList.toggle("active", !!state.aiOpen);
     $("btn-plug-chess")?.classList.toggle("active", !!state.chessOpen);
     $("btn-panel-inbox")?.classList.toggle("active", !!state.inboxOpen);
@@ -6488,6 +6512,7 @@
     { id: "cat-pomodoro",      btnId: "btn-plug-pomo",   title: "Фокус-таймер 25 мин", kind: "trigger" },
     { id: "cat-pip-video",     btnId: "btn-plug-pip",    title: "Картинка в картинке", kind: "trigger" },
     { id: "cat-vid-speed",     btnId: "btn-plug-spd",    title: "Скорость видео",      kind: "spd" },
+    { id: "cat-yt-progress",   btnId: "btn-plug-ytbar",  title: "Ползунок YouTube",    kind: "ytbar" },
     { id: "cat-yt-frame-shot", btnId: "btn-plug-shot",   title: "Скриншот кадра PNG",  kind: "trigger" },
     { id: "cat-media-loop",    btnId: "btn-plug-loop",   title: "Повтор отрезка A–B",  kind: "trigger" },
     { id: "cat-color-picker",  btnId: "btn-plug-pick",   title: "Пипетка цвета",       kind: "trigger" },
@@ -6497,7 +6522,7 @@
     { id: "cat-unlock-scroll", btnId: "btn-plug-scroll", title: "Разблокировать скролл", kind: "trigger" }
   ];
   const PLUG_TB_LAYOUT_KEY = "mopsx_plug_tb_layout_v1";
-  const PLUG_TB_MAX_INLINE = 8;
+  const PLUG_TB_MAX_INLINE = 10;
   let plugTbLayoutCache = null;
   let plugDragId = null;
   function loadPlugTbLayout() {
@@ -6553,6 +6578,7 @@
     if (meta.kind === "passgen") { togglePassgenPopover(undefined, anchorEl); return; }
     if (meta.kind === "vol") { toggleVolPopover(undefined, anchorEl); return; }
     if (meta.kind === "spd") { toggleSpdPopover(undefined, anchorEl); return; }
+    if (meta.kind === "ytbar") { toggleYtbarPopover(undefined, anchorEl); return; }
     if (meta.kind === "ai") { toggleAiPopover(undefined, anchorEl); return; }
     if (meta.kind === "chess") {
       toggleChessPopover(undefined, anchorEl);
@@ -6591,6 +6617,7 @@
     if (!enabledSet.has("cat-pass-gen") && state.passgenOpen) togglePassgenPopover(false);
     if (!enabledSet.has("cat-audio-boost") && state.volOpen) toggleVolPopover(false);
     if (!enabledSet.has("cat-vid-speed") && state.spdOpen) toggleSpdPopover(false);
+    if (!enabledSet.has("cat-yt-progress") && state.ytbarOpen) toggleYtbarPopover(false);
     if (!enabledSet.has("cat-ai-assist") && state.aiOpen) toggleAiPopover(false);
     if (!enabledSet.has("cat-chess-assist") && state.chessOpen) syncChessPopoverUi();
     const visibleCandidates = ordered.filter((m) => !hiddenSet.has(m.id));
@@ -6650,6 +6677,7 @@
         (meta.kind === "passgen" && state.passgenOpen) ||
         (meta.kind === "vol" && state.volOpen) ||
         (meta.kind === "spd" && state.spdOpen) ||
+        (meta.kind === "ytbar" && state.ytbarOpen) ||
         (meta.kind === "ai" && state.aiOpen) ||
         (meta.kind === "chess" && state.chessOpen);
       b.className = "icon-btn plug-tb-btn" + (isActive ? " active" : "") + (isPaused ? " is-paused" : "");
@@ -7115,6 +7143,169 @@
   $("plug-more-close")?.addEventListener("click", () => togglePlugMorePopover(false));
   $("plug-more-reset")?.addEventListener("click", () => resetPlugTbLayout());
 
+
+  // --- YouTube Progress Bar Customizer Popover ---
+  const YTBAR_CFG_KEY = "mopsx_yt_bar_cfg_v1";
+  const YTBAR_BARS = {
+    nyan:    { label: "Nyan Cat", grad: "linear-gradient(180deg,#ff0000 0% 16.66%,#ff9900 16.66% 33.33%,#ffff00 33.33% 50%,#33ff00 50% 66.66%,#0099ff 66.66% 83.33%,#6633ff 83.33% 100%)", glow: "#ff66cc" },
+    mopsx:   { label: "MopsX",    grad: "linear-gradient(90deg,#5b8af0 0%,#7484eb 50%,#c084fc 100%)", glow: "#818cf8" },
+    neon:    { label: "Неон",     grad: "linear-gradient(90deg,#00f5ff 0%,#8b5cf6 50%,#ff2e93 100%)", glow: "#00f5ff" },
+    fire:    { label: "Огонь",    grad: "linear-gradient(90deg,#ff2e00 0%,#ff8c00 50%,#ffe600 100%)", glow: "#ff7b00" },
+    ice:     { label: "Лёд",      grad: "linear-gradient(90deg,#cffafe 0%,#38bdf8 55%,#2563eb 100%)", glow: "#38bdf8" },
+    sakura:  { label: "Сакура",   grad: "linear-gradient(90deg,#fda4af 0%,#f472b6 50%,#c084fc 100%)", glow: "#f472b6" },
+    emerald: { label: "Изумруд",  grad: "linear-gradient(90deg,#34d399 0%,#10b981 50%,#06b6d4 100%)", glow: "#10b981" },
+    custom:  { label: "Свой",     grad: "", glow: "" }
+  };
+  const ytbSvgUri = (s) => "data:image/svg+xml;utf8," + encodeURIComponent(s);
+  const YTBAR_KNOBS = {
+    nyan:   { label: "Nyan Cat", url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 18" shape-rendering="crispEdges"><rect x="9" y="0" width="17" height="1" fill="#000000"/><rect x="8" y="1" width="1" height="1" fill="#000000"/><rect x="9" y="1" width="17" height="1" fill="#f7c88d"/><rect x="26" y="1" width="1" height="1" fill="#000000"/><rect x="7" y="2" width="1" height="1" fill="#000000"/><rect x="8" y="2" width="2" height="1" fill="#f7c88d"/><rect x="10" y="2" width="15" height="1" fill="#ff99ff"/><rect x="25" y="2" width="2" height="1" fill="#f7c88d"/><rect x="27" y="2" width="1" height="1" fill="#000000"/><rect x="7" y="3" width="1" height="1" fill="#000000"/><rect x="8" y="3" width="1" height="1" fill="#f7c88d"/><rect x="9" y="3" width="4" height="1" fill="#ff99ff"/><rect x="13" y="3" width="1" height="1" fill="#ff2e93"/><rect x="14" y="3" width="3" height="1" fill="#ff99ff"/><rect x="17" y="3" width="1" height="1" fill="#ff2e93"/><rect x="18" y="3" width="5" height="1" fill="#ff99ff"/><rect x="23" y="3" width="1" height="1" fill="#ff2e93"/><rect x="24" y="3" width="3" height="1" fill="#ff99ff"/><rect x="27" y="3" width="1" height="1" fill="#000000"/><rect x="7" y="4" width="1" height="1" fill="#000000"/><rect x="8" y="4" width="1" height="1" fill="#f7c88d"/><rect x="9" y="4" width="7" height="1" fill="#ff99ff"/><rect x="16" y="4" width="1" height="1" fill="#ff2e93"/><rect x="17" y="4" width="10" height="1" fill="#ff99ff"/><rect x="27" y="4" width="1" height="1" fill="#000000"/><rect x="7" y="5" width="1" height="1" fill="#000000"/><rect x="8" y="5" width="1" height="1" fill="#f7c88d"/><rect x="9" y="5" width="2" height="1" fill="#ff99ff"/><rect x="11" y="5" width="1" height="1" fill="#ff2e93"/><rect x="12" y="5" width="7" height="1" fill="#ff99ff"/><rect x="19" y="5" width="1" height="1" fill="#ff2e93"/><rect x="20" y="5" width="3" height="1" fill="#ff99ff"/><rect x="23" y="5" width="2" height="1" fill="#000000"/><rect x="27" y="5" width="2" height="1" fill="#000000"/><rect x="7" y="6" width="1" height="1" fill="#000000"/><rect x="8" y="6" width="1" height="1" fill="#f7c88d"/><rect x="9" y="6" width="13" height="1" fill="#ff99ff"/><rect x="22" y="6" width="1" height="1" fill="#000000"/><rect x="23" y="6" width="2" height="1" fill="#999999"/><rect x="25" y="6" width="2" height="1" fill="#000000"/><rect x="27" y="6" width="2" height="1" fill="#999999"/><rect x="29" y="6" width="1" height="1" fill="#000000"/><rect x="3" y="7" width="5" height="1" fill="#000000"/><rect x="8" y="7" width="1" height="1" fill="#f7c88d"/><rect x="9" y="7" width="4" height="1" fill="#ff99ff"/><rect x="13" y="7" width="1" height="1" fill="#ff2e93"/><rect x="14" y="7" width="7" height="1" fill="#ff99ff"/><rect x="21" y="7" width="1" height="1" fill="#000000"/><rect x="22" y="7" width="8" height="1" fill="#999999"/><rect x="30" y="7" width="1" height="1" fill="#000000"/><rect x="2" y="8" width="1" height="1" fill="#000000"/><rect x="3" y="8" width="4" height="1" fill="#999999"/><rect x="7" y="8" width="1" height="1" fill="#000000"/><rect x="8" y="8" width="1" height="1" fill="#f7c88d"/><rect x="9" y="8" width="8" height="1" fill="#ff99ff"/><rect x="17" y="8" width="1" height="1" fill="#ff2e93"/><rect x="18" y="8" width="3" height="1" fill="#ff99ff"/><rect x="21" y="8" width="1" height="1" fill="#000000"/><rect x="22" y="8" width="8" height="1" fill="#999999"/><rect x="30" y="8" width="1" height="1" fill="#000000"/><rect x="1" y="9" width="1" height="1" fill="#000000"/><rect x="2" y="9" width="5" height="1" fill="#999999"/><rect x="7" y="9" width="1" height="1" fill="#000000"/><rect x="8" y="9" width="1" height="1" fill="#f7c88d"/><rect x="9" y="9" width="11" height="1" fill="#ff99ff"/><rect x="20" y="9" width="1" height="1" fill="#000000"/><rect x="21" y="9" width="2" height="1" fill="#999999"/><rect x="23" y="9" width="1" height="1" fill="#ffffff"/><rect x="24" y="9" width="1" height="1" fill="#000000"/><rect x="25" y="9" width="3" height="1" fill="#999999"/><rect x="28" y="9" width="1" height="1" fill="#ffffff"/><rect x="29" y="9" width="2" height="1" fill="#999999"/><rect x="31" y="9" width="1" height="1" fill="#000000"/><rect x="1" y="10" width="1" height="1" fill="#000000"/><rect x="2" y="10" width="2" height="1" fill="#999999"/><rect x="4" y="10" width="2" height="1" fill="#000000"/><rect x="7" y="10" width="1" height="1" fill="#000000"/><rect x="8" y="10" width="1" height="1" fill="#f7c88d"/><rect x="9" y="10" width="2" height="1" fill="#ff99ff"/><rect x="11" y="10" width="1" height="1" fill="#ff2e93"/><rect x="12" y="10" width="8" height="1" fill="#ff99ff"/><rect x="20" y="10" width="1" height="1" fill="#000000"/><rect x="21" y="10" width="2" height="1" fill="#999999"/><rect x="23" y="10" width="2" height="1" fill="#000000"/><rect x="25" y="10" width="3" height="1" fill="#999999"/><rect x="28" y="10" width="2" height="1" fill="#000000"/><rect x="30" y="10" width="1" height="1" fill="#999999"/><rect x="31" y="10" width="1" height="1" fill="#000000"/><rect x="2" y="11" width="2" height="1" fill="#000000"/><rect x="7" y="11" width="1" height="1" fill="#000000"/><rect x="8" y="11" width="1" height="1" fill="#f7c88d"/><rect x="9" y="11" width="10" height="1" fill="#ff99ff"/><rect x="19" y="11" width="1" height="1" fill="#000000"/><rect x="20" y="11" width="2" height="1" fill="#999999"/><rect x="22" y="11" width="1" height="1" fill="#ff9999"/><rect x="23" y="11" width="1" height="1" fill="#000000"/><rect x="24" y="11" width="2" height="1" fill="#999999"/><rect x="26" y="11" width="1" height="1" fill="#000000"/><rect x="27" y="11" width="2" height="1" fill="#999999"/><rect x="29" y="11" width="1" height="1" fill="#ff9999"/><rect x="30" y="11" width="1" height="1" fill="#999999"/><rect x="31" y="11" width="1" height="1" fill="#000000"/><rect x="7" y="12" width="1" height="1" fill="#000000"/><rect x="8" y="12" width="1" height="1" fill="#f7c88d"/><rect x="9" y="12" width="4" height="1" fill="#ff99ff"/><rect x="13" y="12" width="1" height="1" fill="#ff2e93"/><rect x="14" y="12" width="5" height="1" fill="#ff99ff"/><rect x="19" y="12" width="1" height="1" fill="#000000"/><rect x="20" y="12" width="2" height="1" fill="#999999"/><rect x="22" y="12" width="1" height="1" fill="#ff9999"/><rect x="23" y="12" width="6" height="1" fill="#000000"/><rect x="29" y="12" width="1" height="1" fill="#ff9999"/><rect x="30" y="12" width="1" height="1" fill="#999999"/><rect x="31" y="12" width="1" height="1" fill="#000000"/><rect x="7" y="13" width="1" height="1" fill="#000000"/><rect x="8" y="13" width="1" height="1" fill="#f7c88d"/><rect x="9" y="13" width="11" height="1" fill="#ff99ff"/><rect x="20" y="13" width="1" height="1" fill="#000000"/><rect x="21" y="13" width="10" height="1" fill="#999999"/><rect x="31" y="13" width="1" height="1" fill="#000000"/><rect x="7" y="14" width="1" height="1" fill="#000000"/><rect x="8" y="14" width="2" height="1" fill="#f7c88d"/><rect x="10" y="14" width="10" height="1" fill="#ff99ff"/><rect x="20" y="14" width="2" height="1" fill="#000000"/><rect x="22" y="14" width="8" height="1" fill="#999999"/><rect x="30" y="14" width="2" height="1" fill="#000000"/><rect x="8" y="15" width="1" height="1" fill="#000000"/><rect x="9" y="15" width="11" height="1" fill="#f7c88d"/><rect x="22" y="15" width="8" height="1" fill="#000000"/><rect x="9" y="16" width="2" height="1" fill="#000000"/><rect x="11" y="16" width="2" height="1" fill="#999999"/><rect x="13" y="16" width="1" height="1" fill="#000000"/><rect x="16" y="16" width="1" height="1" fill="#000000"/><rect x="17" y="16" width="2" height="1" fill="#999999"/><rect x="19" y="16" width="1" height="1" fill="#000000"/><rect x="22" y="16" width="1" height="1" fill="#000000"/><rect x="23" y="16" width="2" height="1" fill="#999999"/><rect x="25" y="16" width="1" height="1" fill="#000000"/><rect x="28" y="16" width="1" height="1" fill="#000000"/><rect x="29" y="16" width="2" height="1" fill="#999999"/><rect x="31" y="16" width="1" height="1" fill="#000000"/><rect x="10" y="17" width="4" height="1" fill="#000000"/><rect x="16" y="17" width="4" height="1" fill="#000000"/><rect x="22" y="17" width="4" height="1" fill="#000000"/><rect x="28" y="17" width="4" height="1" fill="#000000"/></svg>') },
+    mops:   { label: "МопсX",    url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 30"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8af0"/><stop offset="0.5" stop-color="#7484eb"/><stop offset="1" stop-color="#c084fc"/></linearGradient></defs><path d="M9 9 C6 6 2 8 2 14 C2 19 4 21 6.5 21 C8.5 21 9 17 10 13Z" fill="url(#g)" stroke="#0f172a" stroke-width="1.5"/><path d="M27 9 C30 6 34 8 34 14 C34 19 32 21 29.5 21 C27.5 21 27 17 26 13Z" fill="url(#g)" stroke="#0f172a" stroke-width="1.5"/><path d="M18 4 C25 4 29 7 29.5 14 C30 21 27 27 18 27 C9 27 6 21 6.5 14 C7 7 11 4 18 4Z" fill="url(#g)" stroke="#0f172a" stroke-width="1.6"/><rect x="11" y="12.5" width="4.5" height="6.2" rx="2.2" fill="#0b0d14"/><rect x="20.5" y="12.5" width="4.5" height="6.2" rx="2.2" fill="#0b0d14"/><path d="M18 19.5 C19.8 19.5 21 20.4 20.6 21.4 C20 22.3 19 23.2 18 23.2 C17 23.2 16 22.3 15.4 21.4 C15 20.4 16.2 19.5 18 19.5Z" fill="#0b0d14"/></svg>') },
+    orb:    { label: "Светяшка", url: "" },
+    fire:   { label: "Огонь",    url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="24">🔥</text></svg>') },
+    bolt:   { label: "Молния",   url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="24">⚡</text></svg>') },
+    star:   { label: "Звезда",   url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="24">⭐</text></svg>') },
+    heart:  { label: "Сердце",   url: ytbSvgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="25" text-anchor="middle" font-size="24">💜</text></svg>') },
+    none:   { label: "Без",      url: "" },
+    custom: { label: "URL GIF",  url: "" }
+  };
+  const YTBAR_DEFAULT = { bar: "nyan", knob: "nyan", c1: "#ff2e93", c2: "#38bdf8", height: 5, knobSize: 30, glow: 8, bob: true, flow: true, customUrl: "" };
+  function loadYtbarCfg() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(YTBAR_CFG_KEY) || "null");
+      return raw && typeof raw === "object" ? { ...YTBAR_DEFAULT, ...raw } : { ...YTBAR_DEFAULT };
+    } catch { return { ...YTBAR_DEFAULT }; }
+  }
+  let ytbarCfg = loadYtbarCfg();
+  let ytbarSaveTimer = null;
+  function safeYtbUrl(u) {
+    const s = String(u || "").trim();
+    return (/^https?:\/\/[^\s"'()<>]+$/i.test(s) || /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(s)) ? s : "";
+  }
+  function pushYtbarCfg(immediate) {
+    try { localStorage.setItem(YTBAR_CFG_KEY, JSON.stringify(ytbarCfg)); } catch {}
+    const doPush = () => {
+      const markerRe = /\/\*MOPSX_YTBAR_CFG\*\/[\s\S]*?\/\*END_MOPSX_YTBAR_CFG\*\/\s*/;
+      const header = `/*MOPSX_YTBAR_CFG*/window.__mopsxYtBarCfg=${JSON.stringify(ytbarCfg)};/*END_MOPSX_YTBAR_CFG*/\n`;
+      const catDef = PLUG_CATALOG.find((c) => c && c.id === "cat-yt-progress");
+      let idx = state.plugins.findIndex((p) => p && p.id === "cat-yt-progress");
+      if (idx < 0 && catDef) {
+        const fresh = { ...catDef, enabled: true, builtin: false, js: header + String(catDef.js || "").replace(markerRe, "") };
+        savePluginsList([...state.plugins, fresh]);
+        return;
+      }
+      if (idx >= 0) {
+        const next = state.plugins.map((p, i) => {
+          if (i !== idx) return p;
+          const base = String(catDef ? catDef.js : (p.js || "")).replace(markerRe, "");
+          return { ...p, enabled: true, js: header + base };
+        });
+        savePluginsList(next);
+      }
+    };
+    clearTimeout(ytbarSaveTimer);
+    if (immediate) doPush();
+    else ytbarSaveTimer = setTimeout(doPush, 180);
+  }
+  function syncYtbarUi() {
+    const bp = YTBAR_BARS[ytbarCfg.bar] || YTBAR_BARS.nyan;
+    const grad = ytbarCfg.bar === "custom" ? `linear-gradient(90deg,${ytbarCfg.c1},${ytbarCfg.c2})` : bp.grad;
+    const glowCol = ytbarCfg.bar === "custom" ? ytbarCfg.c2 : bp.glow;
+    if ($("ytb-active-pill")) $("ytb-active-pill").textContent = bp.label;
+    const track = document.querySelector("#ytbar-popover .ytb-prev-track");
+    const fill = $("ytb-prev-fill");
+    const knob = $("ytb-prev-knob");
+    const h = Math.max(3, Math.min(10, Number(ytbarCfg.height) || 5));
+    const ks = Math.max(16, Math.min(44, Number(ytbarCfg.knobSize) || 30));
+    const gl = Math.max(0, Math.min(20, Number(ytbarCfg.glow) || 0));
+    if (track) track.style.height = `${h}px`;
+    if (fill) {
+      fill.style.background = grad;
+      fill.style.boxShadow = gl > 0 ? `0 0 ${gl}px ${glowCol}` : "none";
+      fill.classList.toggle("is-flow", !!ytbarCfg.flow);
+    }
+    if (knob) {
+      const url = ytbarCfg.knob === "custom" ? safeYtbUrl(ytbarCfg.customUrl) : (YTBAR_KNOBS[ytbarCfg.knob]?.url || "");
+      knob.classList.toggle("is-bob", !!ytbarCfg.bob && !!url && ytbarCfg.knob !== "none");
+      if (ytbarCfg.knob === "none") {
+        knob.style.cssText = `width:10px;height:10px;border-radius:999px;background:${glowCol};border:0;box-shadow:none;`;
+      } else if (ytbarCfg.knob === "orb" || !url) {
+        const os = Math.max(12, Math.min(24, Math.round(ks * 0.56)));
+        knob.style.cssText = `width:${os}px;height:${os}px;border-radius:999px;background:${grad};border:2px solid #fff;box-shadow:0 0 ${Math.max(4, gl + 4)}px ${glowCol};`;
+      } else {
+        const kw = ytbarCfg.knob === "nyan" ? Math.round(ks * 1.88) : ks;
+        const kh = ks;
+        knob.style.cssText = `width:${kw}px;height:${kh}px;border-radius:0;background-color:transparent;border:0;filter:drop-shadow(0 0 ${Math.max(2, Math.round(gl * 0.7))}px ${glowCol});background-image:url("${url.replace(/"/g, "%22")}");background-position:center;background-size:contain;background-repeat:no-repeat;image-rendering:${ytbarCfg.knob === "nyan" ? "pixelated" : "auto"};`;
+      }
+    }
+    const barGrid = $("ytb-bar-grid");
+    if (barGrid && !barGrid.children.length) {
+      Object.entries(YTBAR_BARS).forEach(([k, p]) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ytb-chip"; b.dataset.bar = k;
+        const sw = document.createElement("span"); sw.className = "ytb-sw";
+        sw.style.background = k === "custom" ? `linear-gradient(90deg,${ytbarCfg.c1},${ytbarCfg.c2})` : p.grad;
+        b.append(sw, document.createTextNode(p.label));
+        b.addEventListener("click", () => { ytbarCfg.bar = k; syncYtbarUi(); pushYtbarCfg(true); });
+        barGrid.appendChild(b);
+      });
+    }
+    barGrid?.querySelectorAll(".ytb-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.bar === ytbarCfg.bar);
+      if (b.dataset.bar === "custom") {
+        const sw = b.querySelector(".ytb-sw");
+        if (sw) sw.style.background = `linear-gradient(90deg,${ytbarCfg.c1},${ytbarCfg.c2})`;
+      }
+    });
+    const knobGrid = $("ytb-knob-grid");
+    if (knobGrid && !knobGrid.children.length) {
+      Object.entries(YTBAR_KNOBS).forEach(([k, p]) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "ytb-chip"; b.dataset.knob = k; b.textContent = p.label;
+        b.addEventListener("click", () => { ytbarCfg.knob = k; syncYtbarUi(); pushYtbarCfg(true); });
+        knobGrid.appendChild(b);
+      });
+    }
+    knobGrid?.querySelectorAll(".ytb-chip").forEach((b) => b.classList.toggle("active", b.dataset.knob === ytbarCfg.knob));
+    $("ytb-custom-colors")?.classList.toggle("hidden", ytbarCfg.bar !== "custom");
+    $("ytb-custom-url")?.classList.toggle("hidden", ytbarCfg.knob !== "custom");
+    if ($("ytb-c1")) $("ytb-c1").value = ytbarCfg.c1;
+    if ($("ytb-c2")) $("ytb-c2").value = ytbarCfg.c2;
+    if ($("ytb-custom-url") && document.activeElement !== $("ytb-custom-url")) $("ytb-custom-url").value = ytbarCfg.customUrl || "";
+    if ($("ytb-height")) $("ytb-height").value = String(h);
+    if ($("ytb-height-val")) $("ytb-height-val").textContent = `${h}px`;
+    if ($("ytb-size")) $("ytb-size").value = String(ks);
+    if ($("ytb-size-val")) $("ytb-size-val").textContent = `${ks}px`;
+    if ($("ytb-glow")) $("ytb-glow").value = String(gl);
+    if ($("ytb-glow-val")) $("ytb-glow-val").textContent = `${gl}px`;
+    if ($("ytb-bob")) $("ytb-bob").checked = !!ytbarCfg.bob;
+    if ($("ytb-flow")) $("ytb-flow").checked = !!ytbarCfg.flow;
+  }
+  function toggleYtbarPopover(forceState, anchorBtn) {
+    const next = typeof forceState === "boolean" ? forceState : !state.ytbarOpen;
+    state.ytbarOpen = next;
+    if (ytbarPopoverEl) {
+      if (next) {
+        closeAllPopovers("ytbar");
+        syncYtbarUi();
+        ytbarPopoverEl.classList.remove("hidden");
+        placeToolPopover(ytbarPopoverEl, anchorBtn || $("btn-plug-ytbar") || $("btn-plug-more") || $("btn-panel-plugins"));
+        popSlide(ytbarPopoverEl, true, { dir: "down", rad: 15, durOpen: 210 });
+      } else {
+        popSlide(ytbarPopoverEl, false, { dir: "down", rad: 15, durClose: 140 });
+      }
+    }
+    syncToolBtnActive();
+  }
+  $("ytb-close")?.addEventListener("click", () => toggleYtbarPopover(false));
+  $("ytb-reset")?.addEventListener("click", () => { ytbarCfg = { ...YTBAR_DEFAULT }; syncYtbarUi(); pushYtbarCfg(true); showToast("Ползунок YouTube: Nyan Cat"); });
+  $("ytb-c1")?.addEventListener("input", (e) => { ytbarCfg.c1 = e.target.value; syncYtbarUi(); pushYtbarCfg(false); });
+  $("ytb-c2")?.addEventListener("input", (e) => { ytbarCfg.c2 = e.target.value; syncYtbarUi(); pushYtbarCfg(false); });
+  $("ytb-custom-url")?.addEventListener("change", (e) => { ytbarCfg.customUrl = e.target.value.trim(); syncYtbarUi(); pushYtbarCfg(true); });
+  $("ytb-height")?.addEventListener("input", (e) => { ytbarCfg.height = Number(e.target.value); syncYtbarUi(); pushYtbarCfg(false); });
+  $("ytb-size")?.addEventListener("input", (e) => { ytbarCfg.knobSize = Number(e.target.value); syncYtbarUi(); pushYtbarCfg(false); });
+  $("ytb-glow")?.addEventListener("input", (e) => { ytbarCfg.glow = Number(e.target.value); syncYtbarUi(); pushYtbarCfg(false); });
+  $("ytb-bob")?.addEventListener("change", (e) => { ytbarCfg.bob = !!e.target.checked; syncYtbarUi(); pushYtbarCfg(true); });
+  $("ytb-flow")?.addEventListener("change", (e) => { ytbarCfg.flow = !!e.target.checked; syncYtbarUi(); pushYtbarCfg(true); });
   $("spd-close")?.addEventListener("click", () => toggleSpdPopover(false));
   $("spd-reset")?.addEventListener("click", () => setTabSpeed(1, true));
   $("spd-minus")?.addEventListener("click", () => setTabSpeed(getActiveSpeed() - 0.25, true));
@@ -7145,6 +7336,7 @@
   if (currPopoverEl) new ResizeObserver(() => { if (state.currOpen && !popAnim.active) reportPopover(); }).observe(currPopoverEl);
   if (volPopoverEl) new ResizeObserver(() => { if (state.volOpen && !popAnim.active) reportPopover(); }).observe(volPopoverEl);
   if (spdPopoverEl) new ResizeObserver(() => { if (state.spdOpen && !popAnim.active) reportPopover(); }).observe(spdPopoverEl);
+  if (ytbarPopoverEl) new ResizeObserver(() => { if (state.ytbarOpen && !popAnim.active) reportPopover(); }).observe(ytbarPopoverEl);
   if (aiPopoverEl) new ResizeObserver(() => { if (state.aiOpen && !popAnim.active) reportPopover(); }).observe(aiPopoverEl);
   if (chessPopoverEl) new ResizeObserver(() => { if (state.chessOpen && !popAnim.active) reportPopover(); }).observe(chessPopoverEl);
   if (inboxPopoverEl) new ResizeObserver(() => { if (state.inboxOpen && !popAnim.active) reportPopover(); }).observe(inboxPopoverEl);
@@ -7161,6 +7353,7 @@
     if (state.currOpen && currPopoverEl && !currPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-curr")) { closeCurrPicker(); toggleCurrPopover(false); }
     if (state.volOpen && volPopoverEl && !volPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-gain,#btn-plug-more")) toggleVolPopover(false);
     if (state.spdOpen && spdPopoverEl && !spdPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-spd,#btn-plug-more")) toggleSpdPopover(false);
+    if (state.ytbarOpen && ytbarPopoverEl && !ytbarPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-ytbar,#btn-plug-more")) toggleYtbarPopover(false);
     if (state.aiOpen && aiPopoverEl && !aiPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-ai,#btn-plug-more")) toggleAiPopover(false);
     if (state.chessOpen && chessPopoverEl && !chessPopoverEl.contains(e.target) && !e.target.closest("#btn-plug-chess,#btn-plug-more")) toggleChessPopover(false);
     if (state.inboxOpen && inboxPopoverEl && !inboxPopoverEl.contains(e.target) && !e.target.closest("#btn-panel-inbox")) toggleInboxPopover(false);
@@ -7576,7 +7769,7 @@
       if (document.hidden || state.updateOpen || state.openPanel) return;
       if (confirmModalEl && !confirmModalEl.classList.contains("hidden")) return;
       if (grpModal && !grpModal.classList.contains("hidden")) return;
-      if (state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen || state.calcOpen || state.currOpen || state.volOpen || state.spdOpen || state.aiOpen || state.chessOpen || state.inboxOpen || state.plugMoreOpen || state.findOpen) return;
+      if (state.bmOpen || state.histOpen || state.dlOpen || state.transOpen || state.plugOpen || state.calcOpen || state.currOpen || state.volOpen || state.spdOpen || state.ytbarOpen || state.aiOpen || state.chessOpen || state.inboxOpen || state.plugMoreOpen || state.findOpen) return;
     }
     closeAllPopovers();
     fbPicked = fbState.rating || 0;

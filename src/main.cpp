@@ -64,7 +64,7 @@ static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr UINT WM_APP_EXT_INSTALL_DONE = WM_APP + 17;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.5.3";
+static constexpr const char* kAppVersion = "2.5.4";
 static constexpr const char* kExtMandatoryPinId = "ikkiomngodfmfdmeomohmjeobdgpholf";
 
 struct SuggestResult {
@@ -5042,6 +5042,10 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     std::wstring ExtPopupsPath() const { return data_dir + L"\\ext_popups.json"; }
 
+    static bool IsBuiltinSystemExtId(std::string_view id) {
+        return id == "dgiklkfkllikcanfonkcabmbdfmgleag" || id == "mhjfbmdgcfjbbpaeojofohoefgiehjai";
+    }
+
     static bool IsValidExtId(std::string_view id) {
         if (id.size() != 32) return false;
         for (char c : id) if (c < 'a' || c > 'p') return false;
@@ -5284,6 +5288,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         std::string nm_u8 = nm_w ? WideToUtf8(nm_w) : "";
                         if (id_w) CoTaskMemFree(id_w);
                         if (nm_w) CoTaskMemFree(nm_w);
+                        if (IsBuiltinSystemExtId(id_u8)) continue;
                         std::string pop = popups.count(id_u8) ? NormalizeExtRelPath(popups[id_u8]) : "";
                         if (!pop.empty() && !IsSafeExtRelPath(pop)) pop.clear();
                         std::string icon_uri;
@@ -5516,10 +5521,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     if (cur == id) {
                         auto* done = MakeCallback<ICoreWebView2BrowserExtensionRemoveCompletedHandler, HRESULT>(
                             IID_ICoreWebView2BrowserExtensionRemoveCompletedHandler,
-                            [this, id, keep_wv](HRESULT) -> HRESULT {
-                                auto popups = LoadExtPopups();
-                                if (popups.erase(id)) SaveExtPopups(popups);
-                                EmitEvent("toast", "\"text\":\"Расширение удалено\"");
+                            [this, id, keep_wv](HRESULT rhr) -> HRESULT {
+                                if (FAILED(rhr)) {
+                                    EmitEvent("toast", "\"text\":\"Не удалось удалить это расширение (системное)\"");
+                                } else {
+                                    if (ext_popup_id == id) CloseNativeExtensionPopup();
+                                    auto popups = LoadExtPopups();
+                                    if (popups.erase(id)) SaveExtPopups(popups);
+                                    if (IsValidExtId(id)) {
+                                        std::error_code rm_ec;
+                                        fs::remove_all(fs::path(data_dir) / L"extensions" / Utf8ToWide(id), rm_ec);
+                                    }
+                                    EmitEvent("toast", "\"text\":\"Расширение удалено\"");
+                                }
                                 if (keep_wv) EmitNativeExtensions(keep_wv.get());
                                 return S_OK;
                             });
