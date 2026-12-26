@@ -30,9 +30,10 @@
     transOpen: false,
     plugOpen: false,
     plugins: [],
+    nativeExts: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "2.5.1",
+    appVersion: "2.5.2",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -1338,7 +1339,8 @@
   }
 
   function updatePlugBadge() {
-    const active = state.plugins.filter((p) => p && p.enabled).length;
+    const active = state.plugins.filter((p) => p && p.enabled).length +
+      state.nativeExts.filter((e) => e && e.enabled).length;
     if (plugDot) {
       plugDot.textContent = String(active);
       plugDot.classList.toggle("hidden", active === 0);
@@ -1417,12 +1419,14 @@
     if (!plugpBody) return;
     plugpBody.innerHTML = "";
     const host = getActiveHost();
-    const active = state.plugins.filter((p) => p && p.enabled).length;
+    const totalCount = state.plugins.length + state.nativeExts.length;
+    const active = state.plugins.filter((p) => p && p.enabled).length +
+      state.nativeExts.filter((e) => e && e.enabled).length;
     const hereOn = host ? state.plugins.filter((p) => p && p.enabled && pluginMatchesHost(p.matches, host)).length : 0;
     if (plugpSub) {
       plugpSub.textContent = host
-        ? `Вкл: ${active}/${state.plugins.length} · На ${host}: ${hereOn}`
-        : `Активно: ${active} из ${state.plugins.length}`;
+        ? `Вкл: ${active}/${totalCount} · На ${host}: ${hereOn}`
+        : `Активно: ${active} из ${totalCount}`;
     }
 
     document.querySelectorAll("#plugp-tabs .plug-tab").forEach((tb) => {
@@ -1432,6 +1436,14 @@
     const q = plugSearchQ.trim().toLowerCase();
     if (plugFilterTab === "store") plugFilterTab = "all";
 
+    let nativeList = state.nativeExts.filter((ext) => {
+      if (!ext || !ext.id) return false;
+      if (plugFilterTab === "on" && !ext.enabled) return false;
+      if (q && !((ext.name || "") + " " + (ext.id || "") + " chrome extension").toLowerCase().includes(q)) return false;
+      return true;
+    });
+    nativeList = [...nativeList].sort((a, b) => Number(!!b.enabled) - Number(!!a.enabled));
+
     let list = state.plugins.map((pl, idx) => ({ pl, idx, here: !!(host && pluginMatchesHost(pl.matches, host)) }));
     if (plugFilterTab === "on") list = list.filter((x) => x.pl && x.pl.enabled);
     if (plugFilterTab === "site") list = list.filter((x) => x.here);
@@ -1440,10 +1452,10 @@
     }
     list.sort((a, b) => Number(b.here && b.pl.enabled) - Number(a.here && a.pl.enabled) || Number(b.pl.enabled) - Number(a.pl.enabled));
 
-    if (!list.length) {
+    if (!nativeList.length && !list.length) {
       const empty = document.createElement("div");
       empty.className = "bh-empty";
-      const hasAny = state.plugins.length > 0;
+      const hasAny = totalCount > 0;
       empty.innerHTML = hasAny
         ? `<div>Ничего не найдено</div><span>Попробуйте другой фильтр или запрос</span>`
         : `<div>Установленных плагинов пока нет</div><span>Скачивайте нужные дополнения в магазине плагинов</span>`;
@@ -1463,6 +1475,92 @@
       requestAnimationFrame(reportPopover);
       return;
     }
+
+    nativeList.forEach((ext) => {
+      const card = document.createElement("div");
+      card.className = "plug-card plug-card-native" + (ext.enabled ? " is-on" : "");
+      card.style.setProperty("--icon-a", "#ff5500");
+
+      const ic = document.createElement("div");
+      ic.className = "plug-card-ic";
+      if (ext.icon && typeof ext.icon === "string" && ext.icon.startsWith("data:image/")) {
+        const img = document.createElement("img");
+        img.src = ext.icon;
+        img.alt = "";
+        ic.appendChild(img);
+      } else {
+        ic.style.background = ext.enabled ? "linear-gradient(145deg, #ff5500, #f97316)" : "rgba(255, 85, 0, 0.16)";
+        ic.style.borderColor = ext.enabled ? "rgba(255,255,255,0.28)" : "rgba(255,85,0,0.36)";
+        ic.style.color = ext.enabled ? "#fff" : "#ff7a33";
+        ic.innerHTML = `<svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>`;
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "plug-meta";
+      const trow = document.createElement("div");
+      trow.className = "plug-title-row";
+      const nm = document.createElement("span");
+      nm.className = "plug-name";
+      nm.textContent = ext.name || ext.id;
+      nm.title = nm.textContent;
+      const tp = document.createElement("span");
+      tp.className = "plug-type-pill";
+      tp.textContent = "Chrome";
+      trow.appendChild(nm);
+      trow.appendChild(tp);
+      if (ext.enabled) {
+        const hp = document.createElement("span");
+        hp.className = "plug-here-pill";
+        hp.textContent = "Активен";
+        trow.appendChild(hp);
+      }
+      const desc = document.createElement("div");
+      desc.className = "plug-desc";
+      desc.textContent = ext.popup ? "Расширение Chrome · меню доступно" : ext.id;
+      meta.appendChild(trow);
+      meta.appendChild(desc);
+
+      const acts = document.createElement("div");
+      acts.className = "plug-actions";
+      if (ext.popup) {
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "plug-open-btn";
+        openBtn.title = "Открыть меню расширения";
+        openBtn.textContent = "Открыть";
+        openBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePlugPopover(false);
+          send({ action: "ext_open_popup", id: ext.id });
+        });
+        acts.appendChild(openBtn);
+      }
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "icon-btn mini";
+      delBtn.title = "Удалить расширение";
+      delBtn.innerHTML = `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+      delBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        send({ action: "ext_remove", id: ext.id });
+      });
+      acts.appendChild(delBtn);
+
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "switch" + (ext.enabled ? " on" : "");
+      sw.title = ext.enabled ? "Выключить" : "Включить";
+      sw.addEventListener("click", (e) => {
+        e.stopPropagation();
+        send({ action: "ext_toggle", id: ext.id, enabled: !ext.enabled });
+      });
+      acts.appendChild(sw);
+
+      card.appendChild(ic);
+      card.appendChild(meta);
+      card.appendChild(acts);
+      plugpBody.appendChild(card);
+    });
 
     list.forEach(({ pl, idx, here }) => {
       const card = document.createElement("div");
@@ -1566,6 +1664,7 @@
         renderPlugPopover();
         popSlide(plugPopover, true, { dir: "down", rad: 15, durOpen: 220 });
         send({ action: "plugins_get" });
+        send({ action: "ext_list" });
       } else {
         popSlide(plugPopover, false, { dir: "down", rad: 15, durClose: 150 });
       }
@@ -5392,6 +5491,14 @@
           updateToolbar();
           if (state.openPanel === "settings") renderPanel();
           showToast(state.shieldEnabled ? "MopsX Shield включён" : "MopsX Shield выключен");
+          break;
+
+        case "native_ext_list":
+          if (Array.isArray(msg.items)) {
+            state.nativeExts = msg.items;
+            updatePlugBadge();
+            if (state.plugOpen) renderPlugPopover();
+          }
           break;
 
         case "plugins_state":

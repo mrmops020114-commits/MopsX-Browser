@@ -64,7 +64,7 @@ static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr UINT WM_APP_EXT_INSTALL_DONE = WM_APP + 17;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.5.1";
+static constexpr const char* kAppVersion = "2.5.2";
 
 struct SuggestResult {
     int seq = 0;
@@ -5034,24 +5034,153 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     std::wstring ExtPopupsPath() const { return data_dir + L"\\ext_popups.json"; }
 
-    static std::string ExtractManifestPopup(const fs::path& folder) {
-        std::string mf = ReadFileUtf8((folder / L"manifest.json").wstring());
-        if (mf.empty()) return {};
-        // Look inside "action" / "browser_action" object for "default_popup".
-        for (const char* sec_key : { "\"action\"", "\"browser_action\"" }) {
-            size_t p = mf.find(sec_key);
-            if (p == std::string::npos) continue;
-            size_t b = mf.find('{', p);
-            if (b == std::string::npos) continue;
-            size_t e = mf.find('}', b);
-            if (e == std::string::npos) continue;
-            std::string pop = JsonGetString(std::string_view(mf.data() + b, e - b + 1), "default_popup");
-            if (!pop.empty()) {
-                while (!pop.empty() && pop.front() == '/') pop.erase(0, 1);
-                return pop;
+    static bool IsValidExtId(std::string_view id) {
+        if (id.size() != 32) return false;
+        for (char c : id) if (c < 'a' || c > 'p') return false;
+        return true;
+    }
+
+    static std::string NormalizeExtRelPath(std::string rel) {
+        for (char& c : rel) if (c == '\\') c = '/';
+        while (rel.starts_with("./")) rel.erase(0, 2);
+        while (!rel.empty() && rel.front() == '/') rel.erase(0, 1);
+        return rel;
+    }
+
+    static bool IsSafeExtRelPath(const std::string& rel) {
+        if (rel.empty() || rel.size() > 200) return false;
+        if (rel.find(':') != std::string::npos || rel.find('?') != std::string::npos ||
+            rel.find('#') != std::string::npos || rel.find('\\') != std::string::npos) return false;
+        size_t pos = 0;
+        while (pos < rel.size()) {
+            size_t slash = rel.find('/', pos);
+            std::string_view seg(rel.data() + pos, (slash == std::string::npos ? rel.size() : slash) - pos);
+            if (seg.empty() || seg == "..") return false;
+            for (unsigned char ch : seg) if (ch < 0x20 || ch == 0x7F) return false;
+            if (slash == std::string::npos) break;
+            pos = slash + 1;
+        }
+        return true;
+    }
+
+    static std::string_view ExtractJsonObjectAt(std::string_view s, size_t open_brace) {
+        if (open_brace >= s.size() || s[open_brace] != '{') return {};
+        int depth = 0;
+        bool in_str = false;
+        bool esc = false;
+        for (size_t i = open_brace; i < s.size(); ++i) {
+            char c = s[i];
+            if (in_str) {
+                if (esc) { esc = false; continue; }
+                if (c == '\\') { esc = true; continue; }
+                if (c == '"') in_str = false;
+                continue;
+            }
+            if (c == '"') { in_str = true; continue; }
+            if (c == '{') ++depth;
+            else if (c == '}') {
+                --depth;
+                if (depth == 0) return s.substr(open_brace, i - open_brace + 1);
             }
         }
         return {};
+    }
+
+    static std::string_view FindJsonObjectValue(std::string_view s, std::string_view key_token) {
+        size_t pos = 0;
+        while ((pos = s.find(key_token, pos)) != std::string_view::npos) {
+            size_t j = pos + key_token.size();
+            while (j < s.size() && (s[j] == ' ' || s[j] == '\t' || s[j] == '\r' || s[j] == '\n')) ++j;
+            if (j < s.size() && s[j] == ':') {
+                ++j;
+                while (j < s.size() && (s[j] == ' ' || s[j] == '\t' || s[j] == '\r' || s[j] == '\n')) ++j;
+                if (j < s.size() && s[j] == '{') return ExtractJsonObjectAt(s, j);
+            }
+            pos += key_token.size();
+        }
+        return {};
+    }
+
+    static std::string Base64Encode(const std::string& in) {
+        static constexpr char kTbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        std::string out;
+        out.reserve(((in.size() + 2) / 3) * 4);
+        size_t i = 0;
+        while (i + 3 <= in.size()) {
+            uint32_t v = (static_cast<uint32_t>(static_cast<unsigned char>(in[i])) << 16) |
+                         (static_cast<uint32_t>(static_cast<unsigned char>(in[i + 1])) << 8) |
+                         static_cast<uint32_t>(static_cast<unsigned char>(in[i + 2]));
+            out.push_back(kTbl[(v >> 18) & 63]);
+            out.push_back(kTbl[(v >> 12) & 63]);
+            out.push_back(kTbl[(v >> 6) & 63]);
+            out.push_back(kTbl[v & 63]);
+            i += 3;
+        }
+        if (i < in.size()) {
+            uint32_t v = static_cast<uint32_t>(static_cast<unsigned char>(in[i])) << 16;
+            if (i + 1 < in.size()) v |= static_cast<uint32_t>(static_cast<unsigned char>(in[i + 1])) << 8;
+            out.push_back(kTbl[(v >> 18) & 63]);
+            out.push_back(kTbl[(v >> 12) & 63]);
+            out.push_back(i + 1 < in.size() ? kTbl[(v >> 6) & 63] : '=');
+            out.push_back('=');
+        }
+        return out;
+    }
+
+    static std::string ExtractManifestPopup(const fs::path& folder) {
+        std::string mf = ReadFileUtf8((folder / L"manifest.json").wstring());
+        if (mf.empty()) return {};
+        // Match balanced JSON objects so nested "default_icon": {...} does not truncate "action".
+        for (std::string_view sec_key : { std::string_view("\"action\""), std::string_view("\"browser_action\"") }) {
+            std::string_view obj = FindJsonObjectValue(mf, sec_key);
+            if (obj.empty()) continue;
+            std::string pop = NormalizeExtRelPath(JsonGetString(obj, "default_popup"));
+            if (IsSafeExtRelPath(pop)) return pop;
+        }
+        return {};
+    }
+
+    static std::string ReadExtIconDataUri(const fs::path& folder) {
+        std::string mf = ReadFileUtf8((folder / L"manifest.json").wstring());
+        if (mf.empty()) return {};
+        std::string rel;
+        auto pick_from_obj = [&](std::string_view obj) {
+            if (obj.empty() || !rel.empty()) return;
+            for (const char* sz : { "48", "128", "32", "64", "16" }) {
+                std::string cand = NormalizeExtRelPath(JsonGetString(obj, sz));
+                if (IsSafeExtRelPath(cand)) { rel = std::move(cand); return; }
+            }
+        };
+        pick_from_obj(FindJsonObjectValue(mf, "\"icons\""));
+        if (rel.empty()) {
+            for (std::string_view sec_key : { std::string_view("\"action\""), std::string_view("\"browser_action\"") }) {
+                std::string_view act = FindJsonObjectValue(mf, sec_key);
+                if (act.empty()) continue;
+                pick_from_obj(FindJsonObjectValue(act, "\"default_icon\""));
+                if (rel.empty()) {
+                    std::string cand = NormalizeExtRelPath(JsonGetString(act, "default_icon"));
+                    if (IsSafeExtRelPath(cand)) rel = std::move(cand);
+                }
+                if (!rel.empty()) break;
+            }
+        }
+        if (rel.empty()) return {};
+        fs::path icon_p = folder / Utf8ToWide(rel);
+        std::error_code ec;
+        auto sz = fs::file_size(icon_p, ec);
+        if (ec || sz == 0 || sz > 32768u) return {};
+        std::string ext = icon_p.extension().string();
+        for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const char* mime = nullptr;
+        if (ext == ".png") mime = "image/png";
+        else if (ext == ".jpg" || ext == ".jpeg") mime = "image/jpeg";
+        else if (ext == ".webp") mime = "image/webp";
+        if (!mime) return {};
+        std::ifstream ifs(icon_p, std::ios::binary);
+        if (!ifs) return {};
+        std::string bytes(static_cast<size_t>(sz), '\0');
+        if (!ifs.read(bytes.data(), static_cast<std::streamsize>(sz))) return {};
+        return std::string("data:") + mime + ";base64," + Base64Encode(bytes);
     }
 
     static std::string ResolveExtName(const fs::path& folder, const std::string& raw_name) {
@@ -5062,12 +5191,9 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             std::error_code ec;
             if (!fs::exists(msg_p, ec)) continue;
             std::string data = ReadFileUtf8(msg_p.wstring());
-            size_t kpos = data.find("\"" + key + "\"");
-            if (kpos == std::string::npos) continue;
-            size_t b = data.find('{', kpos);
-            size_t e = (b != std::string::npos) ? data.find('}', b) : std::string::npos;
-            if (e == std::string::npos) continue;
-            std::string val = JsonGetString(std::string_view(data.data() + b, e - b + 1), "message");
+            std::string_view obj = FindJsonObjectValue(data, "\"" + key + "\"");
+            if (obj.empty()) continue;
+            std::string val = JsonGetString(obj, "message");
             if (!val.empty()) return val;
         }
         return raw_name;
@@ -5118,23 +5244,26 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     void EmitNativeExtensions(ICoreWebView2* target_wv) {
         auto p7 = GetProfile7();
-        if (!p7 || !target_wv) {
-            if (target_wv) target_wv->PostWebMessageAsJson(L"{\"type\":\"native_ext_list\",\"supported\":false,\"items\":[]}");
+        if (!p7) {
+            const wchar_t* unsup = L"{\"type\":\"native_ext_list\",\"supported\":false,\"items\":[]}";
+            if (target_wv) target_wv->PostWebMessageAsJson(unsup);
+            if (chrome_wv && target_wv != chrome_wv.get()) chrome_wv->PostWebMessageAsJson(unsup);
             return;
         }
         ComPtr<ICoreWebView2> keep_wv;
-        keep_wv.reset(target_wv);
-        keep_wv->AddRef();
+        if (target_wv) { keep_wv.reset(target_wv); keep_wv->AddRef(); }
         auto* cb = MakeCallback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler, HRESULT, ICoreWebView2BrowserExtensionList*>(
             IID_ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler,
             [this, keep_wv](HRESULT hr, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
                 std::ostringstream oss;
                 auto popups = LoadExtPopups();
+                bool popups_dirty = false;
                 oss << "{\"type\":\"native_ext_list\",\"supported\":true,\"items\":[";
                 if (SUCCEEDED(hr) && list) {
                     UINT32 cnt = 0;
                     list->get_Count(&cnt);
                     bool first = true;
+                    std::error_code ec;
                     for (UINT32 idx = 0; idx < cnt; ++idx) {
                         ComPtr<ICoreWebView2BrowserExtension> ext;
                         if (FAILED(list->GetValueAtIndex(idx, ext.put())) || !ext) continue;
@@ -5147,16 +5276,44 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         std::string nm_u8 = nm_w ? WideToUtf8(nm_w) : "";
                         if (id_w) CoTaskMemFree(id_w);
                         if (nm_w) CoTaskMemFree(nm_w);
+                        std::string pop = popups.count(id_u8) ? NormalizeExtRelPath(popups[id_u8]) : "";
+                        if (!pop.empty() && !IsSafeExtRelPath(pop)) pop.clear();
+                        std::string icon_uri;
+                        if (IsValidExtId(id_u8)) {
+                            fs::path ext_dir = fs::path(data_dir) / L"extensions" / Utf8ToWide(id_u8);
+                            if (fs::exists(ext_dir / L"manifest.json", ec)) {
+                                if (pop.empty()) {
+                                    std::string detected = ExtractManifestPopup(ext_dir);
+                                    if (!detected.empty()) {
+                                        pop = detected;
+                                        popups[id_u8] = detected;
+                                        popups_dirty = true;
+                                    }
+                                }
+                                if (nm_u8.empty() || nm_u8.starts_with("__MSG_")) {
+                                    nm_u8 = ResolveExtName(ext_dir, nm_u8);
+                                }
+                                icon_uri = ReadExtIconDataUri(ext_dir);
+                            }
+                        }
                         if (!first) oss << ",";
                         first = false;
-                        std::string pop = popups.count(id_u8) ? popups[id_u8] : "";
                         oss << "{\"id\":\"" << JsonEscape(id_u8) << "\",\"name\":\"" << JsonEscape(nm_u8)
                             << "\",\"enabled\":" << (en ? "true" : "false")
-                            << ",\"popup\":\"" << JsonEscape(pop) << "\"}";
+                            << ",\"popup\":\"" << JsonEscape(pop) << "\""
+                            << ",\"icon\":\"" << JsonEscape(icon_uri) << "\"}";
                     }
                 }
                 oss << "]}";
-                keep_wv->PostWebMessageAsJson(Utf8ToWide(oss.str()).c_str());
+                if (popups_dirty) SaveExtPopups(popups);
+                std::wstring payload = Utf8ToWide(oss.str());
+                if (keep_wv) keep_wv->PostWebMessageAsJson(payload.c_str());
+                if (chrome_wv && keep_wv.get() != chrome_wv.get()) chrome_wv->PostWebMessageAsJson(payload.c_str());
+                for (auto& t : tabs) {
+                    if (t && t->webview && t->url == kSettingsUrl && t->webview.get() != keep_wv.get()) {
+                        t->webview->PostWebMessageAsJson(payload.c_str());
+                    }
+                }
                 return S_OK;
             });
         p7->GetBrowserExtensions(cb);
@@ -5489,13 +5646,32 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void OpenNativeExtensionPopup(const std::string& id) {
+        if (!IsValidExtId(id)) {
+            EmitEvent("toast", "\"text\":\"Некорректный ID расширения\"");
+            return;
+        }
         auto popups = LoadExtPopups();
+        std::string pop;
         auto it = popups.find(id);
-        if (it == popups.end() || it->second.empty()) {
+        if (it != popups.end()) pop = NormalizeExtRelPath(it->second);
+        if (!IsSafeExtRelPath(pop)) pop.clear();
+        if (pop.empty()) {
+            fs::path ext_dir = fs::path(data_dir) / L"extensions" / Utf8ToWide(id);
+            std::error_code ec;
+            if (fs::exists(ext_dir / L"manifest.json", ec)) {
+                std::string detected = ExtractManifestPopup(ext_dir);
+                if (!detected.empty()) {
+                    pop = detected;
+                    popups[id] = detected;
+                    SaveExtPopups(popups);
+                }
+            }
+        }
+        if (pop.empty()) {
             EmitEvent("toast", "\"text\":\"У этого расширения нет всплывающего окна\"");
             return;
         }
-        std::wstring url = L"chrome-extension://" + Utf8ToWide(id) + L"/" + Utf8ToWide(it->second);
+        std::wstring url = L"chrome-extension://" + Utf8ToWide(id) + L"/" + Utf8ToWide(pop);
         CreateTab(url, true);
     }
 
@@ -6392,6 +6568,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
             }
             EmitPluginsState();
+            EmitNativeExtensions(chrome_wv.get());
             EmitRecentDownloads();
             SetTimer(hwnd, kTimerPrewarm, 500, nullptr);
             return;
@@ -7219,6 +7396,22 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             EmitEvent("toast", "\"text\":\"Плагины очищены\"");
             return;
         }
+        if (action == "ext_list") {
+            EmitNativeExtensions(chrome_wv.get());
+            return;
+        }
+        if (action == "ext_toggle") {
+            ToggleNativeExtension(JsonGetString(json, "id"), JsonGetBool(json, "enabled", true), chrome_wv.get());
+            return;
+        }
+        if (action == "ext_remove") {
+            RemoveNativeExtension(JsonGetString(json, "id"), chrome_wv.get());
+            return;
+        }
+        if (action == "ext_open_popup") {
+            OpenNativeExtensionPopup(JsonGetString(json, "id"));
+            return;
+        }
         if (action == "plugin_volume") {
             int pct = std::clamp(JsonGetInt(json, "percent", 100), 0, 600);
             int tab_id = JsonGetInt(json, "tabId", active_tab_id);
@@ -7620,7 +7813,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         for (auto& t : self->tabs) {
                             if (t && t->webview && t->url == kSettingsUrl) { settings_wv = t->webview.get(); break; }
                         }
-                        self->AddNativeExtensionFromPath(res->folder, settings_wv);
+                        self->AddNativeExtensionFromPath(res->folder, settings_wv ? settings_wv : self->chrome_wv.get());
                     }
                 }
                 return 0;

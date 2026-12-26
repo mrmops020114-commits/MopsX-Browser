@@ -4020,7 +4020,14 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         items.forEach((it) => {
           const row = document.createElement("div");
           row.className = "row";
-          row.style.cssText = "padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);gap:8px";
+          row.style.cssText = "padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);gap:10px;align-items:center";
+          if (it.icon && typeof it.icon === "string" && it.icon.startsWith("data:image/")) {
+            const ic = document.createElement("img");
+            ic.src = it.icon;
+            ic.alt = "";
+            ic.style.cssText = "width:28px;height:28px;border-radius:7px;flex-shrink:0;object-fit:cover";
+            row.appendChild(ic);
+          }
           const info = document.createElement("div");
           info.className = "row-info";
           const lbl = document.createElement("div");
@@ -4034,7 +4041,7 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
           acts.style.cssText = "display:flex;gap:6px;align-items:center;flex-shrink:0";
           if (it.popup) {
             const pBtn = document.createElement("button");
-            pBtn.type = "button"; pBtn.className = "btn"; pBtn.textContent = "Открыть";
+            pBtn.type = "button"; pBtn.className = "btn btn-primary"; pBtn.textContent = "Открыть";
             pBtn.addEventListener("click", () => post({ action: "ext_open_popup", id: it.id }));
             acts.appendChild(pBtn);
           }
