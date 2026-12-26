@@ -62,7 +62,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.5";
+static constexpr const char* kAppVersion = "2.4.6";
 
 struct SuggestResult {
     int seq = 0;
@@ -2189,19 +2189,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void InitWebView2Env() {
-        // Low-RAM WebView2 tuning: bounded renderer pool, compact V8 heap, no BFCache / spare renderer / Edge bloat.
+        // Balanced low-RAM WebView2 tuning: smooth 1080p/4K video playback (full V8 JIT, out-of-process audio, healthy media cache)
+        // while still stripping BFCache, spare renderer, prerender, and Edge background bloat.
         SetEnvironmentVariableW(
             L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            L"--process-per-site --renderer-process-limit=3 --autoplay-policy=no-user-gesture-required "
-            L"--js-flags=--max-old-space-size=192 --optimize-for-size "
-            L"--disk-cache-size=67108864 --media-cache-size=33554432 --gpu-program-cache-size-kb=16384 "
+            L"--process-per-site --renderer-process-limit=4 --autoplay-policy=no-user-gesture-required "
+            L"--disk-cache-size=134217728 "
             L"--enable-quic --enable-parallel-downloading --enable-gpu-rasterization --enable-smooth-scrolling "
             L"--disable-logging --log-level=3 "
             L"--disable-background-networking --disable-component-update --disable-domain-reliability "
             L"--disable-breakpad --disable-client-side-phishing-detection --disable-sync "
             L"--disable-default-apps --disable-extensions --no-pings "
             L"--enable-features=ParallelDownloading "
-            L"--disable-features=BackForwardCache,SpareRendererForSitePerProcess,Prerender2,OptimizationGuideModelDownloading,OptimizationHints,MediaRouter,Translate,AutofillServerCommunication,DownloadBubble,InterestFeedContentSuggestions,AudioServiceOutOfProcess,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
+            L"--disable-features=BackForwardCache,SpareRendererForSitePerProcess,Prerender2,OptimizationGuideModelDownloading,OptimizationHints,MediaRouter,Translate,AutofillServerCommunication,DownloadBubble,InterestFeedContentSuggestions,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
 
         std::wstring profile_dir = is_incognito
             ? (data_dir + L"\\incognito_" + std::to_wstring(GetCurrentProcessId()))
@@ -4807,7 +4807,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             SwitchTab(tabs[next_idx]->id);
         }
         SaveSessionAndSettingsSync();
-        TrimWebViewWorkingSets(true);
+        if (!HasActiveMediaPlayback()) TrimWebViewWorkingSets(true);
     }
 
     void CycleTab(int dir) {
@@ -4818,9 +4818,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         SwitchTab(tabs[next]->id);
     }
 
+    bool HasActiveMediaPlayback() const {
+        for (const auto& t : tabs) {
+            if (!t || t->suspended) continue;
+            if (t->audio_playing) return true;
+            if (t->id == active_tab_id && IsLikelyMediaUrl(t->url)) return true;
+        }
+        return false;
+    }
+
     void TrimWebViewWorkingSets(bool force = false) {
         ULONGLONG now = GetTickCount64();
-        if (!force && (now - last_ws_trim_ms) < 15000ULL) return;
+        // Never page out active video/GPU decode buffers while watching media unless minimized.
+        if (!force && ((now - last_ws_trim_ms) < 90000ULL || HasActiveMediaPlayback())) return;
         last_ws_trim_ms = now;
         SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
         DWORD root_pid = GetCurrentProcessId();
@@ -4874,7 +4884,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         t->suspended = true;
         EmitTabUpdate(*t);
         ScheduleSessionSave();
-        TrimWebViewWorkingSets(true);
+        if (!HasActiveMediaPlayback()) TrimWebViewWorkingSets(true);
     }
 
     void SuspendTab(Tab* t) {
@@ -4887,7 +4897,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (SUCCEEDED(hr) && ok) {
                     tab->suspended = true;
                     EmitTabUpdate(*tab);
-                    TrimWebViewWorkingSets(true);
+                    if (!HasActiveMediaPlayback()) TrimWebViewWorkingSets(true);
                 } else if (!tab->pinned && !tab->audio_playing && tab->url != kSettingsUrl) {
                     DiscardTabController(tab);
                 }
