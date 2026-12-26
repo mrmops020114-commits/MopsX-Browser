@@ -780,4 +780,168 @@ inline std::vector<std::pair<std::string, std::string>> ReadFirefoxBookmarks(
     return out;
 }
 
+inline int64_t WebKitToUnixMs(int64_t webkit_us) {
+    // Chromium stores microseconds since 1601-01-01 UTC.
+    if (webkit_us <= 11644473600000000LL) return 0;
+    return (webkit_us - 11644473600000000LL) / 1000LL;
+}
+
+inline int64_t FirefoxToUnixMs(int64_t prtime_us) {
+    if (prtime_us <= 0) return 0;
+    return prtime_us / 1000LL;
+}
+
+struct HistoryRecord {
+    std::string title;
+    std::string url;
+    int64_t ts_ms = 0;
+    int64_t visits = 1;
+};
+
+inline std::vector<HistoryRecord> ReadChromiumHistoryRich(
+    const std::filesystem::path& db_path, size_t limit = 2000) {
+    Reader r;
+    if (!r.open(db_path)) return {};
+    const auto* urls = r.find_table("urls");
+    if (!urls) return {};
+    const int c_title = Reader::col_index(*urls, "title");
+    const int c_url = Reader::col_index(*urls, "url");
+    const int c_time = Reader::col_index(*urls, "last_visit_time");
+    const int c_visits = Reader::col_index(*urls, "visit_count");
+    if (c_url < 0) return {};
+
+    std::vector<HistoryRecord> rows;
+    r.scan_table(*urls, [&](int64_t, const std::vector<Reader::Value>& cols) {
+        if (static_cast<size_t>(c_url) >= cols.size()) return true;
+        const auto& url = cols[static_cast<size_t>(c_url)].as_text();
+        if (!IsHttpUrl(url)) return true;
+        std::string title = (c_title >= 0 && static_cast<size_t>(c_title) < cols.size() && !cols[static_cast<size_t>(c_title)].is_null())
+            ? cols[static_cast<size_t>(c_title)].as_text()
+            : std::string{};
+        int64_t raw_ts = (c_time >= 0 && static_cast<size_t>(c_time) < cols.size())
+            ? cols[static_cast<size_t>(c_time)].as_int(0)
+            : 0;
+        int64_t visits = (c_visits >= 0 && static_cast<size_t>(c_visits) < cols.size())
+            ? std::max<int64_t>(1, cols[static_cast<size_t>(c_visits)].as_int(1))
+            : 1;
+        rows.push_back(HistoryRecord{ std::move(title), url, WebKitToUnixMs(raw_ts), visits });
+        return true;
+    });
+
+    if (rows.size() > limit) {
+        std::partial_sort(rows.begin(), rows.begin() + static_cast<ptrdiff_t>(limit), rows.end(),
+            [](const HistoryRecord& a, const HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+        rows.resize(limit);
+    } else {
+        std::sort(rows.begin(), rows.end(), [](const HistoryRecord& a, const HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+    }
+    return rows;
+}
+
+inline std::vector<HistoryRecord> ReadFirefoxHistoryRich(
+    const std::filesystem::path& db_path, size_t limit = 2000) {
+    Reader r;
+    if (!r.open(db_path)) return {};
+    const auto* places = r.find_table("moz_places");
+    if (!places) return {};
+    const int c_title = Reader::col_index(*places, "title");
+    const int c_url = Reader::col_index(*places, "url");
+    const int c_visit = Reader::col_index(*places, "last_visit_date");
+    const int c_cnt = Reader::col_index(*places, "visit_count");
+    if (c_url < 0 || c_visit < 0) return {};
+
+    std::vector<HistoryRecord> rows;
+    r.scan_table(*places, [&](int64_t, const std::vector<Reader::Value>& cols) {
+        if (static_cast<size_t>(c_url) >= cols.size() || static_cast<size_t>(c_visit) >= cols.size()) return true;
+        if (cols[static_cast<size_t>(c_visit)].is_null()) return true;
+        const auto& url = cols[static_cast<size_t>(c_url)].as_text();
+        if (!IsHttpUrl(url)) return true;
+        std::string title = (c_title >= 0 && static_cast<size_t>(c_title) < cols.size() && !cols[static_cast<size_t>(c_title)].is_null())
+            ? cols[static_cast<size_t>(c_title)].as_text()
+            : std::string{};
+        int64_t visits = (c_cnt >= 0 && static_cast<size_t>(c_cnt) < cols.size())
+            ? std::max<int64_t>(1, cols[static_cast<size_t>(c_cnt)].as_int(1))
+            : 1;
+        rows.push_back(HistoryRecord{ std::move(title), url, FirefoxToUnixMs(cols[static_cast<size_t>(c_visit)].as_int(0)), visits });
+        return true;
+    });
+
+    if (rows.size() > limit) {
+        std::partial_sort(rows.begin(), rows.begin() + static_cast<ptrdiff_t>(limit), rows.end(),
+            [](const HistoryRecord& a, const HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+        rows.resize(limit);
+    } else {
+        std::sort(rows.begin(), rows.end(), [](const HistoryRecord& a, const HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+    }
+    return rows;
+}
+
+inline std::vector<std::pair<std::string, std::string>> ReadChromiumTopSites(
+    const std::filesystem::path& db_path, size_t limit = 16) {
+    Reader r;
+    if (!r.open(db_path)) return {};
+    const auto* ts_tbl = r.find_table("top_sites");
+    if (!ts_tbl) return {};
+    const int c_url = Reader::col_index(*ts_tbl, "url");
+    const int c_title = Reader::col_index(*ts_tbl, "title");
+    const int c_rank = Reader::col_index(*ts_tbl, "url_rank");
+    if (c_url < 0) return {};
+
+    struct Entry { int64_t rank; std::string title; std::string url; };
+    std::vector<Entry> rows;
+    r.scan_table(*ts_tbl, [&](int64_t, const std::vector<Reader::Value>& cols) {
+        if (static_cast<size_t>(c_url) >= cols.size()) return true;
+        const auto& url = cols[static_cast<size_t>(c_url)].as_text();
+        if (!IsHttpUrl(url)) return true;
+        std::string title = (c_title >= 0 && static_cast<size_t>(c_title) < cols.size() && !cols[static_cast<size_t>(c_title)].is_null())
+            ? cols[static_cast<size_t>(c_title)].as_text() : std::string{};
+        int64_t rank = (c_rank >= 0 && static_cast<size_t>(c_rank) < cols.size()) ? cols[static_cast<size_t>(c_rank)].as_int(999) : 999;
+        rows.push_back(Entry{ rank, std::move(title), url });
+        return true;
+    });
+    std::sort(rows.begin(), rows.end(), [](const Entry& a, const Entry& b) { return a.rank < b.rank; });
+    if (rows.size() > limit) rows.resize(limit);
+    std::vector<std::pair<std::string, std::string>> out;
+    out.reserve(rows.size());
+    for (auto& e : rows) out.emplace_back(std::move(e.title), std::move(e.url));
+    return out;
+}
+
+inline std::vector<std::pair<std::string, std::string>> ReadFirefoxTopSites(
+    const std::filesystem::path& db_path, size_t limit = 16) {
+    Reader r;
+    if (!r.open(db_path)) return {};
+    const auto* places = r.find_table("moz_places");
+    if (!places) return {};
+    const int c_url = Reader::col_index(*places, "url");
+    const int c_title = Reader::col_index(*places, "title");
+    const int c_cnt = Reader::col_index(*places, "visit_count");
+    if (c_url < 0 || c_cnt < 0) return {};
+
+    struct Entry { int64_t visits; std::string title; std::string url; };
+    std::vector<Entry> rows;
+    r.scan_table(*places, [&](int64_t, const std::vector<Reader::Value>& cols) {
+        if (static_cast<size_t>(c_url) >= cols.size() || static_cast<size_t>(c_cnt) >= cols.size()) return true;
+        const auto& url = cols[static_cast<size_t>(c_url)].as_text();
+        if (!IsHttpUrl(url)) return true;
+        int64_t visits = cols[static_cast<size_t>(c_cnt)].as_int(0);
+        if (visits <= 0) return true;
+        std::string title = (c_title >= 0 && static_cast<size_t>(c_title) < cols.size() && !cols[static_cast<size_t>(c_title)].is_null())
+            ? cols[static_cast<size_t>(c_title)].as_text() : std::string{};
+        rows.push_back(Entry{ visits, std::move(title), url });
+        return true;
+    });
+    if (rows.size() > limit) {
+        std::partial_sort(rows.begin(), rows.begin() + static_cast<ptrdiff_t>(limit), rows.end(),
+            [](const Entry& a, const Entry& b) { return a.visits > b.visits; });
+        rows.resize(limit);
+    } else {
+        std::sort(rows.begin(), rows.end(), [](const Entry& a, const Entry& b) { return a.visits > b.visits; });
+    }
+    std::vector<std::pair<std::string, std::string>> out;
+    out.reserve(rows.size());
+    for (auto& e : rows) out.emplace_back(std::move(e.title), std::move(e.url));
+    return out;
+}
+
 } // namespace aether::sqlite_mini

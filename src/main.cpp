@@ -62,7 +62,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.2";
+static constexpr const char* kAppVersion = "2.4.3";
 
 struct SuggestResult {
     int seq = 0;
@@ -582,8 +582,8 @@ public:
     int next_tab_id = 1;
     int active_tab_id = -1;
     int total_blocked = 0;
-    int auto_sleep_minutes = 5;
-    bool prewarm_enabled = true;
+    int auto_sleep_minutes = 2;
+    bool prewarm_enabled = false;
     bool restore_session = true;
     int tracking_level = 2; // 0=None, 1=Basic, 2=Balanced, 3=Strict
     double default_zoom = 1.0;
@@ -2189,16 +2189,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void InitWebView2Env() {
-        // Shared per-site renderers, GPU rasterization, back-forward cache, background telemetry/networking stripped.
+        // Low-RAM WebView2 tuning: bounded renderer pool, compact V8 heap, no BFCache / spare renderer / Edge bloat.
         SetEnvironmentVariableW(
             L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            L"--process-per-site --renderer-process-limit=10 --autoplay-policy=no-user-gesture-required "
+            L"--process-per-site --renderer-process-limit=3 --autoplay-policy=no-user-gesture-required "
+            L"--js-flags=--max-old-space-size=192 --optimize-for-size "
+            L"--disk-cache-size=67108864 --media-cache-size=33554432 --gpu-program-cache-size-kb=16384 "
             L"--enable-quic --enable-parallel-downloading --enable-gpu-rasterization --enable-smooth-scrolling "
             L"--disable-logging --log-level=3 "
             L"--disable-background-networking --disable-component-update --disable-domain-reliability "
             L"--disable-breakpad --disable-client-side-phishing-detection --disable-sync "
-            L"--enable-features=ParallelDownloading,BackForwardCache "
-            L"--disable-features=msSmartScreenProtection,DownloadBubble,AutofillServerCommunication,OptimizationHints,MediaRouter,Translate,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
+            L"--disable-default-apps --disable-extensions --no-pings "
+            L"--enable-features=ParallelDownloading "
+            L"--disable-features=BackForwardCache,SpareRendererForSitePerProcess,Prerender2,OptimizationGuideModelDownloading,OptimizationHints,MediaRouter,Translate,AutofillServerCommunication,DownloadBubble,InterestFeedContentSuggestions,AudioServiceOutOfProcess,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
 
         std::wstring profile_dir = is_incognito
             ? (data_dir + L"\\incognito_" + std::to_wstring(GetCurrentProcessId()))
@@ -2242,7 +2245,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 session_ready = true;
                 SaveSessionAndSettingsSync();
-                SetTimer(hwnd, kTimerAutoSleep, 30000, nullptr);
+                SetTimer(hwnd, kTimerAutoSleep, 20000, nullptr);
                 SetTimer(hwnd, kTimerUpdatePoll, 180000, nullptr);
                 return S_OK;
             });
@@ -4263,6 +4266,43 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         TriggerUpdateCheck(true);
                     } else if (action == "import_browser") {
                         ImportFromBrowser(JsonGetString(j, "source"));
+                    } else if (action == "import_bookmarks_raw") {
+                        std::string bms_json = JsonGetString(j, "bookmarksJson");
+                        if (!bms_json.empty() && bms_json.front() == '[') {
+                            PostToChrome("{\"type\":\"imported_data\",\"source\":\"HTML-файл\",\"profiles\":1,\"bookmarks\":" + bms_json + ",\"history\":[],\"topSites\":[]}");
+                        }
+                    } else if (action == "backup_export_get") {
+                        std::string st_raw = LoadStateFile();
+                        if (st_raw.empty() || st_raw.front() != '{') st_raw = "{}";
+                        std::string sess_raw = !session_file.empty() ? ReadFileUtf8(session_file) : "";
+                        if (sess_raw.empty() || sess_raw.front() != '{') sess_raw = "{}";
+                        std::string pl_raw = (!plugins_json.empty() && plugins_json.front() == '[') ? plugins_json : "[]";
+                        std::ostringstream oss;
+                        oss << "{\"type\":\"backup_native_state\",\"state\":" << st_raw
+                            << ",\"session\":" << sess_raw
+                            << ",\"plugins\":" << pl_raw << "}";
+                        wv->PostWebMessageAsJson(Utf8ToWide(oss.str()).c_str());
+                    } else if (action == "backup_import_apply") {
+                        std::string st_raw = Trim(JsonGetString(j, "stateJson"));
+                        std::string sess_raw = Trim(JsonGetString(j, "sessionJson"));
+                        std::string pl_raw = Trim(JsonGetString(j, "pluginsJson"));
+                        int restored_parts = 0;
+                        if (!st_raw.empty() && st_raw.front() == '{' && st_raw.back() == '}') {
+                            SaveStateFile(st_raw);
+                            restored_parts++;
+                            PostToChrome("{\"type\":\"state_reloaded\",\"data\":" + st_raw + "}");
+                        }
+                        if (!pl_raw.empty() && pl_raw.front() == '[' && pl_raw.back() == ']') {
+                            SavePluginsRaw(pl_raw);
+                            restored_parts++;
+                        }
+                        if (!sess_raw.empty() && sess_raw.front() == '{' && sess_raw.back() == '}' && !session_file.empty()) {
+                            WriteFileAtomic(session_file, sess_raw);
+                            restored_parts++;
+                        }
+                        PostToChrome("{\"type\":\"nt_layout_changed\"}");
+                        BroadcastToLocalPages("{\"type\":\"nt_layout_changed\"}");
+                        EmitEvent("toast", "\"text\":\"Профиль восстановлен (разделов: " + std::to_string(restored_parts) + ")\"");
                     } else if (action == "media_query") {
                         HandleMediaQuery(id);
                     } else if (action == "media_cmd") {
@@ -4765,6 +4805,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             SwitchTab(tabs[next_idx]->id);
         }
         SaveSessionAndSettingsSync();
+        TrimWebViewWorkingSets(true);
     }
 
     void CycleTab(int dir) {
@@ -4777,7 +4818,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     void TrimWebViewWorkingSets(bool force = false) {
         ULONGLONG now = GetTickCount64();
-        if (!force && (now - last_ws_trim_ms) < 20000ULL) return;
+        if (!force && (now - last_ws_trim_ms) < 15000ULL) return;
         last_ws_trim_ms = now;
         SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
         DWORD root_pid = GetCurrentProcessId();
@@ -4831,6 +4872,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         t->suspended = true;
         EmitTabUpdate(*t);
         ScheduleSessionSave();
+        TrimWebViewWorkingSets(true);
     }
 
     void SuspendTab(Tab* t) {
@@ -4843,6 +4885,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (SUCCEEDED(hr) && ok) {
                     tab->suspended = true;
                     EmitTabUpdate(*tab);
+                    TrimWebViewWorkingSets(true);
                 } else if (!tab->pinned && !tab->audio_playing && tab->url != kSettingsUrl) {
                     DiscardTabController(tab);
                 }
@@ -4878,96 +4921,299 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     static std::wstring CopyDbSnapshot(const std::wstring& db_src) {
+        static uint64_t seq = 0;
         wchar_t tmp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, tmp);
-        std::wstring copy_p = std::wstring(tmp) + L"mopsx_imp_" + std::to_wstring(GetTickCount64()) + L".sqlite";
-        std::error_code ec;
-        fs::copy_file(fs::path(db_src), fs::path(copy_p), fs::copy_options::overwrite_existing, ec);
-        return ec ? std::wstring{} : copy_p;
+        std::wstring copy_p = std::wstring(tmp) + L"mopsx_imp_" + std::to_wstring(GetTickCount64()) + L"_" + std::to_wstring(++seq) + L".sqlite";
+        // Open with full share flags so copying succeeds even while Chrome/Edge/Brave/Opera/Firefox hold locks.
+        HANDLE h_in = CreateFileW(db_src.c_str(), GENERIC_READ,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h_in == INVALID_HANDLE_VALUE) return {};
+        HANDLE h_out = CreateFileW(copy_p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h_out == INVALID_HANDLE_VALUE) {
+            CloseHandle(h_in);
+            return {};
+        }
+        char buf[65536];
+        DWORD nread = 0, nwritten = 0;
+        bool ok = true;
+        while (ReadFile(h_in, buf, sizeof(buf), &nread, nullptr) && nread > 0) {
+            if (!WriteFile(h_out, buf, nread, &nwritten, nullptr) || nwritten != nread) {
+                ok = false;
+                break;
+            }
+        }
+        CloseHandle(h_out);
+        CloseHandle(h_in);
+        if (!ok) {
+            std::error_code ec;
+            fs::remove(fs::path(copy_p), ec);
+            return {};
+        }
+        return copy_p;
     }
 
-    static void CollectChromiumBookmarks(const std::string& json, std::vector<std::pair<std::string, std::string>>& out) {
-        size_t pos = 0;
-        while (pos < json.size() && out.size() < 400) {
-            size_t obj = json.find('{', pos);
-            if (obj == std::string::npos) break;
-            size_t close = json.find('}', obj);
-            if (close == std::string::npos) break;
-            std::string_view slice(json.data() + obj, close - obj + 1);
-            if (slice.find("\"type\"") != std::string_view::npos && slice.find("\"url\"") != std::string_view::npos) {
-                std::string t = JsonGetString(slice, "type");
-                if (t == "url") {
-                    std::string nm = JsonGetString(slice, "name");
-                    std::string u = JsonGetString(slice, "url");
-                    if (u.starts_with("http://") || u.starts_with("https://")) {
-                        out.emplace_back(nm.empty() ? u : nm, u);
+    static bool SkipJsonWs(const std::string& s, size_t& i) {
+        while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) ++i;
+        return i < s.size();
+    }
+
+    static void AppendUtf8Cp(std::string& out, unsigned int cp) {
+        if (cp <= 0x7Fu) {
+            out.push_back(static_cast<char>(cp));
+        } else if (cp <= 0x7FFu) {
+            out.push_back(static_cast<char>(0xC0u | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        } else if (cp <= 0xFFFFu) {
+            out.push_back(static_cast<char>(0xE0u | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        } else if (cp <= 0x10FFFFu) {
+            out.push_back(static_cast<char>(0xF0u | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80u | ((cp >> 12) & 0x3Fu)));
+            out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+            out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+        }
+    }
+
+    static bool ReadJsonString(const std::string& s, size_t& i, std::string& out) {
+        out.clear();
+        if (!SkipJsonWs(s, i) || s[i] != '"') return false;
+        ++i;
+        while (i < s.size()) {
+            char c = s[i++];
+            if (c == '"') return true;
+            if (c == '\\' && i < s.size()) {
+                char e = s[i++];
+                switch (e) {
+                    case '"': case '\\': case '/': out.push_back(e); break;
+                    case 'b': out.push_back('\b'); break;
+                    case 'f': out.push_back('\f'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    case 'u': {
+                        unsigned int cp = 0;
+                        if (detail::ParseHex4(s, i, cp)) {
+                            i += 4;
+                            if (cp >= 0xD800u && cp <= 0xDBFFu && i + 6 <= s.size() && s[i] == '\\' && s[i + 1] == 'u') {
+                                unsigned int lo = 0;
+                                if (detail::ParseHex4(s, i + 2, lo) && lo >= 0xDC00u && lo <= 0xDFFFu) {
+                                    i += 6;
+                                    cp = 0x10000u + (((cp - 0xD800u) << 10) | (lo - 0xDC00u));
+                                }
+                            }
+                            AppendUtf8Cp(out, cp);
+                        }
+                        break;
                     }
+                    default: out.push_back(e); break;
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+
+    static void ParseChromiumBookmarkNode(const std::string& s, size_t& i, int depth,
+                                          std::vector<std::pair<std::string, std::string>>& out,
+                                          std::unordered_set<std::string>& seen, size_t max_items) {
+        if (!SkipJsonWs(s, i) || depth > 32 || out.size() >= max_items) return;
+        char ch = s[i];
+        if (ch == '{') {
+            ++i;
+            std::string type_val, name_val, url_val;
+            std::string key;
+            while (SkipJsonWs(s, i)) {
+                if (s[i] == '}') { ++i; break; }
+                if (s[i] == ',') { ++i; continue; }
+                if (!ReadJsonString(s, i, key)) break;
+                if (!SkipJsonWs(s, i) || s[i] != ':') break;
+                ++i;
+                if (!SkipJsonWs(s, i)) break;
+                if ((key == "type" || key == "name" || key == "url") && s[i] == '"') {
+                    std::string val;
+                    ReadJsonString(s, i, val);
+                    if (key == "type") type_val = std::move(val);
+                    else if (key == "name") name_val = std::move(val);
+                    else url_val = std::move(val);
+                } else {
+                    ParseChromiumBookmarkNode(s, i, depth + 1, out, seen, max_items);
                 }
             }
-            pos = obj + 1;
+            if (type_val == "url" && (url_val.starts_with("http://") || url_val.starts_with("https://"))) {
+                if (out.size() < max_items && seen.insert(url_val).second) {
+                    out.emplace_back(name_val.empty() ? url_val : name_val, url_val);
+                }
+            }
+        } else if (ch == '[') {
+            ++i;
+            while (SkipJsonWs(s, i)) {
+                if (s[i] == ']') { ++i; break; }
+                if (s[i] == ',') { ++i; continue; }
+                ParseChromiumBookmarkNode(s, i, depth + 1, out, seen, max_items);
+            }
+        } else if (ch == '"') {
+            std::string dummy;
+            ReadJsonString(s, i, dummy);
+        } else {
+            while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']' &&
+                   s[i] != ' ' && s[i] != '\t' && s[i] != '\r' && s[i] != '\n') ++i;
         }
+    }
+
+    static void CollectChromiumBookmarks(const std::string& json,
+                                         std::vector<std::pair<std::string, std::string>>& out,
+                                         std::unordered_set<std::string>& seen,
+                                         size_t max_items = 5000) {
+        size_t i = 0;
+        ParseChromiumBookmarkNode(json, i, 0, out, seen, max_items);
     }
 
     void ImportFromBrowser(const std::string& src) {
+        constexpr size_t kMaxBms = 5000;
+        constexpr size_t kMaxHist = 2000;
+        constexpr size_t kMaxTop = 16;
+
         std::vector<std::pair<std::string, std::string>> bms;
-        std::vector<std::pair<std::string, std::string>> hist;
+        std::vector<sqlite_mini::HistoryRecord> hist;
+        std::vector<std::pair<std::string, std::string>> top_sites;
+        std::unordered_set<std::string> seen_bm, seen_hist, seen_top;
+        int profiles_scanned = 0;
         std::error_code ec;
 
-        if (src == "firefox") {
-            wchar_t* appd = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appd)) && appd) {
-                fs::path prof_root = fs::path(appd) / L"Mozilla" / L"Firefox" / L"Profiles";
-                CoTaskMemFree(appd);
-                fs::path best_db;
-                uintmax_t best_sz = 0;
-                for (const auto& entry : fs::directory_iterator(prof_root, ec)) {
-                    fs::path p = entry.path() / L"places.sqlite";
-                    if (fs::exists(p, ec)) {
-                        auto sz = fs::file_size(p, ec);
-                        if (!ec && sz >= best_sz) { best_sz = sz; best_db = p; }
-                    }
-                }
-                if (!best_db.empty()) {
-                    std::wstring snap = CopyDbSnapshot(best_db.wstring());
-                    if (!snap.empty()) {
-                        bms = sqlite_mini::ReadFirefoxBookmarks(fs::path(snap), 250);
-                        hist = sqlite_mini::ReadFirefoxHistory(fs::path(snap), 180);
-                        fs::remove(fs::path(snap), ec);
+        auto merge_hist = [&](const std::vector<sqlite_mini::HistoryRecord>& rows) {
+            for (const auto& r : rows) {
+                if (r.url.empty() || !seen_hist.insert(r.url).second) continue;
+                hist.push_back(r);
+            }
+        };
+        auto merge_top = [&](const std::vector<std::pair<std::string, std::string>>& rows) {
+            for (const auto& p : rows) {
+                if (top_sites.size() >= kMaxTop) break;
+                if (p.second.empty() || !seen_top.insert(p.second).second) continue;
+                top_sites.push_back(p);
+            }
+        };
+
+        auto scan_chromium_profile = [&](const fs::path& prof_dir) {
+            if (!fs::is_directory(prof_dir, ec)) return;
+            bool touched = false;
+            fs::path bm_p = prof_dir / L"Bookmarks";
+            if (fs::exists(bm_p, ec)) {
+                std::wstring snap = CopyDbSnapshot(bm_p.wstring());
+                if (!snap.empty()) {
+                    std::string data = ReadFileUtf8(snap);
+                    fs::remove(fs::path(snap), ec);
+                    if (!data.empty()) {
+                        CollectChromiumBookmarks(data, bms, seen_bm, kMaxBms);
+                        touched = true;
                     }
                 }
             }
-        } else {
-            wchar_t* locald = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &locald)) && locald) {
-                fs::path base = (src == "edge")
-                    ? (fs::path(locald) / L"Microsoft" / L"Edge" / L"User Data" / L"Default")
-                    : (fs::path(locald) / L"Google" / L"Chrome" / L"User Data" / L"Default");
-                CoTaskMemFree(locald);
-                fs::path bm_p = base / L"Bookmarks";
-                if (fs::exists(bm_p, ec)) {
-                    std::ifstream ifs(bm_p, std::ios::binary);
-                    if (ifs) {
-                        std::ostringstream ss; ss << ifs.rdbuf();
-                        CollectChromiumBookmarks(ss.str(), bms);
-                    }
+            fs::path hs_p = prof_dir / L"History";
+            if (fs::exists(hs_p, ec)) {
+                std::wstring snap = CopyDbSnapshot(hs_p.wstring());
+                if (!snap.empty()) {
+                    merge_hist(sqlite_mini::ReadChromiumHistoryRich(fs::path(snap), kMaxHist));
+                    fs::remove(fs::path(snap), ec);
+                    touched = true;
                 }
-                fs::path hs_p = base / L"History";
-                if (fs::exists(hs_p, ec)) {
-                    std::wstring snap = CopyDbSnapshot(hs_p.wstring());
-                    if (!snap.empty()) {
-                        hist = sqlite_mini::ReadChromiumHistory(fs::path(snap), 180);
-                        fs::remove(fs::path(snap), ec);
-                    }
+            }
+            fs::path ts_p = prof_dir / L"Top Sites";
+            if (fs::exists(ts_p, ec)) {
+                std::wstring snap = CopyDbSnapshot(ts_p.wstring());
+                if (!snap.empty()) {
+                    merge_top(sqlite_mini::ReadChromiumTopSites(fs::path(snap), kMaxTop));
+                    fs::remove(fs::path(snap), ec);
+                    touched = true;
                 }
+            }
+            if (touched) profiles_scanned++;
+        };
+
+        auto scan_chromium_root = [&](const fs::path& user_data, bool root_is_profile) {
+            if (!fs::is_directory(user_data, ec)) return;
+            if (root_is_profile) {
+                scan_chromium_profile(user_data);
+                return;
+            }
+            scan_chromium_profile(user_data / L"Default");
+            for (const auto& entry : fs::directory_iterator(user_data, ec)) {
+                if (!entry.is_directory(ec)) continue;
+                std::wstring nm = entry.path().filename().wstring();
+                if (nm.starts_with(L"Profile ")) {
+                    scan_chromium_profile(entry.path());
+                }
+            }
+        };
+
+        auto scan_gecko_profiles = [&](const fs::path& prof_root) {
+            if (!fs::is_directory(prof_root, ec)) return;
+            for (const auto& entry : fs::directory_iterator(prof_root, ec)) {
+                if (!entry.is_directory(ec)) continue;
+                fs::path db = entry.path() / L"places.sqlite";
+                if (!fs::exists(db, ec)) continue;
+                std::wstring snap = CopyDbSnapshot(db.wstring());
+                if (snap.empty()) continue;
+                auto fb = sqlite_mini::ReadFirefoxBookmarks(fs::path(snap), kMaxBms);
+                for (auto& p : fb) {
+                    if (bms.size() < kMaxBms && seen_bm.insert(p.second).second) bms.push_back(std::move(p));
+                }
+                merge_hist(sqlite_mini::ReadFirefoxHistoryRich(fs::path(snap), kMaxHist));
+                merge_top(sqlite_mini::ReadFirefoxTopSites(fs::path(snap), kMaxTop));
+                fs::remove(fs::path(snap), ec);
+                profiles_scanned++;
+            }
+        };
+
+        wchar_t* locald_raw = nullptr;
+        wchar_t* roam_raw = nullptr;
+        fs::path locald, roamd;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &locald_raw)) && locald_raw) {
+            locald = locald_raw;
+            CoTaskMemFree(locald_raw);
+        }
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roam_raw)) && roam_raw) {
+            roamd = roam_raw;
+            CoTaskMemFree(roam_raw);
+        }
+
+        const bool all = (src == "all");
+        if (!locald.empty()) {
+            if (all || src == "chrome")  scan_chromium_root(locald / L"Google" / L"Chrome" / L"User Data", false);
+            if (all || src == "edge")    scan_chromium_root(locald / L"Microsoft" / L"Edge" / L"User Data", false);
+            if (all || src == "brave")   scan_chromium_root(locald / L"BraveSoftware" / L"Brave-Browser" / L"User Data", false);
+            if (all || src == "yandex")  scan_chromium_root(locald / L"Yandex" / L"YandexBrowser" / L"User Data", false);
+            if (all || src == "vivaldi") scan_chromium_root(locald / L"Vivaldi" / L"User Data", false);
+        }
+        if (!roamd.empty()) {
+            if (all || src == "opera")   scan_chromium_root(roamd / L"Opera Software" / L"Opera Stable", true);
+            if (all || src == "operagx") scan_chromium_root(roamd / L"Opera Software" / L"Opera GX Stable", true);
+            if (all || src == "firefox") {
+                scan_gecko_profiles(roamd / L"Mozilla" / L"Firefox" / L"Profiles");
+                scan_gecko_profiles(roamd / L"zen" / L"Profiles");
+                scan_gecko_profiles(roamd / L"librewolf" / L"Profiles");
             }
         }
 
-        if (bms.empty() && hist.empty()) {
-            EmitEvent("toast", "\"text\":\"Профиль или закладки " + JsonEscape(src) + " не найдены\"");
+        if (hist.size() > kMaxHist) {
+            std::partial_sort(hist.begin(), hist.begin() + static_cast<ptrdiff_t>(kMaxHist), hist.end(),
+                [](const sqlite_mini::HistoryRecord& a, const sqlite_mini::HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+            hist.resize(kMaxHist);
+        } else {
+            std::sort(hist.begin(), hist.end(),
+                [](const sqlite_mini::HistoryRecord& a, const sqlite_mini::HistoryRecord& b) { return a.ts_ms > b.ts_ms; });
+        }
+
+        if (bms.empty() && hist.empty() && top_sites.empty()) {
+            EmitEvent("toast", "\"text\":\"Данные не найдены: " + JsonEscape(src == "all" ? "ни один браузер" : src) + "\"");
             return;
         }
         std::ostringstream oss;
-        oss << "{\"type\":\"imported_data\",\"source\":\"" << JsonEscape(src) << "\",\"bookmarks\":[";
+        oss << "{\"type\":\"imported_data\",\"source\":\"" << JsonEscape(src) << "\",\"profiles\":" << profiles_scanned << ",\"bookmarks\":[";
         for (size_t i = 0; i < bms.size(); ++i) {
             if (i > 0) oss << ",";
             oss << "{\"title\":\"" << JsonEscape(bms[i].first) << "\",\"url\":\"" << JsonEscape(bms[i].second) << "\"}";
@@ -4975,7 +5221,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         oss << "],\"history\":[";
         for (size_t i = 0; i < hist.size(); ++i) {
             if (i > 0) oss << ",";
-            oss << "{\"title\":\"" << JsonEscape(hist[i].first) << "\",\"url\":\"" << JsonEscape(hist[i].second) << "\"}";
+            oss << "{\"title\":\"" << JsonEscape(hist[i].title) << "\",\"url\":\"" << JsonEscape(hist[i].url) << "\",\"ts\":" << hist[i].ts_ms << "}";
+        }
+        oss << "],\"topSites\":[";
+        for (size_t i = 0; i < top_sites.size(); ++i) {
+            if (i > 0) oss << ",";
+            oss << "{\"title\":\"" << JsonEscape(top_sites[i].first) << "\",\"url\":\"" << JsonEscape(top_sites[i].second) << "\"}";
         }
         oss << "]}";
         PostToChrome(oss.str());
@@ -6494,7 +6745,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     for (auto& t : self->tabs) {
                         if (!t->audio_playing) BrowserApp::SetTabMemoryLow(t.get(), true);
                     }
-                    SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
+                    self->TrimWebViewWorkingSets(true);
                 } else if (wp == SIZE_MAXIMIZED || wp == SIZE_RESTORED) {
                     if (auto* act = self->ActiveTab()) BrowserApp::SetTabMemoryLow(act, false);
                     self->EmitEvent("win_state", std::string("\"maximized\":") + (IsZoomed(hwnd) ? "true" : "false"));
@@ -6588,7 +6839,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 if (wp == kTimerAutoSleep) {
                     ULONGLONG now = GetTickCount64();
                     if (self->spare_tab && self->spare_tab->last_active_ms > 0 &&
-                        (now - self->spare_tab->last_active_ms) >= 90000ULL) {
+                        (now - self->spare_tab->last_active_ms) >= 30000ULL) {
                         if (self->spare_tab->controller) self->spare_tab->controller->Close();
                         self->spare_tab.reset();
                     }
@@ -6604,6 +6855,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                             }
                         }
                     }
+                    self->TrimWebViewWorkingSets(false);
                     return 0;
                 }
                 break;

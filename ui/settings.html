@@ -1967,18 +1967,27 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
             </div>
           </div>
 
-          <div class="card" data-keywords="импорт firefox chrome edge закладки история перенос">
+          <div class="card" data-keywords="импорт firefox zen librewolf chrome edge brave yandex яндекс opera vivaldi html закладки история топ сайты перенос">
             <div class="card-title">Перенос данных из другого браузера</div>
-            <div class="row">
+            <div class="row row-col">
               <div class="row-info">
-                <div class="row-label">Импортировать закладки и историю в 1 клик</div>
-                <div class="row-desc">Безопасно считывает локальный профиль без закрытия браузера</div>
+                <div class="row-label">Импортировать всё доступное в 1 клик</div>
+                <div class="row-desc">Сканирует все профили выбранного браузера (даже если он открыт): переносит закладки (до 5000), историю с настоящими датами (до 2000) и топ-сайты в ярлыки новой вкладки.</div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn btn-primary" id="btn-imp-firefox">Из Firefox</button>
-                <button class="btn" id="btn-imp-chrome">Из Chrome</button>
-                <button class="btn" id="btn-imp-edge">Из Edge</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+                <button class="btn btn-primary" id="btn-imp-all">Из всех найденных</button>
+                <button class="btn" id="btn-imp-chrome">Chrome</button>
+                <button class="btn" id="btn-imp-edge">Edge</button>
+                <button class="btn" id="btn-imp-brave">Brave</button>
+                <button class="btn" id="btn-imp-yandex">Яндекс</button>
+                <button class="btn" id="btn-imp-opera">Opera</button>
+                <button class="btn" id="btn-imp-operagx">Opera GX</button>
+                <button class="btn" id="btn-imp-vivaldi">Vivaldi</button>
+                <button class="btn" id="btn-imp-firefox">Firefox / Zen</button>
+                <button class="btn" id="btn-imp-html">Из HTML-файла</button>
+                <input type="file" id="inp-imp-html" accept=".html,.htm" class="hidden" />
               </div>
+              <div class="row-desc" style="margin-top:6px;opacity:.78">Пароли и куки зашифрованы самой Windows (DPAPI / App-Bound Encryption), поэтому их нельзя безопасно вытащить напрямую из других браузеров.</div>
             </div>
           </div>
 
@@ -2834,6 +2843,25 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
                 <button type="button" class="btn" id="btn-cfg-cancel-prev">Отмена</button>
                 <button type="button" class="btn btn-primary" id="btn-cfg-apply">Применить выбранное</button>
               </div>
+            </div>
+          </div>
+
+          <div class="card" data-keywords="полный бэкап перенос профиля все файлы закладки история вкладки обои заметки настройки плагины backup export import">
+            <div class="card-title">
+              <span>Полный перенос профиля MopsX</span>
+              <span class="badge">ВСЁ</span>
+            </div>
+            <div class="row row-col">
+              <div class="row-info">
+                <div class="row-label">Сохранить или восстановить буквально всё одним файлом</div>
+                <div class="row-desc">Закладки, история, открытые вкладки, плагины, группы вкладок, ярлыки, заметки, своё фото-обои, звуки, шрифты, цвета, локальная статистика и все настройки.</div>
+              </div>
+              <div class="btn-row" style="margin-top:8px">
+                <button type="button" class="btn btn-primary" id="btn-full-backup-export">Скачать полный бэкап (.json)</button>
+                <button type="button" class="btn" id="btn-full-backup-import">Восстановить всё из файла</button>
+                <input type="file" id="inp-full-backup-file" accept=".json,.mopsx-backup.json" class="hidden" />
+              </div>
+              <div id="full-backup-status" class="row-desc hidden" style="margin-top:6px"></div>
             </div>
           </div>
 
@@ -3875,9 +3903,92 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         renderNtControls();
         commitNtLayout(ntLayout.quietUi ? "Тихий режим включён" : "Обычный режим оформления");
       });
-      $("btn-imp-firefox")?.addEventListener("click", () => { post({ action: "import_browser", source: "firefox" }); toast("Импортируем из Firefox..."); });
-      $("btn-imp-chrome")?.addEventListener("click", () => { post({ action: "import_browser", source: "chrome" }); toast("Импортируем из Chrome..."); });
-      $("btn-imp-edge")?.addEventListener("click", () => { post({ action: "import_browser", source: "edge" }); toast("Импортируем из Edge..."); });
+      [
+        ["btn-imp-all", "all", "Сканируем все браузеры..."],
+        ["btn-imp-chrome", "chrome", "Импортируем из Chrome..."],
+        ["btn-imp-edge", "edge", "Импортируем из Edge..."],
+        ["btn-imp-brave", "brave", "Импортируем из Brave..."],
+        ["btn-imp-yandex", "yandex", "Импортируем из Яндекс Браузера..."],
+        ["btn-imp-opera", "opera", "Импортируем из Opera..."],
+        ["btn-imp-operagx", "operagx", "Импортируем из Opera GX..."],
+        ["btn-imp-vivaldi", "vivaldi", "Импортируем из Vivaldi..."],
+        ["btn-imp-firefox", "firefox", "Импортируем из Firefox / Zen / LibreWolf..."]
+      ].forEach(([btnId, src, msg]) => {
+        $(btnId)?.addEventListener("click", () => { post({ action: "import_browser", source: src }); toast(msg); });
+      });
+
+      $("btn-imp-html")?.addEventListener("click", () => $("inp-imp-html")?.click());
+      $("inp-imp-html")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const doc = new DOMParser().parseFromString(text, "text/html");
+          const out = [];
+          const seen = new Set();
+          doc.querySelectorAll("a[href]").forEach((a) => {
+            const url = (a.getAttribute("href") || "").trim();
+            if (!/^https?:\/\//i.test(url) || seen.has(url) || out.length >= 5000) return;
+            seen.add(url);
+            out.push({ title: (a.textContent || url).trim().slice(0, 140), url });
+          });
+          if (!out.length) { toast("В HTML-файле не найдено закладок"); return; }
+          post({ action: "import_bookmarks_raw", bookmarksJson: JSON.stringify(out) });
+          toast(`Отправлено закладок из файла: ${out.length}`);
+        } catch {
+          toast("Не удалось прочитать HTML-файл");
+        }
+      });
+
+      // Full MopsX profile backup export / import (transfers literally everything).
+      const setFullBackupStatus = (txt) => {
+        const el = $("full-backup-status");
+        if (!el) return;
+        el.textContent = txt || "";
+        el.classList.toggle("hidden", !txt);
+      };
+      $("btn-full-backup-export")?.addEventListener("click", () => {
+        setFullBackupStatus("Собираем все данные профиля...");
+        post({ action: "backup_export_get" });
+      });
+      $("btn-full-backup-import")?.addEventListener("click", () => $("inp-full-backup-file")?.click());
+      $("inp-full-backup-file")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || parsed.format !== "mopsx-full-backup" || typeof parsed !== "object") {
+            setFullBackupStatus("Это не файл полного бэкапа MopsX.");
+            toast("Неверный формат файла");
+            return;
+          }
+          let lsCount = 0;
+          if (parsed.localStorage && typeof parsed.localStorage === "object") {
+            for (const [k, v] of Object.entries(parsed.localStorage)) {
+              if (!k.startsWith("mopsx_") || typeof v !== "string") continue;
+              try { localStorage.setItem(k, v); lsCount++; } catch {}
+            }
+          }
+          const stateJson = parsed.state && typeof parsed.state === "object" ? JSON.stringify(parsed.state) : "";
+          const sessionJson = parsed.session && typeof parsed.session === "object" ? JSON.stringify(parsed.session) : "";
+          const pluginsJson = Array.isArray(parsed.plugins) ? JSON.stringify(parsed.plugins) : "";
+          post({ action: "backup_import_apply", stateJson, sessionJson, pluginsJson });
+          if (parsed.state && typeof parsed.state.theme === "string") setThemeVisual(parsed.state.theme, false);
+          if (Array.isArray(parsed.plugins)) {
+            settingsPlugins = parsed.plugins;
+            renderAddonStore();
+            renderSettingsPlugins();
+          }
+          window.dispatchEvent(new Event("mopsx_cfg_sync"));
+          setFullBackupStatus(`Восстановлено ключей интерфейса: ${lsCount}. Перезапусти браузер, чтобы подгрузились все открытые вкладки из сессии.`);
+          toast("Полный бэкап восстановлен");
+        } catch {
+          setFullBackupStatus("Не удалось прочитать файл бэкапа (ошибка JSON).");
+          toast("Ошибка чтения файла");
+        }
+      });
 
       // --- Settings Plugins Manager & Add-ons Store ---
       const STORE_CATALOG = Array.isArray(window.MOPSX_PLUGIN_CATALOG) ? window.MOPSX_PLUGIN_CATALOG : [];
@@ -4143,6 +4254,40 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         window.chrome.webview.addEventListener("message", (event) => {
           const msg = event.data;
           if (!msg || typeof msg !== "object") return;
+          if (msg.type === "backup_native_state") {
+            const lsDump = {};
+            let lsCount = 0;
+            try {
+              for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k || !k.startsWith("mopsx_")) continue;
+                const val = localStorage.getItem(k);
+                if (typeof val === "string") { lsDump[k] = val; lsCount++; }
+              }
+            } catch {}
+            const payload = {
+              format: "mopsx-full-backup",
+              version: 1,
+              exportedAt: new Date().toISOString(),
+              appVersion: ($("upd-cur-ver")?.textContent || "2.4.2").replace(/^v/i, ""),
+              state: msg.state && typeof msg.state === "object" ? msg.state : {},
+              session: msg.session && typeof msg.session === "object" ? msg.session : {},
+              plugins: Array.isArray(msg.plugins) ? msg.plugins : [],
+              localStorage: lsDump
+            };
+            const jsonText = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            const stamp = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `MopsX-Full-Backup-${stamp}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            const mb = (blob.size / (1024 * 1024)).toFixed(2);
+            setFullBackupStatus(`Бэкап сохранён: ${mb} МБ · закладок: ${Array.isArray(payload.state.bookmarks) ? payload.state.bookmarks.length : 0}, истории: ${Array.isArray(payload.state.history) ? payload.state.history.length : 0}, плагинов: ${payload.plugins.length}, настроек UI: ${lsCount}.`);
+            toast("Полный бэкап сохранён");
+          }
           if (msg.type === "settings_state") applySettingsState(msg);
           if (msg.type === "default_browser_status") updateDefaultStatus(!!msg.isDefault);
           if (msg.type === "theme_changed" && msg.theme) setThemeVisual(msg.theme, !!msg.clearCustomBg);

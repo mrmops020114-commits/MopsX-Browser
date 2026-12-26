@@ -32,7 +32,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "2.4.2",
+    appVersion: "2.4.3",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -117,7 +117,7 @@
       autoSleep: state.autoSleep,
       prewarm: state.prewarm,
       bookmarks: state.bookmarks,
-      history: state.history.slice(0, 200)
+      history: state.history.slice(0, 1500)
     };
     send({ action: "state_save", data: JSON.stringify(payload) });
   }
@@ -5484,12 +5484,30 @@
           }
           break;
 
+        case "state_reloaded":
+          if (msg.data && typeof msg.data === "object") {
+            if (msg.data.theme) applyTheme(msg.data.theme, true);
+            if (typeof msg.data.verticalTabs === "boolean") state.verticalTabs = msg.data.verticalTabs;
+            if (typeof msg.data.showBookmarksBar === "boolean") state.showBookmarksBar = msg.data.showBookmarksBar;
+            if (msg.data.searchEngine) state.searchEngine = msg.data.searchEngine;
+            if (typeof msg.data.autoSleep === "number") state.autoSleep = msg.data.autoSleep;
+            if (typeof msg.data.prewarm === "boolean") state.prewarm = msg.data.prewarm;
+            if (Array.isArray(msg.data.bookmarks)) state.bookmarks = msg.data.bookmarks;
+            if (Array.isArray(msg.data.history)) state.history = msg.data.history;
+            applyLayoutMode();
+            updateToolbar();
+            if (state.bmOpen) renderBmPopover();
+            if (state.histOpen) renderHistPopover();
+            if (state.quickView === "analytics") renderPanel();
+          }
+          break;
+
         case "imported_data": {
           const seenBm = new Set(state.bookmarks.map((b) => b.url));
-          let addBm = 0, addHist = 0;
+          let addBm = 0, addHist = 0, addTop = 0;
           if (Array.isArray(msg.bookmarks)) {
             for (const b of msg.bookmarks) {
-              if (b && b.url && !seenBm.has(b.url)) {
+              if (b && typeof b.url === "string" && /^https?:\/\//i.test(b.url) && !seenBm.has(b.url)) {
                 seenBm.add(b.url);
                 state.bookmarks.push({ title: b.title || b.url, url: b.url });
                 addBm++;
@@ -5499,19 +5517,55 @@
           const seenH = new Set(state.history.map((h) => h.url));
           if (Array.isArray(msg.history)) {
             for (const h of msg.history) {
-              if (h && h.url && !seenH.has(h.url)) {
+              if (h && typeof h.url === "string" && /^https?:\/\//i.test(h.url) && !seenH.has(h.url)) {
                 seenH.add(h.url);
-                state.history.push({ title: h.title || h.url, url: h.url, ts: Date.now() });
+                const ts = Number(h.ts) > 1000000000000 ? Number(h.ts) : Date.now();
+                state.history.push({ title: h.title || h.url, url: h.url, ts });
                 addHist++;
               }
             }
           }
-          if (state.history.length > 400) state.history = state.history.slice(0, 400);
+          state.history.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
+          if (state.history.length > 2500) state.history = state.history.slice(0, 2500);
+          if (Array.isArray(msg.topSites) && msg.topSites.length > 0) {
+            try {
+              const cur = JSON.parse(localStorage.getItem("mopsx_shortcuts_v1") || "[]");
+              const sc = Array.isArray(cur) ? cur : [];
+              const seenSc = new Set(sc.map((x) => {
+                try { return new URL(x.url).hostname.replace(/^www\./, "").toLowerCase(); } catch { return String(x?.url || "").toLowerCase(); }
+              }));
+              for (const t of msg.topSites) {
+                if (!t || typeof t.url !== "string" || !/^https?:\/\//i.test(t.url) || sc.length >= 24) continue;
+                let hostKey = t.url.toLowerCase();
+                let name = (t.title || "").trim();
+                try {
+                  const u = new URL(t.url);
+                  hostKey = u.hostname.replace(/^www\./, "").toLowerCase();
+                  if (!name) name = hostKey;
+                } catch {}
+                if (seenSc.has(hostKey)) continue;
+                seenSc.add(hostKey);
+                sc.push({ name: name.slice(0, 36), url: t.url });
+                addTop++;
+              }
+              if (addTop > 0) {
+                localStorage.setItem("mopsx_shortcuts_v1", JSON.stringify(sc));
+                send({ action: "nt_layout_sync" });
+              }
+            } catch {}
+          }
           saveState();
           updateToolbar();
           if (state.bmOpen) renderBmPopover();
           if (state.histOpen) renderHistPopover();
-          showToast(`Импорт (${msg.source || "браузер"}): +${addBm} закладок, +${addHist} истории`);
+          if (state.quickView === "analytics") renderPanel();
+          const pTxt = Number(msg.profiles) > 0 ? `, ${msg.profiles} проф.` : "";
+          const srcName = msg.source === "all" ? "все браузеры" : (msg.source || "браузер");
+          const parts = [];
+          if (addBm) parts.push(`+${addBm} закладок`);
+          if (addHist) parts.push(`+${addHist} истории`);
+          if (addTop) parts.push(`+${addTop} ярлыков`);
+          showToast(parts.length ? `Импорт (${srcName}${pTxt}): ${parts.join(", ")}` : `Импорт (${srcName}): всё уже перенесено`);
           break;
         }
 

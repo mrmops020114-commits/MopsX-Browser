@@ -8350,7 +8350,7 @@ html:not([data-theme="snow"]):not(.is-light-wall) {
   --luna-edge: inset 0 1px 0 #ffffff12,0 12px 36px #06071130;
   --luna-panel: linear-gradient(125deg,#d9dcff12,transparent 58%),rgb(22 24 40 / var(--w-glass-a,.58));
   --luna-line: rgb(225 227 255 / .17);
-  --luna-blur: blur(var(--ui-glass-blur,24px)) saturate(1.22);
+  --luna-blur: blur(var(--ui-glass-blur,14px)) saturate(1.18);
   --luna-bright: #dedbff;
 }
 
@@ -8358,7 +8358,7 @@ html:not([data-theme="snow"]) #app::before {
   background-image: radial-gradient(ellipse 42% 33% at 20% 0%, #7169b477, transparent),
     radial-gradient(ellipse 35% 36% at 90% 4%, #617ba977, transparent),
     linear-gradient(#10101c42,#13132260),var(--wallpaper) !important;
-  filter: blur(7px) brightness(var(--bg-bright,1)) !important;
+  filter: blur(4px) brightness(var(--bg-bright,1)) !important;
 }
 html:not([data-theme="snow"]) #app :is(#titlebar,#navbar,#sidebar-tabs,.bookmarks-bar) {
   background: rgb(14 16 28 / var(--ui-glass-alpha,.44)) !important;
