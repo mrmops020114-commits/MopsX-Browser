@@ -31,9 +31,10 @@
     plugOpen: false,
     plugins: [],
     nativeExts: [],
+    openExtPopupId: "",
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "2.5.2",
+    appVersion: "2.5.3",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,
@@ -1415,6 +1416,56 @@
     return ["#6366f1", "#22d3ee"];
   }
 
+  const MANDATORY_PIN_EXT_ID = "ikkiomngodfmfdmeomohmjeobdgpholf";
+  const EXT_PINNED_STORE_KEY = "mopsx_ext_pinned_v1";
+  let extPinnedCache = null;
+  let knownPluginIds = null;
+  const localConfirmCbs = new Map();
+  let nextLocalConfirmId = -1000;
+
+  function loadExtPinnedSet() {
+    if (!extPinnedCache) {
+      let arr = [];
+      try {
+        const raw = JSON.parse(localStorage.getItem(EXT_PINNED_STORE_KEY) || "[]");
+        if (Array.isArray(raw)) arr = raw.filter((x) => typeof x === "string");
+      } catch {}
+      extPinnedCache = new Set(arr);
+    }
+    extPinnedCache.add(MANDATORY_PIN_EXT_ID);
+    return extPinnedCache;
+  }
+  function setExtPinned(id, pinned) {
+    if (!id) return;
+    const s = loadExtPinnedSet();
+    if (id === MANDATORY_PIN_EXT_ID) s.add(id);
+    else if (pinned) s.add(id);
+    else s.delete(id);
+    try { localStorage.setItem(EXT_PINNED_STORE_KEY, JSON.stringify([...s])); } catch {}
+    renderPlugToolbarButtons();
+    if (state.plugOpen) renderPlugPopover();
+  }
+  function askLocalPinConfirm(title, body, okLabel, cancelLabel, onAnswer) {
+    const cid = nextLocalConfirmId--;
+    localConfirmCbs.set(cid, onAnswer);
+    openGlassConfirm({ id: cid, kind: "perm", title, sub: "Панель плагинов", body, okLabel, cancelLabel });
+  }
+  function openExtPopupFromAnchor(extId, anchorEl) {
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+      const r = anchorEl.getBoundingClientRect();
+      send({
+        action: "ext_open_popup",
+        id: extId,
+        anchorX: Math.round(r.left),
+        anchorY: Math.round(r.top),
+        anchorW: Math.round(r.width),
+        anchorH: Math.round(r.height)
+      });
+    } else {
+      send({ action: "ext_open_popup", id: extId });
+    }
+  }
+
   function renderPlugPopover() {
     if (!plugpBody) return;
     plugpBody.innerHTML = "";
@@ -1523,6 +1574,26 @@
       const acts = document.createElement("div");
       acts.className = "plug-actions";
       if (ext.popup) {
+        const isMand = ext.id === MANDATORY_PIN_EXT_ID;
+        const isPinned = isMand || loadExtPinnedSet().has(ext.id);
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "icon-btn mini plug-pin-btn" + (isPinned ? " is-pinned" : "");
+        pinBtn.title = isMand
+          ? "Кнопка EXT закреплена на панели обязательно"
+          : (isPinned ? "Убрать кнопку с панели" : "Закрепить кнопку на панели");
+        pinBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>`;
+        if (isMand) {
+          pinBtn.disabled = true;
+        } else {
+          pinBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            setExtPinned(ext.id, !isPinned);
+            showToast(!isPinned ? `${ext.name || "Расширение"}: закреплено на панели` : `${ext.name || "Расширение"}: убрано с панели`);
+          });
+        }
+        acts.appendChild(pinBtn);
+
         const openBtn = document.createElement("button");
         openBtn.type = "button";
         openBtn.className = "plug-open-btn";
@@ -1530,8 +1601,9 @@
         openBtn.textContent = "Открыть";
         openBtn.addEventListener("click", (e) => {
           e.stopPropagation();
+          const tbBtn = document.getElementById("btn-ext-" + ext.id);
           togglePlugPopover(false);
-          send({ action: "ext_open_popup", id: ext.id });
+          openExtPopupFromAnchor(ext.id, tbBtn || $("btn-panel-plugins"));
         });
         acts.appendChild(openBtn);
       }
@@ -5493,6 +5565,16 @@
           showToast(state.shieldEnabled ? "MopsX Shield включён" : "MopsX Shield выключен");
           break;
 
+        case "ext_popup_state":
+          state.openExtPopupId = msg.openId || "";
+          syncToolBtnActive();
+          renderPlugToolbarButtons();
+          break;
+
+        case "ext_pin_set":
+          if (msg.id) setExtPinned(String(msg.id), !!msg.pinned);
+          break;
+
         case "native_ext_list":
           if (Array.isArray(msg.items)) {
             state.nativeExts = msg.items;
@@ -5517,6 +5599,12 @@
               }
               return pl;
             });
+            const prevIds = knownPluginIds;
+            const nextIds = new Set(synced.map((p) => p && p.id).filter(Boolean));
+            knownPluginIds = nextIds;
+            const newlyAdded = prevIds
+              ? synced.filter((p) => p && p.id && p.enabled && !prevIds.has(p.id) && PLUG_TOOLBAR_META.some((m) => m.id === p.id))
+              : [];
             state.plugins = synced;
             if (needsCatalogUpgrade) {
               savePluginsList(synced);
@@ -5524,6 +5612,24 @@
             updatePlugBadge();
             if (state.plugOpen) renderPlugPopover();
             if (state.openPanel === "settings") renderPanel();
+            if (newlyAdded.length && activeConfirmId === -1) {
+              const np = newlyAdded[0];
+              askLocalPinConfirm(
+                "Закрепить на панели?",
+                `Добавить кнопку «${np.name || np.id}» на верхнюю панель плагинов для быстрого запуска?`,
+                "Закрепить",
+                "В меню",
+                (pin) => {
+                  const curLayout = loadPlugTbLayout();
+                  const curIds = Array.from(new Set([np.id, ...(curLayout.order || [])]));
+                  const nextHidden = pin
+                    ? curLayout.hidden.filter((id) => id !== np.id)
+                    : Array.from(new Set([...curLayout.hidden, np.id]));
+                  savePlugTbLayout({ order: pin ? curIds : curLayout.order, hidden: nextHidden });
+                  renderPlugToolbarButtons();
+                }
+              );
+            }
           }
           break;
 
@@ -5951,18 +6057,25 @@
   let activeConfirmId = -1;
 
   function resolveGlassConfirm(ok) {
-    if (activeConfirmId < 0) return;
+    if (activeConfirmId === -1) return;
     const cid = activeConfirmId;
     activeConfirmId = -1;
+    if (localConfirmCbs.has(cid)) {
+      const fn = localConfirmCbs.get(cid);
+      localConfirmCbs.delete(cid);
+      popSlide(confirmModalEl, false, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durClose: 145 });
+      if (typeof fn === "function") fn(!!ok);
+      return;
+    }
     send({ action: "confirm_reply", id: cid, ok: !!ok });
     popSlide(confirmModalEl, false, { dir: "center", rad: 16, baseTransform: "translate(-50%, -50%)", durClose: 145 });
   }
   function openGlassConfirm(msg) {
     if (!confirmModalEl) {
-      send({ action: "confirm_reply", id: msg.id, ok: false });
+      if (!localConfirmCbs.has(msg.id)) send({ action: "confirm_reply", id: msg.id, ok: false });
       return;
     }
-    if (activeConfirmId >= 0) resolveGlassConfirm(false);
+    if (activeConfirmId !== -1) resolveGlassConfirm(false);
     activeConfirmId = Number(msg.id);
     const kind = msg.kind === "perm" ? "perm" : "warn";
     const ic = $("cfm-ic");
@@ -6013,7 +6126,7 @@
   $("cfm-cancel")?.addEventListener("click", () => resolveGlassConfirm(false));
   $("cfm-x")?.addEventListener("click", () => resolveGlassConfirm(false));
   window.addEventListener("keydown", (e) => {
-    if (activeConfirmId < 0) return;
+    if (activeConfirmId === -1) return;
     if (e.key === "Escape") { e.preventDefault(); resolveGlassConfirm(false); }
     else if (e.key === "Enter") { e.preventDefault(); resolveGlassConfirm(true); }
   });
@@ -6490,6 +6603,40 @@
     const activeTab = getActiveTab();
     const tabId = activeTab ? activeTab.id : -1;
     plugToolbarSlot.innerHTML = "";
+    // Always pin EXT (mandatory) + user-pinned native Chrome extensions with popups at the start of the pill.
+    const pinnedExtsSet = loadExtPinnedSet();
+    const pinnedNativeExts = state.nativeExts
+      .filter((ext) => ext && ext.id && ext.enabled && ext.popup && (ext.id === MANDATORY_PIN_EXT_ID || pinnedExtsSet.has(ext.id)))
+      .sort((a, b) => Number(b.id === MANDATORY_PIN_EXT_ID) - Number(a.id === MANDATORY_PIN_EXT_ID));
+    pinnedNativeExts.forEach((ext) => {
+      const b = document.createElement("button");
+      b.id = "btn-ext-" + ext.id;
+      b.type = "button";
+      b.dataset.extId = ext.id;
+      b.className = "icon-btn plug-tb-btn plug-tb-ext" + (state.openExtPopupId === ext.id ? " active" : "");
+      b.title = ext.id === MANDATORY_PIN_EXT_ID
+        ? `${ext.name || "EXT"} · открыть меню`
+        : `${ext.name || ext.id} · открыть меню · ПКМ — меню`;
+      b.style.setProperty("--ptb-col", "#ff5500");
+      if (ext.icon && typeof ext.icon === "string" && ext.icon.startsWith("data:image/")) {
+        const img = document.createElement("img");
+        img.src = ext.icon;
+        img.alt = "";
+        b.appendChild(img);
+      } else {
+        b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M14.7 6.3a2 2 0 0 0-5.4 0H5a2 2 0 0 0-2 2v3.7a2 2 0 0 1 0 5.4V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3.7a2 2 0 0 1 0-5.4V8.3a2 2 0 0 0-2-2h-4.3z"/></svg>`;
+      }
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openExtPopupFromAnchor(ext.id, b);
+      });
+      b.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlugMorePopover(true, b);
+      });
+      plugToolbarSlot.appendChild(b);
+    });
     inlineItems.forEach((meta) => {
       const b = document.createElement("button");
       b.id = meta.btnId;
@@ -6565,7 +6712,7 @@
       });
       plugToolbarSlot.appendChild(b);
     });
-    if (ordered.length) {
+    if (ordered.length || pinnedNativeExts.length) {
       const moreBtn = document.createElement("button");
       moreBtn.id = "btn-plug-more";
       moreBtn.type = "button";

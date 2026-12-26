@@ -7401,6 +7401,25 @@ html[data-theme="snow"] .calc-k {
 .plug-toolbar-slot .icon-btn.plug-tb-btn {
   position: relative;
 }
+.plug-toolbar-slot .icon-btn.plug-tb-ext img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.plug-toolbar-slot .icon-btn.plug-tb-ext.active {
+  background: rgba(255, 85, 0, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 110, 40, 0.55);
+}
+.plug-pin-btn.is-pinned {
+  color: #ff7a33;
+}
+.plug-pin-btn:disabled {
+  opacity: 0.9;
+  cursor: default;
+}
 .plug-toolbar-slot .icon-btn.plug-tb-btn:hover {
   color: var(--ptb-col, var(--text-0));
 }

@@ -64,7 +64,8 @@ static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr UINT WM_APP_EXT_INSTALL_DONE = WM_APP + 17;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.5.2";
+static constexpr const char* kAppVersion = "2.5.3";
+static constexpr const char* kExtMandatoryPinId = "ikkiomngodfmfdmeomohmjeobdgpholf";
 
 struct SuggestResult {
     int seq = 0;
@@ -671,6 +672,13 @@ public:
     std::string plugins_json = "[]";
     std::string pending_settings_section;
     bool content_hidden_by_ui = false;
+    HWND ext_popup_hwnd = nullptr;
+    ComPtr<ICoreWebView2Controller> ext_popup_ctrl;
+    ComPtr<ICoreWebView2> ext_popup_wv;
+    std::string ext_popup_id;
+    std::string ext_popup_last_id;
+    ULONGLONG ext_popup_closed_ms = 0;
+    bool ext_popup_closing = false;
 
     double GetDpiScale() const {
         if (!hwnd) return 1.0;
@@ -5356,6 +5364,19 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 }
                 EmitEvent("toast", "\"text\":\"Установлено: " + JsonEscape(nm_u8) + "\"");
                 if (keep_wv) EmitNativeExtensions(keep_wv.get());
+                if (id_u8 == kExtMandatoryPinId) {
+                    PostToChrome("{\"type\":\"ext_pin_set\",\"id\":\"" + JsonEscape(id_u8) + "\",\"pinned\":true}");
+                } else if (!id_u8.empty() && !popup_rel.empty()) {
+                    RequestGlassConfirm(
+                        "perm",
+                        "Закрепить на панели?",
+                        "Добавить кнопку «" + nm_u8 + "» на верхнюю панель плагинов, чтобы открывать меню в один клик?",
+                        "Закрепить",
+                        "В меню",
+                        [this, id_u8](bool pin) {
+                            PostToChrome("{\"type\":\"ext_pin_set\",\"id\":\"" + JsonEscape(id_u8) + "\",\"pinned\":" + (pin ? "true" : "false") + "}");
+                        });
+                }
                 return S_OK;
             });
         p7->AddBrowserExtension(folder.c_str(), cb);
@@ -5645,9 +5666,78 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }).detach();
     }
 
-    void OpenNativeExtensionPopup(const std::string& id) {
+    static LRESULT CALLBACK ExtPopupWndProc(HWND p_hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+        BrowserApp* self = nullptr;
+        if (msg == WM_NCCREATE) {
+            auto* cs = reinterpret_cast<CREATESTRUCTW*>(lp);
+            self = reinterpret_cast<BrowserApp*>(cs->lpCreateParams);
+            SetWindowLongPtrW(p_hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+        } else {
+            self = reinterpret_cast<BrowserApp*>(GetWindowLongPtrW(p_hwnd, GWLP_USERDATA));
+        }
+        if (self) {
+            if (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE) {
+                HWND new_fg = reinterpret_cast<HWND>(lp);
+                if (new_fg != p_hwnd && (!new_fg || !IsChild(p_hwnd, new_fg))) {
+                    if (!self->ext_popup_closing && self->ext_popup_hwnd == p_hwnd) {
+                        self->CloseNativeExtensionPopup();
+                    }
+                }
+                return 0;
+            }
+            if (msg == WM_SIZE && self->ext_popup_hwnd == p_hwnd && self->ext_popup_ctrl) {
+                RECT rc{};
+                GetClientRect(p_hwnd, &rc);
+                self->ext_popup_ctrl->put_Bounds(rc);
+                return 0;
+            }
+            if (msg == WM_CLOSE) {
+                self->CloseNativeExtensionPopup();
+                return 0;
+            }
+            if (msg == WM_DESTROY && self->ext_popup_hwnd == p_hwnd) {
+                self->ext_popup_hwnd = nullptr;
+            }
+        }
+        return DefWindowProcW(p_hwnd, msg, wp, lp);
+    }
+
+    void CloseNativeExtensionPopup() {
+        if (ext_popup_closing) return;
+        ext_popup_closing = true;
+        bool had = (ext_popup_hwnd != nullptr || !ext_popup_id.empty());
+        if (!ext_popup_id.empty()) {
+            ext_popup_last_id = ext_popup_id;
+            ext_popup_closed_ms = GetTickCount64();
+        }
+        ext_popup_id.clear();
+        if (ext_popup_ctrl) {
+            ext_popup_ctrl->Close();
+            ext_popup_ctrl.reset();
+        }
+        ext_popup_wv.reset();
+        if (ext_popup_hwnd) {
+            HWND h = ext_popup_hwnd;
+            ext_popup_hwnd = nullptr;
+            DestroyWindow(h);
+        }
+        ext_popup_closing = false;
+        if (had && chrome_wv) {
+            PostToChrome("{\"type\":\"ext_popup_state\",\"openId\":\"\"}");
+        }
+    }
+
+    void OpenNativeExtensionPopup(const std::string& id, double anchor_x_css = -1.0, double anchor_y_css = -1.0, double anchor_w_css = 0.0, double anchor_h_css = 0.0) {
         if (!IsValidExtId(id)) {
             EmitEvent("toast", "\"text\":\"Некорректный ID расширения\"");
+            return;
+        }
+        if (ext_popup_hwnd && ext_popup_id == id) {
+            CloseNativeExtensionPopup();
+            return;
+        }
+        if (ext_popup_last_id == id && (GetTickCount64() - ext_popup_closed_ms) < 280) {
+            ext_popup_last_id.clear();
             return;
         }
         auto popups = LoadExtPopups();
@@ -5672,7 +5762,152 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         std::wstring url = L"chrome-extension://" + Utf8ToWide(id) + L"/" + Utf8ToWide(pop);
-        CreateTab(url, true);
+        if (!env || !hwnd) {
+            CreateTab(url, true);
+            return;
+        }
+        CloseNativeExtensionPopup();
+        EmitEvent("dismiss_popovers", "");
+
+        static bool cls_reg = false;
+        if (!cls_reg) {
+            WNDCLASSEXW wc{};
+            wc.cbSize = sizeof(WNDCLASSEXW);
+            wc.style = CS_DROPSHADOW;
+            wc.lpfnWndProc = &BrowserApp::ExtPopupWndProc;
+            wc.hInstance = GetModuleHandleW(nullptr);
+            wc.hbrBackground = CreateSolidBrush(RGB(17, 14, 24));
+            wc.lpszClassName = L"MopsXExtPopupClass";
+            RegisterClassExW(&wc);
+            cls_reg = true;
+        }
+
+        const double s = GetDpiScale();
+        HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi{ sizeof(MONITORINFO) };
+        GetMonitorInfoW(mon, &mi);
+        int max_w = std::max(320, static_cast<int>(mi.rcWork.right - mi.rcWork.left) - 16);
+        int max_h = std::max(320, static_cast<int>(mi.rcWork.bottom - mi.rcWork.top) - 16);
+        int pw = std::min(max_w, static_cast<int>(std::lround(400.0 * s)));
+        int ph = std::min(max_h, static_cast<int>(std::lround(600.0 * s)));
+        int px = 0, py = 0;
+        if (anchor_x_css >= 0.0 && anchor_y_css >= 0.0) {
+            POINT pt{
+                static_cast<LONG>(std::lround((anchor_x_css + anchor_w_css) * s)),
+                static_cast<LONG>(std::lround((anchor_y_css + anchor_h_css + 6.0) * s))
+            };
+            ClientToScreen(hwnd, &pt);
+            px = pt.x - pw;
+            py = pt.y;
+        } else {
+            RECT wr{};
+            GetWindowRect(hwnd, &wr);
+            px = wr.right - pw - static_cast<int>(std::lround(16.0 * s));
+            py = wr.top + static_cast<int>(std::lround(92.0 * s));
+        }
+        px = std::clamp(px, static_cast<int>(mi.rcWork.left) + 8, static_cast<int>(mi.rcWork.right) - pw - 8);
+        py = std::clamp(py, static_cast<int>(mi.rcWork.top) + 8, static_cast<int>(mi.rcWork.bottom) - ph - 8);
+
+        HWND p_hwnd = CreateWindowExW(
+            WS_EX_TOOLWINDOW,
+            L"MopsXExtPopupClass",
+            L"",
+            WS_POPUP | WS_CLIPCHILDREN,
+            px, py, pw, ph,
+            hwnd, nullptr, GetModuleHandleW(nullptr), this);
+        if (!p_hwnd) {
+            CreateTab(url, true);
+            return;
+        }
+        BOOL dark = TRUE;
+        if (FAILED(DwmSetWindowAttribute(p_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark)))) {
+            DwmSetWindowAttribute(p_hwnd, 19, &dark, sizeof(dark));
+        }
+        int corner = DWMWCP_ROUND;
+        DwmSetWindowAttribute(p_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+        COLORREF bcol = RGB(82, 62, 128);
+        DwmSetWindowAttribute(p_hwnd, 34, &bcol, sizeof(bcol));
+
+        ext_popup_hwnd = p_hwnd;
+        ext_popup_id = id;
+        ShowWindow(p_hwnd, SW_SHOW);
+        SetForegroundWindow(p_hwnd);
+        PostToChrome("{\"type\":\"ext_popup_state\",\"openId\":\"" + JsonEscape(id) + "\"}");
+
+        auto* ctrl_cb = MakeCallback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller*>(
+            IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler,
+            [this, p_hwnd, url](HRESULT hr, ICoreWebView2Controller* ctrl) -> HRESULT {
+                if (p_hwnd != ext_popup_hwnd) {
+                    if (ctrl) ctrl->Close();
+                    return S_OK;
+                }
+                if (FAILED(hr) || !ctrl) {
+                    CloseNativeExtensionPopup();
+                    CreateTab(url, true);
+                    return S_OK;
+                }
+                ext_popup_ctrl.reset(ctrl);
+                ext_popup_ctrl->AddRef();
+                ICoreWebView2Controller2* ctrl2 = nullptr;
+                if (SUCCEEDED(ctrl->QueryInterface(IID_ICoreWebView2Controller2, reinterpret_cast<void**>(&ctrl2))) && ctrl2) {
+                    COREWEBVIEW2_COLOR bg{ 255, 17, 14, 24 };
+                    ctrl2->put_DefaultBackgroundColor(bg);
+                    ctrl2->Release();
+                }
+                RECT rc{};
+                GetClientRect(p_hwnd, &rc);
+                ctrl->put_Bounds(rc);
+                ctrl->put_IsVisible(TRUE);
+
+                EventRegistrationToken acc_tok{};
+                auto* acc_cb = MakeCallback<ICoreWebView2AcceleratorKeyPressedEventHandler, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs*>(
+                    IID_ICoreWebView2AcceleratorKeyPressedEventHandler,
+                    [this](ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs* args) -> HRESULT {
+                        COREWEBVIEW2_KEY_EVENT_KIND kind{};
+                        UINT vk = 0;
+                        if (SUCCEEDED(args->get_KeyEventKind(&kind)) && SUCCEEDED(args->get_VirtualKey(&vk)) &&
+                            (kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) &&
+                            vk == VK_ESCAPE) {
+                            args->put_Handled(TRUE);
+                            CloseNativeExtensionPopup();
+                        }
+                        return S_OK;
+                    });
+                ctrl->add_AcceleratorKeyPressed(acc_cb, &acc_tok);
+                acc_cb->Release();
+
+                ICoreWebView2* wv = nullptr;
+                if (SUCCEEDED(ctrl->get_CoreWebView2(&wv)) && wv) {
+                    ext_popup_wv.reset(wv);
+                    ext_popup_wv->AddRef();
+                    EventRegistrationToken nw_tok{};
+                    auto* nw_cb = MakeCallback<ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs*>(
+                        IID_ICoreWebView2NewWindowRequestedEventHandler,
+                        [this](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
+                            args->put_Handled(TRUE);
+                            LPWSTR uri_w = nullptr;
+                            if (SUCCEEDED(args->get_Uri(&uri_w)) && uri_w) {
+                                std::wstring u(uri_w);
+                                CoTaskMemFree(uri_w);
+                                std::wstring low = u;
+                                for (auto& ch : low) ch = static_cast<wchar_t>(std::towlower(ch));
+                                if (!IsDangerousScheme(low)) {
+                                    CloseNativeExtensionPopup();
+                                    CreateTab(u, true);
+                                }
+                            }
+                            return S_OK;
+                        });
+                    wv->add_NewWindowRequested(nw_cb, &nw_tok);
+                    nw_cb->Release();
+                    wv->Navigate(url.c_str());
+                    wv->Release();
+                }
+                ctrl->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+                return S_OK;
+            });
+        env->CreateCoreWebView2Controller(p_hwnd, ctrl_cb);
+        ctrl_cb->Release();
     }
 
     static std::wstring CopyDbSnapshot(const std::wstring& db_src) {
@@ -7409,7 +7644,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             return;
         }
         if (action == "ext_open_popup") {
-            OpenNativeExtensionPopup(JsonGetString(json, "id"));
+            OpenNativeExtensionPopup(
+                JsonGetString(json, "id"),
+                JsonGetDouble(json, "anchorX", -1.0),
+                JsonGetDouble(json, "anchorY", -1.0),
+                JsonGetDouble(json, "anchorW", 0.0),
+                JsonGetDouble(json, "anchorH", 0.0));
             return;
         }
         if (action == "plugin_volume") {
@@ -7849,7 +8089,12 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 return 0;
             }
 
+            case WM_MOVE:
+                if (self->ext_popup_hwnd) self->CloseNativeExtensionPopup();
+                break;
+
             case WM_SIZE:
+                if (self->ext_popup_hwnd) self->CloseNativeExtensionPopup();
                 self->ResizeAll();
                 if (wp == SIZE_MINIMIZED) {
                     for (auto& t : self->tabs) {
@@ -8001,6 +8246,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 return 0;
 
             case WM_DESTROY:
+                self->CloseNativeExtensionPopup();
                 RemovePropW(hwnd, L"MopsX_MainWindow");
                 self->StopSysMediaWorker();
                 self->SaveSessionAndSettingsSync();
