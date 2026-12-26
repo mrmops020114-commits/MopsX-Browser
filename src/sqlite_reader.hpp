@@ -944,4 +944,59 @@ inline std::vector<std::pair<std::string, std::string>> ReadFirefoxTopSites(
     return out;
 }
 
+struct CookieRecord {
+    std::string host;
+    std::string name;
+    std::string value;
+    std::string path;
+    int64_t expiry_sec = 0;
+    bool is_secure = false;
+    bool is_http_only = false;
+    int same_site = 1; // 0=None, 1=Lax, 2=Strict
+};
+
+inline std::vector<CookieRecord> ReadFirefoxCookies(
+    const std::filesystem::path& db_path, int64_t now_unix_sec, size_t limit = 5000) {
+    Reader r;
+    if (!r.open(db_path)) return {};
+    const auto* tbl = r.find_table("moz_cookies");
+    if (!tbl) return {};
+    const int c_host = Reader::col_index(*tbl, "host");
+    const int c_name = Reader::col_index(*tbl, "name");
+    const int c_val = Reader::col_index(*tbl, "value");
+    const int c_path = Reader::col_index(*tbl, "path");
+    const int c_exp = Reader::col_index(*tbl, "expiry");
+    const int c_sec = Reader::col_index(*tbl, "issecure");
+    const int c_http = Reader::col_index(*tbl, "ishttponly");
+    const int c_ss = Reader::col_index(*tbl, "samesite");
+    if (c_host < 0 || c_name < 0 || c_val < 0) return {};
+
+    std::vector<CookieRecord> rows;
+    r.scan_table(*tbl, [&](int64_t, const std::vector<Reader::Value>& cols) {
+        if (rows.size() >= limit) return false;
+        if (static_cast<size_t>(c_host) >= cols.size() || static_cast<size_t>(c_name) >= cols.size() ||
+            static_cast<size_t>(c_val) >= cols.size()) return true;
+        const std::string& host = cols[static_cast<size_t>(c_host)].as_text();
+        const std::string& name = cols[static_cast<size_t>(c_name)].as_text();
+        if (host.empty() || name.empty()) return true;
+        int64_t exp = (c_exp >= 0 && static_cast<size_t>(c_exp) < cols.size())
+            ? cols[static_cast<size_t>(c_exp)].as_int(0) : 0;
+        if (exp > 100000000000LL) exp /= 1000LL; // newer Firefox may store expiry in ms
+        if (exp > 0 && now_unix_sec > 0 && exp < now_unix_sec) return true;
+        std::string path = (c_path >= 0 && static_cast<size_t>(c_path) < cols.size() && !cols[static_cast<size_t>(c_path)].is_null())
+            ? cols[static_cast<size_t>(c_path)].as_text() : "/";
+        if (path.empty()) path = "/";
+        bool is_sec = (c_sec >= 0 && static_cast<size_t>(c_sec) < cols.size()) && (cols[static_cast<size_t>(c_sec)].as_int(0) != 0);
+        bool is_http = (c_http >= 0 && static_cast<size_t>(c_http) < cols.size()) && (cols[static_cast<size_t>(c_http)].as_int(0) != 0);
+        int ss = (c_ss >= 0 && static_cast<size_t>(c_ss) < cols.size()) ? static_cast<int>(cols[static_cast<size_t>(c_ss)].as_int(1)) : 1;
+        if (ss < 0 || ss > 2) ss = 1; // Firefox 256 (unset) -> Lax
+        rows.push_back(CookieRecord{
+            host, name, cols[static_cast<size_t>(c_val)].as_text(),
+            std::move(path), exp, is_sec, is_http, ss
+        });
+        return true;
+    });
+    return rows;
+}
+
 } // namespace aether::sqlite_mini

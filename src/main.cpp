@@ -62,7 +62,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.3";
+static constexpr const char* kAppVersion = "2.4.4";
 
 struct SuggestResult {
     int seq = 0;
@@ -4266,6 +4266,18 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         TriggerUpdateCheck(true);
                     } else if (action == "import_browser") {
                         ImportFromBrowser(JsonGetString(j, "source"));
+                    } else if (action == "import_firefox_full") {
+                        RequestGlassConfirm(
+                            "perm",
+                            "Перенести всё из Firefox?",
+                            "Будут перенесены закладки, история, топ-сайты, открытые вкладки и активные входы на сайтах (cookies — например, xplay, Steam, YouTube). Зашифрованные пароли не считываются.",
+                            "Перенести",
+                            "Отмена",
+                            [this](bool allow) {
+                                if (!allow) return;
+                                ImportFirefoxFullWithConsent();
+                            },
+                            "\"sub\":\"Firefox / Zen / LibreWolf\"");
                     } else if (action == "import_bookmarks_raw") {
                         std::string bms_json = JsonGetString(j, "bookmarksJson");
                         if (!bms_json.empty() && bms_json.front() == '[') {
@@ -5070,6 +5082,328 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                                          size_t max_items = 5000) {
         size_t i = 0;
         ParseChromiumBookmarkNode(json, i, 0, out, seen, max_items);
+    }
+
+    static bool DecompressMozLz4(const std::string& raw, std::string& out) {
+        out.clear();
+        // Format: "mozLz40\0" (8 bytes) + uint32 LE uncompressed size + raw LZ4 block.
+        if (raw.size() < 12 || std::memcmp(raw.data(), "mozLz40\0", 8) != 0) return false;
+        const auto* src = reinterpret_cast<const uint8_t*>(raw.data());
+        uint32_t out_len = static_cast<uint32_t>(src[8]) |
+                           (static_cast<uint32_t>(src[9]) << 8) |
+                           (static_cast<uint32_t>(src[10]) << 16) |
+                           (static_cast<uint32_t>(src[11]) << 24);
+        if (out_len == 0 || out_len > 64u * 1024u * 1024u) return false;
+        out.reserve(out_len);
+        size_t pos = 12;
+        const size_t n = raw.size();
+        while (pos < n) {
+            uint8_t token = src[pos++];
+            size_t lit_len = token >> 4;
+            if (lit_len == 15) {
+                while (pos < n) {
+                    uint8_t ext = src[pos++];
+                    lit_len += ext;
+                    if (ext != 255) break;
+                }
+            }
+            if (pos + lit_len > n || out.size() + lit_len > out_len) return false;
+            out.append(reinterpret_cast<const char*>(src + pos), lit_len);
+            pos += lit_len;
+            if (pos >= n) break; // end of block
+            if (pos + 2 > n) return false;
+            size_t offset = static_cast<size_t>(src[pos]) | (static_cast<size_t>(src[pos + 1]) << 8);
+            pos += 2;
+            if (offset == 0 || offset > out.size()) return false;
+            size_t match_len = (token & 0x0F) + 4;
+            if ((token & 0x0F) == 15) {
+                while (pos < n) {
+                    uint8_t ext = src[pos++];
+                    match_len += ext;
+                    if (ext != 255) break;
+                }
+            }
+            if (out.size() + match_len > out_len) return false;
+            size_t copy_from = out.size() - offset;
+            for (size_t k = 0; k < match_len; ++k) {
+                out.push_back(out[copy_from + k]);
+            }
+        }
+        return !out.empty();
+    }
+
+    static void SkipSessionJsonValue(const std::string& s, size_t& i, int depth) {
+        if (!SkipJsonWs(s, i) || depth > 64) return;
+        char c = s[i];
+        if (c == '"') {
+            std::string dummy;
+            ReadJsonString(s, i, dummy);
+        } else if (c == '{') {
+            ++i;
+            while (SkipJsonWs(s, i)) {
+                if (s[i] == '}') { ++i; break; }
+                if (s[i] == ',') { ++i; continue; }
+                std::string k;
+                if (!ReadJsonString(s, i, k)) break;
+                if (!SkipJsonWs(s, i) || s[i] != ':') break;
+                ++i;
+                SkipSessionJsonValue(s, i, depth + 1);
+            }
+        } else if (c == '[') {
+            ++i;
+            while (SkipJsonWs(s, i)) {
+                if (s[i] == ']') { ++i; break; }
+                if (s[i] == ',') { ++i; continue; }
+                SkipSessionJsonValue(s, i, depth + 1);
+            }
+        } else {
+            while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']' &&
+                   s[i] != ' ' && s[i] != '\t' && s[i] != '\r' && s[i] != '\n') ++i;
+        }
+    }
+
+    static void ParseFirefoxOpenTabs(const std::string& json,
+                                     std::vector<std::pair<std::string, std::string>>& out_tabs,
+                                     size_t max_tabs = 40) {
+        std::unordered_set<std::string> seen;
+        size_t i = 0;
+        if (!SkipJsonWs(json, i) || json[i] != '{') return;
+        ++i;
+        while (SkipJsonWs(json, i) && out_tabs.size() < max_tabs) {
+            if (json[i] == '}') { ++i; break; }
+            if (json[i] == ',') { ++i; continue; }
+            std::string key;
+            if (!ReadJsonString(json, i, key)) break;
+            if (!SkipJsonWs(json, i) || json[i] != ':') break;
+            ++i;
+            if (key != "windows" || !SkipJsonWs(json, i) || json[i] != '[') {
+                SkipSessionJsonValue(json, i, 1);
+                continue;
+            }
+            ++i; // windows [
+            while (SkipJsonWs(json, i) && out_tabs.size() < max_tabs) {
+                if (json[i] == ']') { ++i; break; }
+                if (json[i] == ',') { ++i; continue; }
+                if (json[i] != '{') { SkipSessionJsonValue(json, i, 2); continue; }
+                ++i; // window {
+                while (SkipJsonWs(json, i) && out_tabs.size() < max_tabs) {
+                    if (json[i] == '}') { ++i; break; }
+                    if (json[i] == ',') { ++i; continue; }
+                    std::string wk;
+                    if (!ReadJsonString(json, i, wk)) break;
+                    if (!SkipJsonWs(json, i) || json[i] != ':') break;
+                    ++i;
+                    if (wk != "tabs" || !SkipJsonWs(json, i) || json[i] != '[') {
+                        SkipSessionJsonValue(json, i, 3);
+                        continue;
+                    }
+                    ++i; // tabs [
+                    while (SkipJsonWs(json, i) && out_tabs.size() < max_tabs) {
+                        if (json[i] == ']') { ++i; break; }
+                        if (json[i] == ',') { ++i; continue; }
+                        if (json[i] != '{') { SkipSessionJsonValue(json, i, 4); continue; }
+                        ++i; // tab {
+                        std::vector<std::pair<std::string, std::string>> entries;
+                        int tab_idx = 0;
+                        while (SkipJsonWs(json, i)) {
+                            if (json[i] == '}') { ++i; break; }
+                            if (json[i] == ',') { ++i; continue; }
+                            std::string tk;
+                            if (!ReadJsonString(json, i, tk)) break;
+                            if (!SkipJsonWs(json, i) || json[i] != ':') break;
+                            ++i;
+                            if (tk == "index") {
+                                SkipJsonWs(json, i);
+                                bool neg = (i < json.size() && json[i] == '-');
+                                if (neg) ++i;
+                                int v = 0;
+                                while (i < json.size() && json[i] >= '0' && json[i] <= '9') {
+                                    v = v * 10 + (json[i++] - '0');
+                                }
+                                tab_idx = neg ? -v : v;
+                            } else if (tk == "entries" && SkipJsonWs(json, i) && json[i] == '[') {
+                                ++i;
+                                while (SkipJsonWs(json, i)) {
+                                    if (json[i] == ']') { ++i; break; }
+                                    if (json[i] == ',') { ++i; continue; }
+                                    if (json[i] != '{') { SkipSessionJsonValue(json, i, 6); continue; }
+                                    ++i;
+                                    std::string eu, et;
+                                    while (SkipJsonWs(json, i)) {
+                                        if (json[i] == '}') { ++i; break; }
+                                        if (json[i] == ',') { ++i; continue; }
+                                        std::string ek;
+                                        if (!ReadJsonString(json, i, ek)) break;
+                                        if (!SkipJsonWs(json, i) || json[i] != ':') break;
+                                        ++i;
+                                        if ((ek == "url" || ek == "title") && SkipJsonWs(json, i) && json[i] == '"') {
+                                            std::string ev;
+                                            ReadJsonString(json, i, ev);
+                                            if (ek == "url") eu = std::move(ev);
+                                            else et = std::move(ev);
+                                        } else {
+                                            SkipSessionJsonValue(json, i, 7);
+                                        }
+                                    }
+                                    entries.emplace_back(std::move(et), std::move(eu));
+                                }
+                            } else {
+                                SkipSessionJsonValue(json, i, 5);
+                            }
+                        }
+                        if (!entries.empty()) {
+                            size_t pick = (tab_idx >= 1 && static_cast<size_t>(tab_idx) <= entries.size())
+                                ? static_cast<size_t>(tab_idx - 1) : (entries.size() - 1);
+                            const auto& chosen = entries[pick];
+                            if ((chosen.second.starts_with("http://") || chosen.second.starts_with("https://")) &&
+                                seen.insert(chosen.second).second) {
+                                out_tabs.push_back(chosen);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    void ImportFirefoxFullWithConsent() {
+        // First import bookmarks, history (with dates), and top sites from all Firefox/Zen/LibreWolf profiles.
+        ImportFromBrowser("firefox");
+
+        wchar_t* roam_raw = nullptr;
+        if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &roam_raw)) || !roam_raw) return;
+        fs::path roamd = roam_raw;
+        CoTaskMemFree(roam_raw);
+
+        std::error_code ec;
+        std::vector<fs::path> profs;
+        for (const fs::path& root : {
+            roamd / L"Mozilla" / L"Firefox" / L"Profiles",
+            roamd / L"zen" / L"Profiles",
+            roamd / L"librewolf" / L"Profiles"
+        }) {
+            if (!fs::is_directory(root, ec)) continue;
+            for (const auto& entry : fs::directory_iterator(root, ec)) {
+                if (entry.is_directory(ec)) profs.push_back(entry.path());
+            }
+        }
+        if (profs.empty()) {
+            EmitEvent("toast", "\"text\":\"Профиль Firefox не найден\"");
+            return;
+        }
+
+        // Pick most recently active profile by cookies.sqlite / recovery.jsonlz4 last_write_time.
+        fs::path best_prof;
+        fs::file_time_type best_time{};
+        bool have_best = false;
+        for (const auto& p : profs) {
+            for (const wchar_t* marker : { L"cookies.sqlite", L"places.sqlite", L"sessionstore-backups\\recovery.jsonlz4" }) {
+                fs::path mp = p / marker;
+                if (!fs::exists(mp, ec)) continue;
+                auto ft = fs::last_write_time(mp, ec);
+                if (!ec && (!have_best || ft > best_time)) {
+                    best_time = ft;
+                    best_prof = p;
+                    have_best = true;
+                }
+            }
+        }
+        if (!have_best) return;
+
+        bool wal_active = false;
+        fs::path wal_p = best_prof / L"cookies.sqlite-wal";
+        if (fs::exists(wal_p, ec)) {
+            auto wsz = fs::file_size(wal_p, ec);
+            if (!ec && wsz > 0) wal_active = true;
+        }
+
+        int cookies_added = 0;
+        if (chrome_wv3) {
+            ComPtr<ICoreWebView2CookieManager> mgr;
+            if (SUCCEEDED(chrome_wv3->get_CookieManager(mgr.put())) && mgr) {
+                fs::path ck_p = best_prof / L"cookies.sqlite";
+                if (fs::exists(ck_p, ec)) {
+                    std::wstring snap = CopyDbSnapshot(ck_p.wstring());
+                    if (!snap.empty()) {
+                        FILETIME ft_now{};
+                        GetSystemTimeAsFileTime(&ft_now);
+                        ULARGE_INTEGER ui{};
+                        ui.LowPart = ft_now.dwLowDateTime;
+                        ui.HighPart = ft_now.dwHighDateTime;
+                        int64_t now_sec = static_cast<int64_t>(ui.QuadPart / 10000000ULL) - 11644473600LL;
+
+                        auto cookies = sqlite_mini::ReadFirefoxCookies(fs::path(snap), now_sec, 5000);
+                        fs::remove(fs::path(snap), ec);
+
+                        for (const auto& c : cookies) {
+                            std::string dom = c.host;
+                            std::string path = c.path.empty() ? "/" : c.path;
+                            bool is_sec = c.is_secure;
+                            if (c.name.starts_with("__Secure-")) is_sec = true;
+                            if (c.name.starts_with("__Host-")) {
+                                is_sec = true;
+                                if (!dom.empty() && dom.front() == '.') dom.erase(0, 1);
+                                path = "/";
+                            }
+                            if (dom.empty()) continue;
+                            ComPtr<ICoreWebView2Cookie> ck;
+                            if (FAILED(mgr->CreateCookie(
+                                    Utf8ToWide(c.name).c_str(),
+                                    Utf8ToWide(c.value).c_str(),
+                                    Utf8ToWide(dom).c_str(),
+                                    Utf8ToWide(path).c_str(),
+                                    ck.put())) || !ck) {
+                                continue;
+                            }
+                            ck->put_IsSecure(is_sec ? TRUE : FALSE);
+                            ck->put_IsHttpOnly(c.is_http_only ? TRUE : FALSE);
+                            if (c.expiry_sec > 0) {
+                                ck->put_Expires(static_cast<double>(c.expiry_sec));
+                            }
+                            COREWEBVIEW2_COOKIE_SAME_SITE_KIND ss_kind = COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX;
+                            if (c.same_site == 0 && is_sec) ss_kind = COREWEBVIEW2_COOKIE_SAME_SITE_KIND_NONE;
+                            else if (c.same_site == 2) ss_kind = COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT;
+                            ck->put_SameSite(ss_kind);
+                            if (SUCCEEDED(mgr->AddOrUpdateCookie(ck.get()))) {
+                                cookies_added++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Restore currently open tabs from sessionstore-backups/recovery.jsonlz4 (or sessionstore.jsonlz4 / previous.jsonlz4).
+        int tabs_added = 0;
+        std::vector<std::pair<std::string, std::string>> open_tabs;
+        for (const wchar_t* rel : {
+            L"sessionstore-backups\\recovery.jsonlz4",
+            L"sessionstore.jsonlz4",
+            L"sessionstore-backups\\previous.jsonlz4"
+        }) {
+            fs::path sp = best_prof / rel;
+            if (!fs::exists(sp, ec)) continue;
+            std::string raw = ReadFileUtf8(sp.wstring());
+            std::string json;
+            if (DecompressMozLz4(raw, json)) {
+                ParseFirefoxOpenTabs(json, open_tabs, 40);
+                if (!open_tabs.empty()) break;
+            }
+        }
+        std::unordered_set<std::wstring> existing_urls;
+        for (const auto& t : tabs) existing_urls.insert(t->url);
+        for (const auto& p : open_tabs) {
+            std::wstring wurl = Utf8ToWide(p.second);
+            if (wurl.empty() || existing_urls.count(wurl)) continue;
+            existing_urls.insert(wurl);
+            CreateTab(wurl, false, false, Utf8ToWide(p.first), false, true);
+            tabs_added++;
+        }
+
+        std::string msg = "Firefox перенесён: +" + std::to_string(cookies_added) +
+                          " входов (cookies), +" + std::to_string(tabs_added) + " вкладок";
+        if (wal_active) msg += " (закройте Firefox и повторите, если не хватает самых свежих входов)";
+        EmitEvent("toast", "\"text\":\"" + JsonEscape(msg) + "\"");
     }
 
     void ImportFromBrowser(const std::string& src) {

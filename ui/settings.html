@@ -1972,10 +1972,11 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
             <div class="row row-col">
               <div class="row-info">
                 <div class="row-label">Импортировать всё доступное в 1 клик</div>
-                <div class="row-desc">Сканирует все профили выбранного браузера (даже если он открыт): переносит закладки (до 5000), историю с настоящими датами (до 2000) и топ-сайты в ярлыки новой вкладки.</div>
+                <div class="row-desc">Сканирует все профили (даже если браузер открыт): переносит закладки (до 5000), историю с датами (до 2000) и топ-сайты. Для <b>Firefox / Zen</b> отдельная кнопка дополнительно переносит <b>открытые вкладки</b> и <b>активные входы на сайтах (cookies — xplay, Steam, YouTube и др.)</b> с подтверждением.</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-                <button class="btn btn-primary" id="btn-imp-all">Из всех найденных</button>
+                <button class="btn btn-primary" id="btn-imp-ff-full">Всё из Firefox (вкладки + аккаунты)</button>
+                <button class="btn" id="btn-imp-all">Из всех найденных</button>
                 <button class="btn" id="btn-imp-chrome">Chrome</button>
                 <button class="btn" id="btn-imp-edge">Edge</button>
                 <button class="btn" id="btn-imp-brave">Brave</button>
@@ -1987,7 +1988,7 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
                 <button class="btn" id="btn-imp-html">Из HTML-файла</button>
                 <input type="file" id="inp-imp-html" accept=".html,.htm" class="hidden" />
               </div>
-              <div class="row-desc" style="margin-top:6px;opacity:.78">Пароли и куки зашифрованы самой Windows (DPAPI / App-Bound Encryption), поэтому их нельзя безопасно вытащить напрямую из других браузеров.</div>
+              <div class="row-desc" style="margin-top:6px;opacity:.78">Зашифрованные пароли не вскрываются (в Chrome/Edge/Brave/Opera куки и пароли также закрыты Windows DPAPI/ABE). Для переноса самых свежих входов из Firefox лучше закрыть Firefox перед нажатием.</div>
             </div>
           </div>
 
@@ -3903,6 +3904,7 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         renderNtControls();
         commitNtLayout(ntLayout.quietUi ? "Тихий режим включён" : "Обычный режим оформления");
       });
+      $("btn-imp-ff-full")?.addEventListener("click", () => { post({ action: "import_firefox_full" }); });
       [
         ["btn-imp-all", "all", "Сканируем все браузеры..."],
         ["btn-imp-chrome", "chrome", "Импортируем из Chrome..."],
