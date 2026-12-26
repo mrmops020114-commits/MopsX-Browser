@@ -15,6 +15,7 @@
 #include <objbase.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <shlwapi.h>
 #include <tlhelp32.h>
 #include <windowsx.h>
@@ -62,7 +63,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.6";
+static constexpr const char* kAppVersion = "2.5.0";
 
 struct SuggestResult {
     int seq = 0;
@@ -2189,26 +2190,107 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
     }
 
     void InitWebView2Env() {
-        // Balanced low-RAM WebView2 tuning: smooth 1080p/4K video playback (full V8 JIT, out-of-process audio, healthy media cache)
-        // while still stripping BFCache, spare renderer, prerender, and Edge background bloat.
-        SetEnvironmentVariableW(
-            L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+        // Minimal pure-C++20 COM options object enabling native Chromium extensions (ICoreWebView2EnvironmentOptions6).
+        static constexpr const wchar_t* kWv2Args =
             L"--process-per-site --renderer-process-limit=4 --autoplay-policy=no-user-gesture-required "
             L"--disk-cache-size=134217728 "
             L"--enable-quic --enable-parallel-downloading --enable-gpu-rasterization --enable-smooth-scrolling "
             L"--disable-logging --log-level=3 "
             L"--disable-background-networking --disable-component-update --disable-domain-reliability "
             L"--disable-breakpad --disable-client-side-phishing-detection --disable-sync "
-            L"--disable-default-apps --disable-extensions --no-pings "
+            L"--disable-default-apps --no-pings "
             L"--enable-features=ParallelDownloading "
-            L"--disable-features=BackForwardCache,SpareRendererForSitePerProcess,Prerender2,OptimizationGuideModelDownloading,OptimizationHints,MediaRouter,Translate,AutofillServerCommunication,DownloadBubble,InterestFeedContentSuggestions,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet");
+            L"--disable-features=BackForwardCache,SpareRendererForSitePerProcess,Prerender2,OptimizationGuideModelDownloading,OptimizationHints,MediaRouter,Translate,AutofillServerCommunication,DownloadBubble,InterestFeedContentSuggestions,msEdgeCollections,msEdgeSidebarV2,msHubApps,msEdgeReadingView,msShopping,msEdgeRewards,msEdgeWallet";
 
+        class MopsEnvOptions final : public ICoreWebView2EnvironmentOptions, public ICoreWebView2EnvironmentOptions6 {
+        public:
+            explicit MopsEnvOptions(const wchar_t* args) : args_(args ? args : L"") {}
+            HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+                if (!ppv) return E_POINTER;
+                if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, IID_ICoreWebView2EnvironmentOptions)) {
+                    *ppv = static_cast<ICoreWebView2EnvironmentOptions*>(this);
+                    AddRef();
+                    return S_OK;
+                }
+                if (IsEqualIID(riid, IID_ICoreWebView2EnvironmentOptions6)) {
+                    *ppv = static_cast<ICoreWebView2EnvironmentOptions6*>(this);
+                    AddRef();
+                    return S_OK;
+                }
+                *ppv = nullptr;
+                return E_NOINTERFACE;
+            }
+            ULONG STDMETHODCALLTYPE AddRef() override { return ++ref_; }
+            ULONG STDMETHODCALLTYPE Release() override {
+                ULONG r = --ref_;
+                if (r == 0) delete this;
+                return r;
+            }
+            HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR* value) override {
+                return DupWStr(args_, value);
+            }
+            HRESULT STDMETHODCALLTYPE put_AdditionalBrowserArguments(LPCWSTR value) override {
+                args_ = value ? value : L"";
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE get_Language(LPWSTR* value) override {
+                return DupWStr(lang_, value);
+            }
+            HRESULT STDMETHODCALLTYPE put_Language(LPCWSTR value) override {
+                lang_ = value ? value : L"";
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE get_TargetCompatibleBrowserVersion(LPWSTR* value) override {
+                return DupWStr(target_ver_, value);
+            }
+            HRESULT STDMETHODCALLTYPE put_TargetCompatibleBrowserVersion(LPCWSTR value) override {
+                target_ver_ = value ? value : L"";
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE get_AllowSingleSignOnUsingOSPrimaryAccount(BOOL* allow) override {
+                if (!allow) return E_POINTER;
+                *allow = sso_;
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE put_AllowSingleSignOnUsingOSPrimaryAccount(BOOL allow) override {
+                sso_ = allow;
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE get_AreBrowserExtensionsEnabled(BOOL* value) override {
+                if (!value) return E_POINTER;
+                *value = ext_enabled_;
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE put_AreBrowserExtensionsEnabled(BOOL value) override {
+                ext_enabled_ = value;
+                return S_OK;
+            }
+        private:
+            static HRESULT DupWStr(const std::wstring& s, LPWSTR* out) {
+                if (!out) return E_POINTER;
+                size_t bytes = (s.size() + 1) * sizeof(wchar_t);
+                auto* mem = static_cast<wchar_t*>(CoTaskMemAlloc(bytes));
+                if (!mem) return E_OUTOFMEMORY;
+                std::memcpy(mem, s.c_str(), bytes);
+                *out = mem;
+                return S_OK;
+            }
+            std::atomic<ULONG> ref_{ 1 };
+            std::wstring args_;
+            std::wstring lang_;
+            std::wstring target_ver_{ L"120.0.2210.91" };
+            BOOL sso_ = FALSE;
+            BOOL ext_enabled_ = TRUE;
+        };
+
+        SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", kWv2Args);
         std::wstring profile_dir = is_incognito
             ? (data_dir + L"\\incognito_" + std::to_wstring(GetCurrentProcessId()))
             : (data_dir + L"\\profile");
         if (is_incognito) incognito_profile_dir = profile_dir;
         fs::create_directories(profile_dir);
 
+        auto* opts = new MopsEnvOptions(kWv2Args);
         auto* handler = MakeCallback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment*>(IID_ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, [this](HRESULT hr, ICoreWebView2Environment* created_env) -> HRESULT {
                 if (FAILED(hr) || !created_env) {
                     if (MessageBoxW(hwnd,
@@ -2249,7 +2331,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 SetTimer(hwnd, kTimerUpdatePoll, 180000, nullptr);
                 return S_OK;
             });
-        HRESULT env_hr = create_env_fn(nullptr, profile_dir.c_str(), nullptr, handler);
+        HRESULT env_hr = create_env_fn(nullptr, profile_dir.c_str(), static_cast<ICoreWebView2EnvironmentOptions*>(opts), handler);
+        opts->Release();
         handler->Release();
         if (FAILED(env_hr)) {
             if (MessageBoxW(hwnd,
@@ -4257,6 +4340,20 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "plugins_reset") {
                         SavePluginsRaw(DefaultPluginsJson());
                         EmitEvent("toast", "\"text\":\"Плагины очищены\"");
+                    } else if (action == "ext_list") {
+                        EmitNativeExtensions(wv);
+                    } else if (action == "ext_add_folder") {
+                        PickAndAddNativeExtension(wv);
+                    } else if (action == "ext_add_path") {
+                        AddNativeExtensionFromPath(Utf8ToWide(JsonGetString(j, "path")), wv);
+                    } else if (action == "ext_scan_browsers") {
+                        ScanBrowserExtensions(wv);
+                    } else if (action == "ext_toggle") {
+                        ToggleNativeExtension(JsonGetString(j, "id"), JsonGetBool(j, "enabled", true), wv);
+                    } else if (action == "ext_remove") {
+                        RemoveNativeExtension(JsonGetString(j, "id"), wv);
+                    } else if (action == "ext_open_popup") {
+                        OpenNativeExtensionPopup(JsonGetString(j, "id"));
                     } else if (action == "update_check_now") {
                         std::string u = Trim(JsonGetString(j, "url"));
                         if (!u.empty()) {
@@ -4930,6 +5027,341 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         std::string h = (end == std::string::npos) ? url.substr(start) : url.substr(start, end - start);
         for (char& c : h) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         return h;
+    }
+
+    std::wstring ExtPopupsPath() const { return data_dir + L"\\ext_popups.json"; }
+
+    static std::string ExtractManifestPopup(const fs::path& folder) {
+        std::string mf = ReadFileUtf8((folder / L"manifest.json").wstring());
+        if (mf.empty()) return {};
+        // Look inside "action" / "browser_action" object for "default_popup".
+        for (const char* sec_key : { "\"action\"", "\"browser_action\"" }) {
+            size_t p = mf.find(sec_key);
+            if (p == std::string::npos) continue;
+            size_t b = mf.find('{', p);
+            if (b == std::string::npos) continue;
+            size_t e = mf.find('}', b);
+            if (e == std::string::npos) continue;
+            std::string pop = JsonGetString(std::string_view(mf.data() + b, e - b + 1), "default_popup");
+            if (!pop.empty()) {
+                while (!pop.empty() && pop.front() == '/') pop.erase(0, 1);
+                return pop;
+            }
+        }
+        return {};
+    }
+
+    static std::string ResolveExtName(const fs::path& folder, const std::string& raw_name) {
+        if (!raw_name.starts_with("__MSG_") || !raw_name.ends_with("__")) return raw_name;
+        std::string key = raw_name.substr(6, raw_name.size() - 8);
+        for (const wchar_t* loc : { L"ru", L"en", L"en_US", L"en_GB" }) {
+            fs::path msg_p = folder / L"_locales" / loc / L"messages.json";
+            std::error_code ec;
+            if (!fs::exists(msg_p, ec)) continue;
+            std::string data = ReadFileUtf8(msg_p.wstring());
+            size_t kpos = data.find("\"" + key + "\"");
+            if (kpos == std::string::npos) continue;
+            size_t b = data.find('{', kpos);
+            size_t e = (b != std::string::npos) ? data.find('}', b) : std::string::npos;
+            if (e == std::string::npos) continue;
+            std::string val = JsonGetString(std::string_view(data.data() + b, e - b + 1), "message");
+            if (!val.empty()) return val;
+        }
+        return raw_name;
+    }
+
+    std::unordered_map<std::string, std::string> LoadExtPopups() const {
+        std::unordered_map<std::string, std::string> out;
+        std::string raw = ReadFileUtf8(ExtPopupsPath());
+        size_t i = 0;
+        if (!SkipJsonWs(raw, i) || raw[i] != '{') return out;
+        ++i;
+        while (SkipJsonWs(raw, i)) {
+            if (raw[i] == '}') break;
+            if (raw[i] == ',') { ++i; continue; }
+            std::string k, v;
+            if (!ReadJsonString(raw, i, k)) break;
+            if (!SkipJsonWs(raw, i) || raw[i] != ':') break;
+            ++i;
+            if (!ReadJsonString(raw, i, v)) break;
+            if (!k.empty() && !v.empty()) out[k] = v;
+        }
+        return out;
+    }
+
+    void SaveExtPopups(const std::unordered_map<std::string, std::string>& m) const {
+        std::ostringstream oss;
+        oss << "{";
+        bool first = true;
+        for (const auto& [k, v] : m) {
+            if (!first) oss << ",";
+            first = false;
+            oss << "\"" << JsonEscape(k) << "\":\"" << JsonEscape(v) << "\"";
+        }
+        oss << "}";
+        WriteFileAtomic(ExtPopupsPath(), oss.str());
+    }
+
+    ComPtr<ICoreWebView2Profile7> GetProfile7() const {
+        ComPtr<ICoreWebView2Profile7> p7;
+        if (!chrome_wv) return p7;
+        ComPtr<ICoreWebView2_13> wv13;
+        if (FAILED(chrome_wv->QueryInterface(IID_ICoreWebView2_13, reinterpret_cast<void**>(wv13.put()))) || !wv13) return p7;
+        ComPtr<ICoreWebView2Profile> prof;
+        if (FAILED(wv13->get_Profile(prof.put())) || !prof) return p7;
+        prof->QueryInterface(IID_ICoreWebView2Profile7, reinterpret_cast<void**>(p7.put()));
+        return p7;
+    }
+
+    void EmitNativeExtensions(ICoreWebView2* target_wv) {
+        auto p7 = GetProfile7();
+        if (!p7 || !target_wv) {
+            if (target_wv) target_wv->PostWebMessageAsJson(L"{\"type\":\"native_ext_list\",\"supported\":false,\"items\":[]}");
+            return;
+        }
+        ComPtr<ICoreWebView2> keep_wv;
+        keep_wv.reset(target_wv);
+        keep_wv->AddRef();
+        auto* cb = MakeCallback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler, HRESULT, ICoreWebView2BrowserExtensionList*>(
+            IID_ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler,
+            [this, keep_wv](HRESULT hr, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
+                std::ostringstream oss;
+                auto popups = LoadExtPopups();
+                oss << "{\"type\":\"native_ext_list\",\"supported\":true,\"items\":[";
+                if (SUCCEEDED(hr) && list) {
+                    UINT32 cnt = 0;
+                    list->get_Count(&cnt);
+                    bool first = true;
+                    for (UINT32 idx = 0; idx < cnt; ++idx) {
+                        ComPtr<ICoreWebView2BrowserExtension> ext;
+                        if (FAILED(list->GetValueAtIndex(idx, ext.put())) || !ext) continue;
+                        LPWSTR id_w = nullptr, nm_w = nullptr;
+                        BOOL en = FALSE;
+                        ext->get_Id(&id_w);
+                        ext->get_Name(&nm_w);
+                        ext->get_IsEnabled(&en);
+                        std::string id_u8 = id_w ? WideToUtf8(id_w) : "";
+                        std::string nm_u8 = nm_w ? WideToUtf8(nm_w) : "";
+                        if (id_w) CoTaskMemFree(id_w);
+                        if (nm_w) CoTaskMemFree(nm_w);
+                        if (!first) oss << ",";
+                        first = false;
+                        std::string pop = popups.count(id_u8) ? popups[id_u8] : "";
+                        oss << "{\"id\":\"" << JsonEscape(id_u8) << "\",\"name\":\"" << JsonEscape(nm_u8)
+                            << "\",\"enabled\":" << (en ? "true" : "false")
+                            << ",\"popup\":\"" << JsonEscape(pop) << "\"}";
+                    }
+                }
+                oss << "]}";
+                keep_wv->PostWebMessageAsJson(Utf8ToWide(oss.str()).c_str());
+                return S_OK;
+            });
+        p7->GetBrowserExtensions(cb);
+        cb->Release();
+    }
+
+    void AddNativeExtensionFromPath(const std::wstring& folder, ICoreWebView2* target_wv) {
+        std::error_code ec;
+        fs::path fp(folder);
+        if (folder.empty() || !fs::exists(fp / L"manifest.json", ec)) {
+            EmitEvent("toast", "\"text\":\"В выбранной папке нет manifest.json\"");
+            return;
+        }
+        auto p7 = GetProfile7();
+        if (!p7) {
+            EmitEvent("toast", "\"text\":\"Расширения недоступны в этой версии WebView2\"");
+            return;
+        }
+        std::string popup_rel = ExtractManifestPopup(fp);
+        ComPtr<ICoreWebView2> keep_wv;
+        if (target_wv) { keep_wv.reset(target_wv); keep_wv->AddRef(); }
+        auto* cb = MakeCallback<ICoreWebView2ProfileAddBrowserExtensionCompletedHandler, HRESULT, ICoreWebView2BrowserExtension*>(
+            IID_ICoreWebView2ProfileAddBrowserExtensionCompletedHandler,
+            [this, keep_wv, popup_rel](HRESULT hr, ICoreWebView2BrowserExtension* ext) -> HRESULT {
+                if (FAILED(hr) || !ext) {
+                    EmitEvent("toast", "\"text\":\"Не удалось установить расширение (нужен MV3/Chromium формат)\"");
+                    return S_OK;
+                }
+                LPWSTR id_w = nullptr, nm_w = nullptr;
+                ext->get_Id(&id_w);
+                ext->get_Name(&nm_w);
+                std::string id_u8 = id_w ? WideToUtf8(id_w) : "";
+                std::string nm_u8 = nm_w ? WideToUtf8(nm_w) : "Расширение";
+                if (id_w) CoTaskMemFree(id_w);
+                if (nm_w) CoTaskMemFree(nm_w);
+                if (!id_u8.empty() && !popup_rel.empty()) {
+                    auto popups = LoadExtPopups();
+                    popups[id_u8] = popup_rel;
+                    SaveExtPopups(popups);
+                }
+                EmitEvent("toast", "\"text\":\"Установлено: " + JsonEscape(nm_u8) + "\"");
+                if (keep_wv) EmitNativeExtensions(keep_wv.get());
+                return S_OK;
+            });
+        p7->AddBrowserExtension(folder.c_str(), cb);
+        cb->Release();
+    }
+
+    void PickAndAddNativeExtension(ICoreWebView2* target_wv) {
+        ComPtr<IFileOpenDialog> dlg;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dlg.put()))) || !dlg) {
+            EmitEvent("toast", "\"text\":\"Не удалось открыть выбор папки\"");
+            return;
+        }
+        DWORD opts = 0;
+        if (SUCCEEDED(dlg->GetOptions(&opts))) {
+            dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        }
+        dlg->SetTitle(L"Выберите папку с расширением (где лежит manifest.json)");
+        if (SUCCEEDED(dlg->Show(hwnd))) {
+            ComPtr<IShellItem> item;
+            if (SUCCEEDED(dlg->GetResult(item.put())) && item) {
+                LPWSTR path_w = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path_w)) && path_w) {
+                    std::wstring folder(path_w);
+                    CoTaskMemFree(path_w);
+                    AddNativeExtensionFromPath(folder, target_wv);
+                }
+            }
+        }
+    }
+
+    void ScanBrowserExtensions(ICoreWebView2* target_wv) {
+        if (!target_wv) return;
+        wchar_t* locald_raw = nullptr;
+        if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &locald_raw)) || !locald_raw) return;
+        fs::path locald = locald_raw;
+        CoTaskMemFree(locald_raw);
+        std::error_code ec;
+        struct Cand { std::string browser, name, version, path; };
+        std::vector<Cand> cands;
+        const std::pair<const char*, fs::path> roots[] = {
+            { "Chrome", locald / L"Google" / L"Chrome" / L"User Data" },
+            { "Edge", locald / L"Microsoft" / L"Edge" / L"User Data" },
+            { "Brave", locald / L"BraveSoftware" / L"Brave-Browser" / L"User Data" },
+            { "Yandex", locald / L"Yandex" / L"YandexBrowser" / L"User Data" },
+            { "Vivaldi", locald / L"Vivaldi" / L"User Data" }
+        };
+        for (const auto& [bname, ud] : roots) {
+            if (!fs::is_directory(ud, ec)) continue;
+            for (const auto& prof : fs::directory_iterator(ud, ec)) {
+                if (!prof.is_directory(ec)) continue;
+                std::wstring pn = prof.path().filename().wstring();
+                if (pn != L"Default" && !pn.starts_with(L"Profile ")) continue;
+                fs::path ext_root = prof.path() / L"Extensions";
+                if (!fs::is_directory(ext_root, ec)) continue;
+                for (const auto& ext_dir : fs::directory_iterator(ext_root, ec)) {
+                    if (!ext_dir.is_directory(ec)) continue;
+                    fs::path best_ver;
+                    for (const auto& vdir : fs::directory_iterator(ext_dir.path(), ec)) {
+                        if (vdir.is_directory(ec) && fs::exists(vdir.path() / L"manifest.json", ec)) {
+                            if (best_ver.empty() || vdir.path().filename() > best_ver.filename()) best_ver = vdir.path();
+                        }
+                    }
+                    if (best_ver.empty()) continue;
+                    std::string mf = ReadFileUtf8((best_ver / L"manifest.json").wstring());
+                    if (mf.empty()) continue;
+                    std::string raw_name = JsonGetString(mf, "name");
+                    std::string ver = JsonGetString(mf, "version");
+                    std::string nm = ResolveExtName(best_ver, raw_name);
+                    if (nm.empty()) nm = WideToUtf8(ext_dir.path().filename().wstring());
+                    cands.push_back({ bname, nm, ver, WideToUtf8(best_ver.wstring()) });
+                }
+            }
+        }
+        std::ostringstream oss;
+        oss << "{\"type\":\"browser_ext_candidates\",\"items\":[";
+        for (size_t i = 0; i < cands.size(); ++i) {
+            if (i > 0) oss << ",";
+            oss << "{\"browser\":\"" << JsonEscape(cands[i].browser)
+                << "\",\"name\":\"" << JsonEscape(cands[i].name)
+                << "\",\"version\":\"" << JsonEscape(cands[i].version)
+                << "\",\"path\":\"" << JsonEscape(cands[i].path) << "\"}";
+        }
+        oss << "]}";
+        target_wv->PostWebMessageAsJson(Utf8ToWide(oss.str()).c_str());
+    }
+
+    void ToggleNativeExtension(const std::string& id, bool enabled, ICoreWebView2* target_wv) {
+        auto p7 = GetProfile7();
+        if (!p7 || id.empty()) return;
+        ComPtr<ICoreWebView2> keep_wv;
+        if (target_wv) { keep_wv.reset(target_wv); keep_wv->AddRef(); }
+        auto* cb = MakeCallback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler, HRESULT, ICoreWebView2BrowserExtensionList*>(
+            IID_ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler,
+            [this, id, enabled, keep_wv](HRESULT hr, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
+                if (FAILED(hr) || !list) return S_OK;
+                UINT32 cnt = 0; list->get_Count(&cnt);
+                for (UINT32 idx = 0; idx < cnt; ++idx) {
+                    ComPtr<ICoreWebView2BrowserExtension> ext;
+                    if (FAILED(list->GetValueAtIndex(idx, ext.put())) || !ext) continue;
+                    LPWSTR id_w = nullptr; ext->get_Id(&id_w);
+                    std::string cur = id_w ? WideToUtf8(id_w) : "";
+                    if (id_w) CoTaskMemFree(id_w);
+                    if (cur == id) {
+                        auto* done = MakeCallback<ICoreWebView2BrowserExtensionEnableCompletedHandler, HRESULT>(
+                            IID_ICoreWebView2BrowserExtensionEnableCompletedHandler,
+                            [this, keep_wv](HRESULT) -> HRESULT {
+                                if (keep_wv) EmitNativeExtensions(keep_wv.get());
+                                return S_OK;
+                            });
+                        ext->Enable(enabled ? TRUE : FALSE, done);
+                        done->Release();
+                        break;
+                    }
+                }
+                return S_OK;
+            });
+        p7->GetBrowserExtensions(cb);
+        cb->Release();
+    }
+
+    void RemoveNativeExtension(const std::string& id, ICoreWebView2* target_wv) {
+        auto p7 = GetProfile7();
+        if (!p7 || id.empty()) return;
+        ComPtr<ICoreWebView2> keep_wv;
+        if (target_wv) { keep_wv.reset(target_wv); keep_wv->AddRef(); }
+        auto* cb = MakeCallback<ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler, HRESULT, ICoreWebView2BrowserExtensionList*>(
+            IID_ICoreWebView2ProfileGetBrowserExtensionsCompletedHandler,
+            [this, id, keep_wv](HRESULT hr, ICoreWebView2BrowserExtensionList* list) -> HRESULT {
+                if (FAILED(hr) || !list) return S_OK;
+                UINT32 cnt = 0; list->get_Count(&cnt);
+                for (UINT32 idx = 0; idx < cnt; ++idx) {
+                    ComPtr<ICoreWebView2BrowserExtension> ext;
+                    if (FAILED(list->GetValueAtIndex(idx, ext.put())) || !ext) continue;
+                    LPWSTR id_w = nullptr; ext->get_Id(&id_w);
+                    std::string cur = id_w ? WideToUtf8(id_w) : "";
+                    if (id_w) CoTaskMemFree(id_w);
+                    if (cur == id) {
+                        auto* done = MakeCallback<ICoreWebView2BrowserExtensionRemoveCompletedHandler, HRESULT>(
+                            IID_ICoreWebView2BrowserExtensionRemoveCompletedHandler,
+                            [this, id, keep_wv](HRESULT) -> HRESULT {
+                                auto popups = LoadExtPopups();
+                                if (popups.erase(id)) SaveExtPopups(popups);
+                                EmitEvent("toast", "\"text\":\"Расширение удалено\"");
+                                if (keep_wv) EmitNativeExtensions(keep_wv.get());
+                                return S_OK;
+                            });
+                        ext->Remove(done);
+                        done->Release();
+                        break;
+                    }
+                }
+                return S_OK;
+            });
+        p7->GetBrowserExtensions(cb);
+        cb->Release();
+    }
+
+    void OpenNativeExtensionPopup(const std::string& id) {
+        auto popups = LoadExtPopups();
+        auto it = popups.find(id);
+        if (it == popups.end() || it->second.empty()) {
+            EmitEvent("toast", "\"text\":\"У этого расширения нет всплывающего окна\"");
+            return;
+        }
+        std::wstring url = L"chrome-extension://" + Utf8ToWide(id) + L"/" + Utf8ToWide(it->second);
+        CreateTab(url, true);
     }
 
     static std::wstring CopyDbSnapshot(const std::wstring& db_src) {

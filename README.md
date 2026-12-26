@@ -46,5 +46,5 @@
 ### Linux (Ubuntu/Debian, Fedora, Arch)
 Сборка всех пакетов одной командой (подробности в `linux/packaging/`):
 ```bash
-bash linux/packaging/build_all.sh 2.4.6
+bash linux/packaging/build_all.sh 2.5.0
 ```

@@ -2681,6 +2681,23 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
 
         <!-- 6. PLUGINS -->
         <section class="section hidden" data-sec="plugins">
+          <div class="card" data-keywords="chrome edge расширение настоящее оригинальное ext faceit mv3 папка manifest.json">
+            <div class="card-title">
+              <span>Расширения Chrome / Edge (оригинальные)</span>
+              <span class="badge" id="native-ext-badge">0</span>
+            </div>
+            <div class="row row-col">
+              <div class="row-desc">Загружает настоящие расширения Chromium (включая оригинальный <b>EXT — Faceit Intelligence</b> из Chrome Web Store).</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                <button type="button" class="btn btn-primary" id="btn-ext-add-folder">Загрузить папку</button>
+                <button type="button" class="btn" id="btn-ext-scan">Найти в Chrome / Edge</button>
+                <button type="button" class="btn" id="btn-ext-extclub">Скачать EXT (extclub.com)</button>
+              </div>
+              <div id="native-ext-list" style="display:flex;flex-direction:column;gap:7px;margin-top:10px"></div>
+              <div id="browser-ext-cands" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
+            </div>
+          </div>
+
           <div class="store-hero" data-keywords="каталог магазин плагины дополнения расширения рекомендованные">
             <div>
               <div class="store-hero-title">Каталог расширений</div>
@@ -3981,6 +3998,90 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         }
       });
 
+      // Native Chrome / Edge extensions (WebView2 AddBrowserExtension)
+      const renderNativeExts = (items, supported = true) => {
+        const list = $("native-ext-list");
+        const badge = $("native-ext-badge");
+        if (badge) badge.textContent = String(Array.isArray(items) ? items.length : 0);
+        if (!list) return;
+        list.innerHTML = "";
+        if (!supported) {
+          const d = document.createElement("div");
+          d.className = "row-desc";
+          d.textContent = "Эта версия WebView2 Runtime не поддерживает расширения.";
+          list.appendChild(d);
+          return;
+        }
+        if (!Array.isArray(items) || items.length === 0) return;
+        items.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "row";
+          row.style.cssText = "padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);gap:8px";
+          const info = document.createElement("div");
+          info.className = "row-info";
+          const lbl = document.createElement("div");
+          lbl.className = "row-label";
+          lbl.textContent = it.name || it.id;
+          const desc = document.createElement("div");
+          desc.className = "row-desc";
+          desc.textContent = it.id;
+          info.append(lbl, desc);
+          const acts = document.createElement("div");
+          acts.style.cssText = "display:flex;gap:6px;align-items:center;flex-shrink:0";
+          if (it.popup) {
+            const pBtn = document.createElement("button");
+            pBtn.type = "button"; pBtn.className = "btn"; pBtn.textContent = "Открыть";
+            pBtn.addEventListener("click", () => post({ action: "ext_open_popup", id: it.id }));
+            acts.appendChild(pBtn);
+          }
+          const tBtn = document.createElement("button");
+          tBtn.type = "button"; tBtn.className = "btn" + (it.enabled ? " btn-primary" : "");
+          tBtn.textContent = it.enabled ? "Вкл" : "Выкл";
+          tBtn.addEventListener("click", () => post({ action: "ext_toggle", id: it.id, enabled: !it.enabled }));
+          const rBtn = document.createElement("button");
+          rBtn.type = "button"; rBtn.className = "btn"; rBtn.textContent = "Удалить";
+          rBtn.addEventListener("click", () => post({ action: "ext_remove", id: it.id }));
+          acts.append(tBtn, rBtn);
+          row.append(info, acts);
+          list.appendChild(row);
+        });
+      };
+      const renderBrowserExtCands = (items) => {
+        const box = $("browser-ext-cands");
+        if (!box) return;
+        box.innerHTML = "";
+        if (!Array.isArray(items) || items.length === 0) {
+          const d = document.createElement("div");
+          d.className = "row-desc";
+          d.textContent = "Установленных расширений в Chrome/Edge/Brave не найдено.";
+          box.appendChild(d);
+          return;
+        }
+        items.forEach((it) => {
+          const row = document.createElement("div");
+          row.className = "row";
+          row.style.cssText = "padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);gap:8px";
+          const info = document.createElement("div");
+          info.className = "row-info";
+          const lbl = document.createElement("div");
+          lbl.className = "row-label";
+          lbl.textContent = `${it.name}${it.version ? " · " + it.version : ""}`;
+          const desc = document.createElement("div");
+          desc.className = "row-desc";
+          desc.textContent = it.browser;
+          info.append(lbl, desc);
+          const addBtn = document.createElement("button");
+          addBtn.type = "button"; addBtn.className = "btn btn-primary"; addBtn.textContent = "Добавить";
+          addBtn.addEventListener("click", () => post({ action: "ext_add_path", path: it.path }));
+          row.append(info, addBtn);
+          box.appendChild(row);
+        });
+      };
+      $("btn-ext-add-folder")?.addEventListener("click", () => post({ action: "ext_add_folder" }));
+      $("btn-ext-scan")?.addEventListener("click", () => { post({ action: "ext_scan_browsers" }); toast("Ищем расширения..."); });
+      $("btn-ext-extclub")?.addEventListener("click", () => post({ action: "nav_go", url: "https://extclub.com/" }));
+      post({ action: "ext_list" });
+
       // --- Settings Plugins Manager & Add-ons Store ---
       const STORE_CATALOG = Array.isArray(window.MOPSX_PLUGIN_CATALOG) ? window.MOPSX_PLUGIN_CATALOG : [];
       let settingsPlugins = [];
@@ -4294,6 +4395,12 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
           if (msg.type === "nt_layout_changed") {
             ntLayout = loadNtLayout();
             renderNtControls();
+          }
+          if (msg.type === "native_ext_list") {
+            renderNativeExts(msg.items, msg.supported !== false);
+          }
+          if (msg.type === "browser_ext_candidates") {
+            renderBrowserExtCands(msg.items);
           }
           if (msg.type === "plugins_state" && Array.isArray(msg.plugins)) {
             settingsPlugins = msg.plugins;
