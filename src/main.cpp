@@ -62,8 +62,9 @@ static constexpr UINT WM_APP_UPDATE_PROGRESS = WM_APP + 13;
 static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
+static constexpr UINT WM_APP_EXT_INSTALL_DONE = WM_APP + 17;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.5.0";
+static constexpr const char* kAppVersion = "2.5.1";
 
 struct SuggestResult {
     int seq = 0;
@@ -4346,6 +4347,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                         PickAndAddNativeExtension(wv);
                     } else if (action == "ext_add_path") {
                         AddNativeExtensionFromPath(Utf8ToWide(JsonGetString(j, "path")), wv);
+                    } else if (action == "ext_install_store") {
+                        InstallExtensionFromStoreAsync(JsonGetString(j, "input"));
                     } else if (action == "ext_scan_browsers") {
                         ScanBrowserExtensions(wv);
                     } else if (action == "ext_toggle") {
@@ -5351,6 +5354,138 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
             });
         p7->GetBrowserExtensions(cb);
         cb->Release();
+    }
+
+    struct ExtInstallResult {
+        bool ok = false;
+        std::string id;
+        std::wstring folder;
+        std::string error;
+    };
+
+    static std::string ExtractCrxId(const std::string& raw) {
+        std::string s = Trim(raw);
+        auto is_id32 = [](std::string_view sv) {
+            if (sv.size() != 32) return false;
+            for (char c : sv) if (c < 'a' || c > 'p') return false;
+            return true;
+        };
+        if (is_id32(s)) return s;
+        size_t pos = 0;
+        while (pos < s.size()) {
+            size_t next = s.find_first_of("/?&=#: \t\r\n", pos);
+            size_t len = (next == std::string::npos) ? (s.size() - pos) : (next - pos);
+            if (len == 32 && is_id32(std::string_view(s.data() + pos, 32))) {
+                return s.substr(pos, 32);
+            }
+            if (next == std::string::npos) break;
+            pos = next + 1;
+        }
+        return {};
+    }
+
+    static bool StripCrxToZip(const std::string& crx, size_t& out_zip_off) {
+        out_zip_off = 0;
+        if (crx.size() < 16) return false;
+        const auto* b = reinterpret_cast<const uint8_t*>(crx.data());
+        if (std::memcmp(b, "Cr24", 4) != 0) return false;
+        auto le32 = [&](size_t off) -> uint32_t {
+            return static_cast<uint32_t>(b[off]) |
+                   (static_cast<uint32_t>(b[off + 1]) << 8) |
+                   (static_cast<uint32_t>(b[off + 2]) << 16) |
+                   (static_cast<uint32_t>(b[off + 3]) << 24);
+        };
+        uint32_t ver = le32(4);
+        if (ver == 3) {
+            uint32_t hdr_len = le32(8);
+            if (12ull + hdr_len >= crx.size()) return false;
+            out_zip_off = 12u + hdr_len;
+        } else if (ver == 2) {
+            uint32_t pk_len = le32(8);
+            uint32_t sig_len = le32(12);
+            if (16ull + pk_len + sig_len >= crx.size()) return false;
+            out_zip_off = 16u + pk_len + sig_len;
+        } else {
+            return false;
+        }
+        if (out_zip_off + 4 > crx.size()) return false;
+        return b[out_zip_off] == 'P' && b[out_zip_off + 1] == 'K';
+    }
+
+    void InstallExtensionFromStoreAsync(const std::string& raw_input) {
+        std::string id = ExtractCrxId(raw_input);
+        if (id.empty()) {
+            EmitEvent("toast", "\"text\":\"Неверная ссылка или ID расширения\"");
+            return;
+        }
+        EmitEvent("toast", "\"text\":\"Скачиваем расширение из Chrome Web Store...\"");
+        std::wstring base_ext_dir = data_dir + L"\\extensions\\" + Utf8ToWide(id);
+        HWND target_hwnd = hwnd;
+        std::thread([id, base_ext_dir, target_hwnd]() {
+            auto* res = new ExtInstallResult();
+            res->id = id;
+            res->folder = base_ext_dir;
+            std::wstring url =
+                L"https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.6778.0&acceptformat=crx2,crx3&x=id%3D" +
+                Utf8ToWide(id) + L"%26installsource%3Dondemand%26uc";
+            std::string crx, err;
+            if (!HttpFetchUrlBytes(url, crx, err, nullptr, 10000, 60000)) {
+                res->error = "Не удалось скачать CRX из Google Store";
+                if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+                return;
+            }
+            if (crx.size() > 64u * 1024u * 1024u) {
+                res->error = "Пакет расширения слишком большой";
+                if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+                return;
+            }
+            size_t zip_off = 0;
+            if (!StripCrxToZip(crx, zip_off)) {
+                res->error = "Некорректный формат CRX (проверьте ID)";
+                if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+                return;
+            }
+            wchar_t tmp[MAX_PATH]{};
+            GetTempPathW(MAX_PATH, tmp);
+            std::wstring zip_path = std::wstring(tmp) + L"mopsx_crx_" + Utf8ToWide(id) + L".zip";
+            {
+                std::ofstream ofs(fs::path(zip_path), std::ios::binary | std::ios::trunc);
+                if (!ofs) {
+                    res->error = "Ошибка записи временного файла";
+                    if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+                    return;
+                }
+                ofs.write(crx.data() + zip_off, static_cast<std::streamsize>(crx.size() - zip_off));
+            }
+            std::error_code ec;
+            fs::remove_all(fs::path(base_ext_dir), ec);
+            fs::create_directories(fs::path(base_ext_dir), ec);
+
+            wchar_t sys_dir[MAX_PATH]{};
+            GetSystemDirectoryW(sys_dir, MAX_PATH);
+            std::wstring tar_exe = std::wstring(sys_dir) + L"\\tar.exe";
+            std::wstring cmd = L"\"" + tar_exe + L"\" -xf \"" + zip_path + L"\" -C \"" + base_ext_dir + L"\"";
+            STARTUPINFOW si{}; si.cb = sizeof(si);
+            PROCESS_INFORMATION pi{};
+            BOOL started = CreateProcessW(tar_exe.c_str(), cmd.data(), nullptr, nullptr, FALSE,
+                                          CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+            DWORD exit_code = 1;
+            if (started) {
+                WaitForSingleObject(pi.hProcess, 30000);
+                GetExitCodeProcess(pi.hProcess, &exit_code);
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            }
+            fs::remove(fs::path(zip_path), ec);
+            if (!started || exit_code != 0 || !fs::exists(fs::path(base_ext_dir) / L"manifest.json", ec)) {
+                res->error = "Не удалось распаковать расширение";
+                if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+                return;
+            }
+            fs::remove_all(fs::path(base_ext_dir) / L"_metadata", ec);
+            res->ok = true;
+            if (!PostMessageW(target_hwnd, WM_APP_EXT_INSTALL_DONE, 0, reinterpret_cast<LPARAM>(res))) delete res;
+        }).detach();
     }
 
     void OpenNativeExtensionPopup(const std::string& id) {
@@ -7471,6 +7606,22 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                 std::unique_ptr<std::string> msg_t(reinterpret_cast<std::string*>(lp));
                 if (msg_t && !msg_t->empty()) {
                     self->EmitEvent("toast", "\"text\":\"" + JsonEscape(*msg_t) + "\"");
+                }
+                return 0;
+            }
+
+            case WM_APP_EXT_INSTALL_DONE: {
+                std::unique_ptr<BrowserApp::ExtInstallResult> res(reinterpret_cast<BrowserApp::ExtInstallResult*>(lp));
+                if (res) {
+                    if (!res->ok) {
+                        self->EmitEvent("toast", "\"text\":\"" + JsonEscape(res->error) + "\"");
+                    } else {
+                        ICoreWebView2* settings_wv = nullptr;
+                        for (auto& t : self->tabs) {
+                            if (t && t->webview && t->url == kSettingsUrl) { settings_wv = t->webview.get(); break; }
+                        }
+                        self->AddNativeExtensionFromPath(res->folder, settings_wv);
+                    }
                 }
                 return 0;
             }

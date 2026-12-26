@@ -32,7 +32,7 @@
     plugins: [],
     updateOpen: false,
     updateReleaseId: "",
-    appVersion: "2.5.0",
+    appVersion: "2.5.1",
     updateUrl: "",
     updDownloading: false,
     updPercent: 0,

@@ -2687,11 +2687,15 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
               <span class="badge" id="native-ext-badge">0</span>
             </div>
             <div class="row row-col">
-              <div class="row-desc">Загружает настоящие расширения Chromium (включая оригинальный <b>EXT — Faceit Intelligence</b> из Chrome Web Store).</div>
+              <div class="row-desc">Ставит настоящие расширения напрямую из Chrome Web Store (без Chrome и Edge).</div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <input type="text" class="text-input" id="inp-ext-store" placeholder="Ссылка из Chrome Web Store или ID расширения" style="flex:1" />
+                <button type="button" class="btn btn-primary" id="btn-ext-store-install">Установить</button>
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-                <button type="button" class="btn btn-primary" id="btn-ext-add-folder">Загрузить папку</button>
+                <button type="button" class="btn" id="btn-ext-add-folder">Загрузить папку</button>
                 <button type="button" class="btn" id="btn-ext-scan">Найти в Chrome / Edge</button>
-                <button type="button" class="btn" id="btn-ext-extclub">Скачать EXT (extclub.com)</button>
+                <button type="button" class="btn" id="btn-ext-extclub">Открыть Chrome Web Store</button>
               </div>
               <div id="native-ext-list" style="display:flex;flex-direction:column;gap:7px;margin-top:10px"></div>
               <div id="browser-ext-cands" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>
@@ -4077,9 +4081,17 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
           box.appendChild(row);
         });
       };
+      $("btn-ext-store-install")?.addEventListener("click", () => {
+        const val = ($("inp-ext-store")?.value || "").trim();
+        if (!val) { toast("Вставь ссылку из Chrome Web Store или ID"); return; }
+        post({ action: "ext_install_store", input: val });
+      });
+      $("inp-ext-store")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $("btn-ext-store-install")?.click();
+      });
       $("btn-ext-add-folder")?.addEventListener("click", () => post({ action: "ext_add_folder" }));
       $("btn-ext-scan")?.addEventListener("click", () => { post({ action: "ext_scan_browsers" }); toast("Ищем расширения..."); });
-      $("btn-ext-extclub")?.addEventListener("click", () => post({ action: "nav_go", url: "https://extclub.com/" }));
+      $("btn-ext-extclub")?.addEventListener("click", () => post({ action: "nav_go", url: "https://chromewebstore.google.com/" }));
       post({ action: "ext_list" });
 
       // --- Settings Plugins Manager & Add-ons Store ---
