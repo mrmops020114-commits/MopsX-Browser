@@ -1967,28 +1967,20 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
             </div>
           </div>
 
-          <div class="card" data-keywords="импорт firefox zen librewolf chrome edge brave yandex яндекс opera vivaldi html закладки история топ сайты перенос">
-            <div class="card-title">Перенос данных из другого браузера</div>
+          <div class="card" data-keywords="импорт firefox zen chrome edge brave yandex opera vivaldi html закладки история перенос">
+            <div class="card-title">Перенос данных</div>
             <div class="row row-col">
-              <div class="row-info">
-                <div class="row-label">Импортировать всё доступное в 1 клик</div>
-                <div class="row-desc">Сканирует все профили (даже если браузер открыт): переносит закладки (до 5000), историю с датами (до 2000) и топ-сайты. Для <b>Firefox / Zen</b> отдельная кнопка дополнительно переносит <b>открытые вкладки</b> и <b>активные входы на сайтах (cookies — xplay, Steam, YouTube и др.)</b> с подтверждением.</div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-                <button class="btn btn-primary" id="btn-imp-ff-full">Всё из Firefox (вкладки + аккаунты)</button>
-                <button class="btn" id="btn-imp-all">Из всех найденных</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-primary" id="btn-imp-firefox">Из Firefox</button>
                 <button class="btn" id="btn-imp-chrome">Chrome</button>
                 <button class="btn" id="btn-imp-edge">Edge</button>
                 <button class="btn" id="btn-imp-brave">Brave</button>
                 <button class="btn" id="btn-imp-yandex">Яндекс</button>
                 <button class="btn" id="btn-imp-opera">Opera</button>
-                <button class="btn" id="btn-imp-operagx">Opera GX</button>
                 <button class="btn" id="btn-imp-vivaldi">Vivaldi</button>
-                <button class="btn" id="btn-imp-firefox">Firefox / Zen</button>
-                <button class="btn" id="btn-imp-html">Из HTML-файла</button>
+                <button class="btn" id="btn-imp-html">HTML</button>
                 <input type="file" id="inp-imp-html" accept=".html,.htm" class="hidden" />
               </div>
-              <div class="row-desc" style="margin-top:6px;opacity:.78">Зашифрованные пароли не вскрываются (в Chrome/Edge/Brave/Opera куки и пароли также закрыты Windows DPAPI/ABE). Для переноса самых свежих входов из Firefox лучше закрыть Firefox перед нажатием.</div>
             </div>
           </div>
 
@@ -3904,17 +3896,14 @@ html.winter-mode .brand:hover .clyde-body { transform: none; }
         renderNtControls();
         commitNtLayout(ntLayout.quietUi ? "Тихий режим включён" : "Обычный режим оформления");
       });
-      $("btn-imp-ff-full")?.addEventListener("click", () => { post({ action: "import_firefox_full" }); });
+      $("btn-imp-firefox")?.addEventListener("click", () => { post({ action: "import_firefox_full" }); toast("Перенос из Firefox..."); });
       [
-        ["btn-imp-all", "all", "Сканируем все браузеры..."],
         ["btn-imp-chrome", "chrome", "Импортируем из Chrome..."],
         ["btn-imp-edge", "edge", "Импортируем из Edge..."],
         ["btn-imp-brave", "brave", "Импортируем из Brave..."],
         ["btn-imp-yandex", "yandex", "Импортируем из Яндекс Браузера..."],
         ["btn-imp-opera", "opera", "Импортируем из Opera..."],
-        ["btn-imp-operagx", "operagx", "Импортируем из Opera GX..."],
-        ["btn-imp-vivaldi", "vivaldi", "Импортируем из Vivaldi..."],
-        ["btn-imp-firefox", "firefox", "Импортируем из Firefox / Zen / LibreWolf..."]
+        ["btn-imp-vivaldi", "vivaldi", "Импортируем из Vivaldi..."]
       ].forEach(([btnId, src, msg]) => {
         $(btnId)?.addEventListener("click", () => { post({ action: "import_browser", source: src }); toast(msg); });
       });

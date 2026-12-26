@@ -62,7 +62,7 @@ static constexpr UINT WM_APP_SUGGEST_DONE = WM_APP + 14;
 static constexpr UINT WM_APP_SYS_MEDIA = WM_APP + 15;
 static constexpr UINT WM_APP_TOAST = WM_APP + 16;
 static constexpr ULONG_PTR kCopyDataOpenUrl = 0x4D505831;
-static constexpr const char* kAppVersion = "2.4.4";
+static constexpr const char* kAppVersion = "2.4.5";
 
 struct SuggestResult {
     int seq = 0;
@@ -4267,17 +4267,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
                     } else if (action == "import_browser") {
                         ImportFromBrowser(JsonGetString(j, "source"));
                     } else if (action == "import_firefox_full") {
-                        RequestGlassConfirm(
-                            "perm",
-                            "Перенести всё из Firefox?",
-                            "Будут перенесены закладки, история, топ-сайты, открытые вкладки и активные входы на сайтах (cookies — например, xplay, Steam, YouTube). Зашифрованные пароли не считываются.",
-                            "Перенести",
-                            "Отмена",
-                            [this](bool allow) {
-                                if (!allow) return;
-                                ImportFirefoxFullWithConsent();
-                            },
-                            "\"sub\":\"Firefox / Zen / LibreWolf\"");
+                        ImportFirefoxFullWithConsent();
                     } else if (action == "import_bookmarks_raw") {
                         std::string bms_json = JsonGetString(j, "bookmarksJson");
                         if (!bms_json.empty() && bms_json.front() == '[') {
@@ -5401,8 +5391,8 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
         }
 
         std::string msg = "Firefox перенесён: +" + std::to_string(cookies_added) +
-                          " входов (cookies), +" + std::to_string(tabs_added) + " вкладок";
-        if (wal_active) msg += " (закройте Firefox и повторите, если не хватает самых свежих входов)";
+                          " входов, +" + std::to_string(tabs_added) + " вкладок";
+        if (wal_active) msg += " (закрой Firefox для самых свежих)";
         EmitEvent("toast", "\"text\":\"" + JsonEscape(msg) + "\"");
     }
 
